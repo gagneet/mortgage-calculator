@@ -1,12 +1,3 @@
-/**
- * Integration tests for src/App.js with ALL feature toggles disabled.
- *
- * jest.mock is hoisted by babel-jest so the mock is in place before App
- * is imported, regardless of declaration order in this file.
- *
- * These tests are idempotent: no database, no external state.
- * RTL's automatic afterEach cleanup handles DOM teardown.
- */
 jest.mock('./config/features', () => ({
   featureToggles: {
     showOffsetAccount: false,
@@ -21,41 +12,31 @@ import App from './App';
 describe('App — all feature toggles OFF', () => {
   beforeEach(() => render(<App />));
 
-  // ----- Hidden inputs -----
-
-  test('offset balance input is NOT rendered when showOffsetAccount=false', () => {
-    expect(screen.queryByLabelText(/Offset Balance/i)).not.toBeInTheDocument();
+  test('offset balance input is not rendered', () => {
+    expect(screen.queryByLabelText(/Offset balance/i)).not.toBeInTheDocument();
   });
 
-  test('extra repayment input is NOT rendered when showExtraRepayment=false', () => {
-    expect(screen.queryByLabelText(/Extra Repayment Per Period/i)).not.toBeInTheDocument();
+  test('extra repayment input is not rendered', () => {
+    expect(screen.queryByLabelText(/Extra repayment per period/i)).not.toBeInTheDocument();
   });
 
-  test('stamp duty line is NOT shown in summary when showUpfrontCosts=false', () => {
-    // Scope to <p> to avoid matching ancestor container text
-    expect(screen.queryByText(/Estimated Stamp Duty/i, { selector: 'p' })).not.toBeInTheDocument();
+  test('stamp duty is hidden from the UI when upfront costs are disabled', () => {
+    expect(screen.queryAllByText(/Estimated stamp duty/i)).toHaveLength(0);
   });
 
-  // ----- Core fields still present -----
-
-  test('page heading is still rendered', () => {
+  test('the main workflow and primary actions still render', () => {
     expect(screen.getByText(/Australian Mortgage Calculator/i)).toBeInTheDocument();
+    expect(screen.getByText(/Build your scenario/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Calculate repayments/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear form/i })).toBeInTheDocument();
   });
 
-  test('LVR and LMI summary fields are still shown', () => {
-    expect(screen.getByText(/LVR:/i)).toBeInTheDocument();
-    expect(screen.getByText(/Estimated LMI/i, { selector: 'p' })).toBeInTheDocument();
-  });
-
-  test('repayment, total interest and total paid are still shown', () => {
-    expect(screen.getByText(/Total Interest/i)).toBeInTheDocument();
-    expect(screen.getByText(/Total Paid/i)).toBeInTheDocument();
+  test('the results still show core loan metrics without upfront costs', () => {
+    expect(screen.getByText(/Loan amount to finance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Estimated LMI/i, { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText(/Deposit committed/i, { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByText(/Repayment per Fortnight/i)).toBeInTheDocument();
-  });
-
-  // ----- Calculation correctness when toggles are off -----
-
-  test('calculation still completes (Loan paid in periods is rendered)', () => {
-    expect(screen.getByText(/Loan paid in periods/i)).toBeInTheDocument();
+    expect(screen.getByText(/Total interest/i, { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText(/Total paid/i, { selector: 'dt' })).toBeInTheDocument();
   });
 });

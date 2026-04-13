@@ -1,158 +1,87 @@
-/**
- * Integration tests for src/App.js
- *
- * Tests render the full App component and assert on visible output.
- * React Testing Library's automatic afterEach cleanup ensures each test
- * starts with a fresh DOM — no manual teardown required.
- *
- * Default state of the app (used unless overridden):
- *   loanAmount = 700 000, propertyValue = 875 000, annualRate = 6.1 %
- *   termYears = 30, frequency = 'fortnightly', state = NSW
- *   All feature toggles: true
- */
 import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
-// ---------------------------------------------------------------------------
-// Smoke test
-// ---------------------------------------------------------------------------
-describe('App — smoke test', () => {
-  test('renders page heading and major sections', () => {
+describe('App — redesigned mortgage workflow', () => {
+  test('renders the workflow-driven layout and primary actions', () => {
     render(<App />);
+
     expect(screen.getByText(/Australian Mortgage Calculator/i)).toBeInTheDocument();
-    expect(screen.getByText(/Loan Summary/i)).toBeInTheDocument();
-    expect(screen.getByText(/Balance Over Time/i)).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Feature toggle visibility (all toggles are true by default)
-// ---------------------------------------------------------------------------
-describe('App — feature toggle visibility (all toggles ON)', () => {
-  beforeEach(() => render(<App />));
-
-  test('showOffsetAccount: offset balance input is rendered', () => {
-    expect(screen.getByLabelText(/Offset Balance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Build your scenario/i)).toBeInTheDocument();
+    expect(screen.getByText(/Repayment summary/i)).toBeInTheDocument();
+    expect(screen.getByText(/Balance over time/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Calculate repayments/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Clear form/i })).toBeInTheDocument();
   });
 
-  test('showExtraRepayment: extra repayment input is rendered', () => {
-    expect(screen.getByLabelText(/Extra Repayment Per Period/i)).toBeInTheDocument();
-  });
-
-  test('showUpfrontCosts: stamp duty line is rendered in summary', () => {
-    expect(screen.getByText(/Estimated Stamp Duty/i)).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Loan summary fields
-// ---------------------------------------------------------------------------
-describe('App — loan summary fields', () => {
-  beforeEach(() => render(<App />));
-
-  test('LVR is displayed', () => {
-    // Default: 700 000 / 875 000 = 80.00 %
-    expect(screen.getByText(/LVR:/i)).toBeInTheDocument();
-    expect(screen.getByText(/80\.00%/)).toBeInTheDocument();
-  });
-
-  test('Estimated LMI is displayed', () => {
-    // Scope to <p> to avoid matching ancestor container elements
-    expect(screen.getByText(/Estimated LMI/i, { selector: 'p' })).toBeInTheDocument();
-  });
-
-  test('Total Interest is displayed', () => {
-    expect(screen.getByText(/Total Interest/i)).toBeInTheDocument();
-  });
-
-  test('Total Paid is displayed', () => {
-    expect(screen.getByText(/Total Paid/i)).toBeInTheDocument();
-  });
-
-  test('Loan paid in periods is displayed', () => {
-    expect(screen.getByText(/Loan paid in periods/i)).toBeInTheDocument();
-  });
-
-  test('Stamp duty state code (NSW) appears in summary label', () => {
-    expect(screen.getByText(/Estimated Stamp Duty \(NSW\)/i)).toBeInTheDocument();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Repayment frequency labels
-// ---------------------------------------------------------------------------
-describe('App — repayment frequency labels', () => {
-  test('default frequency (fortnightly) shows "Fortnight" label', () => {
+  test('shows the optional strategy inputs and upfront-cost information when toggles are on', () => {
     render(<App />);
+
+    expect(screen.getByLabelText(/Offset balance \(AUD\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Extra repayment per period \(AUD\)/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Estimated stamp duty/i).length).toBeGreaterThan(0);
+  });
+
+  test('shows the derived loan snapshot from property value and deposit', () => {
+    render(<App />);
+
+    expect(screen.getByText(/Loan amount to finance/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/\$700,000\.00/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Deposit ratio: 20\.0%/i)).toBeInTheDocument();
+  });
+
+  test('state dropdown contains the supported states', () => {
+    render(<App />);
+
+    const stateSelect = screen.getByLabelText(/State \(stamp duty\)/i);
+    const options = Array.from(stateSelect.options).map((option) => option.value);
+
+    expect(options).toEqual(expect.arrayContaining(['NSW', 'VIC', 'QLD']));
+  });
+
+  test('changing the frequency requires calculate before the submitted result updates', () => {
+    render(<App />);
+
+    const frequencySelect = screen.getByLabelText(/Repayment frequency/i);
+    fireEvent.change(frequencySelect, { target: { value: 'monthly' } });
+
     expect(screen.getByText(/Repayment per Fortnight/i)).toBeInTheDocument();
-  });
 
-  test('switching to monthly shows "Month" label', () => {
-    render(<App />);
-    const select = screen.getByLabelText(/Repayment Frequency/i);
-    fireEvent.change(select, { target: { value: 'monthly' } });
+    fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
+
     expect(screen.getByText(/Repayment per Month/i)).toBeInTheDocument();
   });
 
-  test('switching to weekly shows "Week" label', () => {
+  test('invalid deposit shows inline validation and disables calculate', () => {
     render(<App />);
-    const select = screen.getByLabelText(/Repayment Frequency/i);
-    fireEvent.change(select, { target: { value: 'weekly' } });
-    expect(screen.getByText(/Repayment per Week/i)).toBeInTheDocument();
-  });
-});
 
-// ---------------------------------------------------------------------------
-// State dropdown
-// ---------------------------------------------------------------------------
-describe('App — state dropdown', () => {
-  test('all three states are available as options', () => {
-    render(<App />);
-    const stateSelect = screen.getByLabelText(/State \(Stamp Duty\)/i);
-    const options = Array.from(stateSelect.options).map((o) => o.value);
-    expect(options).toContain('NSW');
-    expect(options).toContain('VIC');
-    expect(options).toContain('QLD');
+    fireEvent.change(screen.getByLabelText(/Deposit \(AUD\)/i), { target: { value: '875000' } });
+
+    expect(screen.getByText(/Deposit must be less than the property value/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Calculate repayments/i })).toBeDisabled();
   });
 
-  test('changing state updates the stamp duty label', () => {
+  test('clear form restores the default scenario', () => {
     render(<App />);
-    const stateSelect = screen.getByLabelText(/State \(Stamp Duty\)/i);
-    fireEvent.change(stateSelect, { target: { value: 'VIC' } });
-    expect(screen.getByText(/Estimated Stamp Duty \(VIC\)/i)).toBeInTheDocument();
-  });
-});
 
-// ---------------------------------------------------------------------------
-// LMI capitalisation checkbox
-// ---------------------------------------------------------------------------
-describe('App — LMI capitalisation checkbox', () => {
-  test('checkbox is rendered and checked by default', () => {
-    render(<App />);
-    const checkbox = screen.getByRole('checkbox', { name: /Capitalise estimated LMI/i });
-    expect(checkbox).toBeInTheDocument();
-    expect(checkbox).toBeChecked();
-  });
+    const depositInput = screen.getByLabelText(/Deposit \(AUD\)/i);
+    const checkbox = screen.getByRole('checkbox', { name: /Capitalise estimated LMI into loan/i });
 
-  test('unchecking the LMI checkbox updates the UI without crashing', () => {
-    render(<App />);
-    const checkbox = screen.getByRole('checkbox', { name: /Capitalise estimated LMI/i });
+    fireEvent.change(depositInput, { target: { value: '200000' } });
     fireEvent.click(checkbox);
-    expect(checkbox).not.toBeChecked();
-    // App still renders all summary fields after the state change
-    expect(screen.getByText(/Total Paid/i)).toBeInTheDocument();
-  });
-});
+    fireEvent.click(screen.getByRole('button', { name: /Clear form/i }));
 
-// ---------------------------------------------------------------------------
-// Input interaction — loan amount
-// ---------------------------------------------------------------------------
-describe('App — loan amount input', () => {
-  test('changing loan amount re-renders the LVR without crashing', () => {
+    expect(depositInput).toHaveValue(175000);
+    expect(checkbox).toBeChecked();
+    expect(screen.getByText(/Repayment per Fortnight/i)).toBeInTheDocument();
+  });
+
+  test('turning off LMI capitalisation and recalculating changes the financing summary label', () => {
     render(<App />);
-    const loanInput = screen.getByLabelText(/Loan Amount \(AUD\)/i);
-    fireEvent.change(loanInput, { target: { value: '500000' } });
-    // LVR = 500 000 / 875 000 = 57.14 % — just verify it doesn't crash
-    expect(screen.getByText(/LVR:/i)).toBeInTheDocument();
+
+    const checkbox = screen.getByRole('checkbox', { name: /Capitalise estimated LMI into loan/i });
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
+
+    expect(screen.getByText(/Financed loan without LMI/i)).toBeInTheDocument();
   });
 });
