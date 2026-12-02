@@ -1,0 +1,163 @@
+{
+  "city": {
+    "propertyGrowthMean": 0.04,
+    "propertyGrowthSd": 0.0,
+    "rentGrowthExtraMean": 0.005,
+    "landTaxStart": 3500,
+    "landTaxGrowthExtra": 0.01
+  },
+  "cases": {
+    "negatively_geared": {
+      "scenario": {
+        "purchaseYear": 2030,
+        "purchasePrice": 750000,
+        "lvr": 0.8,
+        "loanTermYears": 20,
+        "stampDutyRate": 0.045,
+        "sellingCostRate": 0.02,
+        "landTaxEnabled": true,
+        "depreciationEnabled": true,
+        "buildingValueShare": 0.6,
+        "capitalWorksRate": 0.025,
+        "plantDepreciationYears": 10,
+        "weeklyRentStart": 550,
+        "holdingYears": 20
+      },
+      "expected": {
+        "current": {
+          "salePrice": 1647208.111954238,
+          "totalRentReceived": 690449.4865892121,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 458066.8045097521,
+          "totalLandTax": 104052.82829990695,
+          "totalDepreciationDeductions": 285000.0,
+          "totalNegativeGearingRefunds": 218290.2981956122,
+          "totalRentalIncomeTax": 0.0,
+          "carriedForwardLossesEnd": 0.0,
+          "cgtTaxPayable": 210843.90630924594,
+          "netSaleProceeds": 1403420.0434059075,
+          "totalCashContributed": 744907.1447737754,
+          "nominalProfitAfterTax": 658512.8986321321,
+          "realProfitAfterTax": 389450.70249415946,
+          "irr": 0.052021447965026404,
+          "cumulativeInflationFactor": 1.6908761350661776
+        },
+        "proposed": {
+          "salePrice": 1647208.111954238,
+          "totalRentReceived": 690449.4865892121,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 458066.8045097521,
+          "totalLandTax": 104052.82829990695,
+          "totalDepreciationDeductions": 285000.0,
+          "totalNegativeGearingRefunds": 0.0,
+          "totalRentalIncomeTax": 0.0,
+          "carriedForwardLossesEnd": 464447.4429693877,
+          "cgtTaxPayable": 0.0,
+          "netSaleProceeds": 1614263.9497151533,
+          "totalCashContributed": 963197.4429693875,
+          "nominalProfitAfterTax": 651066.5067457658,
+          "realProfitAfterTax": 385046.8365148961,
+          "irr": 0.042373042908161934,
+          "cumulativeInflationFactor": 1.6908761350661776
+        },
+        "proposed_new_build": {
+          "salePrice": 1647208.111954238,
+          "totalRentReceived": 690449.4865892121,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 458066.8045097521,
+          "totalLandTax": 104052.82829990695,
+          "totalDepreciationDeductions": 285000.0,
+          "totalNegativeGearingRefunds": 218290.2981956122,
+          "totalRentalIncomeTax": 0.0,
+          "carriedForwardLossesEnd": 0.0,
+          "cgtTaxPayable": 113715.30319638143,
+          "netSaleProceeds": 1500548.646518772,
+          "totalCashContributed": 744907.1447737754,
+          "nominalProfitAfterTax": 755641.5017449966,
+          "realProfitAfterTax": 446893.46905675164,
+          "irr": 0.057144107357165574,
+          "cumulativeInflationFactor": 1.6908761350661776
+        }
+      }
+    },
+    "positively_geared": {
+      "scenario": {
+        "purchaseYear": 2030,
+        "purchasePrice": 750000,
+        "lvr": 0.8,
+        "loanTermYears": 20,
+        "stampDutyRate": 0.045,
+        "sellingCostRate": 0.02,
+        "landTaxEnabled": true,
+        "depreciationEnabled": true,
+        "buildingValueShare": 0.6,
+        "capitalWorksRate": 0.025,
+        "plantDepreciationYears": 10,
+        "weeklyRentStart": 1400,
+        "holdingYears": 25
+      },
+      "expected": {
+        "current": {
+          "salePrice": 2004080.5589664322,
+          "totalRentReceived": 2329557.535029511,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 724956.9426636337,
+          "totalLandTax": 143883.0743990076,
+          "totalDepreciationDeductions": 341250.0,
+          "totalNegativeGearingRefunds": 755.525,
+          "totalRentalIncomeTax": 400970.1446390037,
+          "carriedForwardLossesEnd": 0.0,
+          "cgtTaxPayable": 294708.93135711155,
+          "netSaleProceeds": 1669290.016429992,
+          "totalCashContributed": -8805.847678025719,
+          "nominalProfitAfterTax": 1678095.8641080176,
+          "realProfitAfterTax": 872907.3233070023,
+          "irr": 0.09738021678940996,
+          "cumulativeInflationFactor": 1.9224215667598767
+        },
+        "proposed": {
+          "salePrice": 2004080.5589664322,
+          "totalRentReceived": 2329557.535029511,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 724956.9426636337,
+          "totalLandTax": 143883.0743990076,
+          "totalDepreciationDeductions": 341250.0,
+          "totalNegativeGearingRefunds": 0.0,
+          "totalRentalIncomeTax": 400214.61963900365,
+          "carriedForwardLossesEnd": 0.0,
+          "cgtTaxPayable": 168679.31516895743,
+          "netSaleProceeds": 1795319.632618146,
+          "totalCashContributed": -8805.847678025719,
+          "nominalProfitAfterTax": 1804125.4802961717,
+          "realProfitAfterTax": 938465.0648384653,
+          "irr": 0.10022850501470235,
+          "cumulativeInflationFactor": 1.9224215667598767
+        },
+        "proposed_new_build": {
+          "salePrice": 2004080.5589664322,
+          "totalRentReceived": 2329557.535029511,
+          "totalMortgagePayments": 1011830.1250488475,
+          "totalInterestPaid": 411830.12504884787,
+          "totalOpexCash": 724956.9426636337,
+          "totalLandTax": 143883.0743990076,
+          "totalDepreciationDeductions": 341250.0,
+          "totalNegativeGearingRefunds": 755.525,
+          "totalRentalIncomeTax": 400970.1446390037,
+          "carriedForwardLossesEnd": 0.0,
+          "cgtTaxPayable": 168679.31516895743,
+          "netSaleProceeds": 1795319.632618146,
+          "totalCashContributed": -8805.847678025719,
+          "nominalProfitAfterTax": 1804125.4802961717,
+          "realProfitAfterTax": 938465.0648384653,
+          "irr": 0.10024665042588768,
+          "cumulativeInflationFactor": 1.9224215667598767
+        }
+      }
+    }
+  }
+}

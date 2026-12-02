@@ -3,6 +3,7 @@ jest.mock('./config/features', () => ({
     showOffsetAccount: false,
     showExtraRepayment: false,
     showUpfrontCosts: false,
+    showMonteCarlo: false,
   },
 }));
 
@@ -38,5 +39,14 @@ describe('App — all feature toggles OFF', () => {
     expect(screen.getByText(/Repayment per Fortnight/i)).toBeInTheDocument();
     expect(screen.getByText(/Total interest/i, { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByText(/Total paid/i, { selector: 'dt' })).toBeInTheDocument();
+  });
+  test('shows the general-information disclaimer (T006)', () => {
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent(/general information only/i);
+    expect(footer).toHaveTextContent(/not financial advice/i);
+    expect(footer).toHaveTextContent(/stamp duty and LMI are estimates/i);
+  });
+  test('the Monte Carlo panel is hidden when its toggle is off', () => {
+    expect(screen.queryByRole('region', { name: /Investment property Monte Carlo/i })).not.toBeInTheDocument();
   });
 });

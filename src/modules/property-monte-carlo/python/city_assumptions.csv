@@ -1,0 +1,6 @@
+city,property_growth_mean,property_growth_sd,rent_growth_extra_mean,land_tax_start,land_tax_growth_extra
+Australia,0.045,0.075,0.005,0,0.000
+Canberra,0.040,0.070,0.004,3500,0.010
+Sydney,0.045,0.080,0.005,0,0.000
+Melbourne,0.035,0.080,0.004,0,0.000
+Brisbane,0.050,0.085,0.006,0,0.000

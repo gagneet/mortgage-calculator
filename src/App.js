@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { featureToggles } from './config/features';
+import MonteCarloPanel from './modules/property-monte-carlo/MonteCarloPanel';
 import {
   REPAYMENTS_PER_YEAR,
   calculateAmortization,
@@ -11,6 +12,8 @@ import {
 } from './utils/mortgage';
 
 const states = ['NSW', 'VIC', 'QLD'];
+
+const MONTE_CARLO_CITY_BY_STATE = { NSW: 'Sydney', VIC: 'Melbourne', QLD: 'Brisbane' };
 
 const FREQUENCY_LABELS = {
   monthly: 'Month',
@@ -759,6 +762,28 @@ const App = () => {
             </div>
           </section>
         </main>
+
+        {featureToggles.showMonteCarlo && (
+          <MonteCarloPanel
+            interestRate={submittedValues.annualRate / 100}
+            scenario={{
+              city: MONTE_CARLO_CITY_BY_STATE[submittedValues.state] ?? 'Australia',
+              purchasePrice: submittedValues.propertyValue,
+              lvr: principal / submittedValues.propertyValue,
+              loanTermYears: submittedValues.termYears,
+              stampDutyRate: stampDuty / submittedValues.propertyValue,
+            }}
+          />
+        )}
+
+        <footer className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 text-xs leading-5 text-slate-500">
+          <p>
+            <strong className="text-slate-700">General information only — not financial advice.</strong> This calculator
+            does not consider your objectives, financial situation or needs. Results are estimates: stamp duty and LMI are
+            estimates based on simplified general-rate schedules and do not include concessions, surcharges or lender-specific
+            pricing. Speak to a licensed credit adviser or your lender before making a decision.
+          </p>
+        </footer>
       </div>
     </div>
   );
