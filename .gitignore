@@ -164,5 +164,3 @@ __pycache__/
 *.pyc
 .venv/
 outputs_v4*/
-au_property_monte_carlo_v4_package/
-ng-cgt1/
