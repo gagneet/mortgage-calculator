@@ -39,4 +39,10 @@ describe('App — all feature toggles OFF', () => {
     expect(screen.getByText(/Total interest/i, { selector: 'dt' })).toBeInTheDocument();
     expect(screen.getByText(/Total paid/i, { selector: 'dt' })).toBeInTheDocument();
   });
+  test('shows the general-information disclaimer (T006)', () => {
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent(/general information only/i);
+    expect(footer).toHaveTextContent(/not financial advice/i);
+    expect(footer).toHaveTextContent(/stamp duty and LMI are estimates/i);
+  });
 });

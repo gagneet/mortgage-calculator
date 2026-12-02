@@ -84,4 +84,10 @@ describe('App — redesigned mortgage workflow', () => {
 
     expect(screen.getByText(/Financed loan without LMI/i)).toBeInTheDocument();
   });
+  test('shows the general-information disclaimer (T006)', () => {
+    render(<App />);
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toHaveTextContent(/general information only/i);
+    expect(footer).toHaveTextContent(/not financial advice/i);
+  });
 });

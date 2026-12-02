@@ -1,6 +1,6 @@
 # T001 — QLD stamp duty schedule is wrong
 
-Status: todo · Priority: P0 · Area: `src/utils/mortgage.js` (`STATE_STAMP_DUTY_RULES.QLD`)
+Status: done (2026-12-02) · Priority: P0 · Area: `src/utils/mortgage.js` (`STATE_STAMP_DUTY_RULES.QLD`)
 
 ## Problem
 The QLD transfer duty brackets (general rate) are wrong in three places:
@@ -19,13 +19,13 @@ The test at `src/utils/mortgage.test.js:110` asserts the wrong $37,825 base, so 
 Note: `docs/gap-analysis.md §2.1` proposes a 0.75% first bracket and a $562.50 base. Both figures are also wrong (see T021).
 
 ## Acceptance tests (write first)
-- [ ] `estimateStampDuty(5000,'QLD') === 0`
-- [ ] `estimateStampDuty(75000,'QLD') === 1050`
-- [ ] `estimateStampDuty(500000,'QLD') === 15925`
-- [ ] `estimateStampDuty(540000,'QLD') === 17325`
-- [ ] `estimateStampDuty(1000000,'QLD') === 38025`
-- [ ] `estimateStampDuty(1200000,'QLD') === 49525`
-- [ ] Brackets are continuous: duty at each threshold `t` is within $1 of the duty at `t + 1`. Write this as one generic test that runs over every state.
+- [x] `estimateStampDuty(5000,'QLD') === 0`
+- [x] `estimateStampDuty(75000,'QLD') === 1050`
+- [x] `estimateStampDuty(500000,'QLD') === 15925`
+- [x] `estimateStampDuty(540000,'QLD') === 17325`
+- [x] `estimateStampDuty(1000000,'QLD') === 38025`
+- [x] `estimateStampDuty(1200000,'QLD') === 49525`
+- [x] Brackets are continuous: duty at each threshold `t` is within $1 of the duty at `t + 1`. Write this as one generic test that runs over every state.
 
 ## Implementation notes
 - Add a `{ upto: 5000, base: 0, rate: 0 }` tier. Fix the bases.

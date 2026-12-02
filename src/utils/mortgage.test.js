@@ -102,15 +102,41 @@ describe('estimateStampDuty', () => {
     });
   });
 
-  describe('QLD brackets', () => {
-    test('returns a positive value for a typical QLD property', () => {
-      expect(estimateStampDuty(500000, 'QLD')).toBeGreaterThan(0);
+  describe('QLD brackets (T001)', () => {
+    test.each([
+      [5000, 0],
+      [75000, 1050],
+      [500000, 15925],
+      [540000, 17325],
+      [1000000, 38025],
+      [1200000, 49525],
+    ])('$%i → $%i', (value, expected) => {
+      expect(estimateStampDuty(value, 'QLD')).toBeCloseTo(expected, 2);
     });
+  });
 
-    test('upper bracket (> $1 000 000): base $37 825 + 5.75 %', () => {
-      const duty = estimateStampDuty(1200000, 'QLD');
-      const expected = 37825 + (1200000 - 1000000) * 0.0575;
-      expect(duty).toBeCloseTo(expected, 0);
+  describe('VIC $960k–$2M bracket charges 5.5% of the whole value (T002)', () => {
+    test.each([
+      [960001, 52800.06],
+      [1500000, 82500],
+      [2000000, 110000],
+      [2500000, 142500],
+    ])('$%i → $%f', (value, expected) => {
+      expect(estimateStampDuty(value, 'VIC')).toBeCloseTo(expected, 2);
+    });
+  });
+
+  // T003 extends this to NSW once its thresholds are refreshed.
+  // VIC is deliberately discontinuous at $960k: above it, 5.5% applies to the whole value.
+  describe.each([
+    ['QLD', [5000, 75000, 540000, 1000000]],
+    ['VIC', [25000, 130000, 2000000]],
+  ])('%s brackets are continuous', (state, thresholds) => {
+    test.each(thresholds)('at $%i', (threshold) => {
+      const below = estimateStampDuty(threshold, state);
+      const above = estimateStampDuty(threshold + 1, state);
+      expect(above - below).toBeGreaterThanOrEqual(0);
+      expect(above - below).toBeLessThan(1);
     });
   });
 
@@ -231,6 +257,26 @@ describe('calculateAmortization', () => {
     const { schedule } = calculateAmortization(BASE_ARGS);
     const last = schedule[schedule.length - 1];
     expect(last.balance).toBeCloseTo(0, 0);
+  });
+
+  describe('schedule repayments reconcile with totals (T005)', () => {
+    const cases = [
+      ['monthly + large extra', { loanAmount: 10000, annualRate: 6, years: 1, frequency: 'monthly', extraRepayment: 3000 }],
+      ['fortnightly + offset + extra', { ...BASE_ARGS, frequency: 'fortnightly', offsetBalance: 50000, extraRepayment: 200 }],
+      ['weekly, no extras', { ...BASE_ARGS, frequency: 'weekly' }],
+    ];
+
+    test.each(cases)('%s: sum of repayments ≈ totalPaid', (_label, args) => {
+      const result = calculateAmortization(args);
+      const sum = result.schedule.reduce((total, entry) => total + entry.repayment, 0);
+      expect(Math.abs(sum - result.totalPaid)).toBeLessThanOrEqual(0.01 * result.periods);
+    });
+
+    test.each(cases)('%s: each row repayment = interest + principal', (_label, args) => {
+      for (const entry of calculateAmortization(args).schedule) {
+        expect(Math.abs(entry.repayment - (entry.interestPaid + entry.principalPaid))).toBeLessThanOrEqual(0.011);
+      }
+    });
   });
 
   test('totalPaid ≈ loanAmount + totalInterest', () => {

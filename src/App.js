@@ -759,6 +759,15 @@ const App = () => {
             </div>
           </section>
         </main>
+
+        <footer className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 text-xs leading-5 text-slate-500">
+          <p>
+            <strong className="text-slate-700">General information only — not financial advice.</strong> This calculator
+            does not consider your objectives, financial situation or needs. Results are estimates: stamp duty and LMI are
+            estimates based on simplified general-rate schedules and do not include concessions, surcharges or lender-specific
+            pricing. Speak to a licensed credit adviser or your lender before making a decision.
+          </p>
+        </footer>
       </div>
     </div>
   );

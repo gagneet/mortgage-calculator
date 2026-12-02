@@ -29,18 +29,21 @@ const STATE_STAMP_DUTY_RULES = {
     { upto: 1212000, base: 10909, rate: 0.045 },
     { upto: Infinity, base: 48909, rate: 0.055 },
   ],
+  // VIC general rates. `flat` = the rate applies to the whole value, not the part above the threshold.
   VIC: [
     { upto: 25000, base: 0, rate: 0.014 },
     { upto: 130000, base: 350, rate: 0.024 },
     { upto: 960000, base: 2870, rate: 0.06 },
-    { upto: 2000000, base: 52670, rate: 0.055 },
-    { upto: Infinity, base: 109670, rate: 0.065 },
+    { upto: 2000000, flat: true, rate: 0.055 },
+    { upto: Infinity, base: 110000, rate: 0.065 },
   ],
+  // QLD transfer duty, general rate (Queensland Revenue Office schedule).
   QLD: [
+    { upto: 5000, base: 0, rate: 0 },
     { upto: 75000, base: 0, rate: 0.015 },
-    { upto: 540000, base: 0, rate: 0.035 },
+    { upto: 540000, base: 1050, rate: 0.035 },
     { upto: 1000000, base: 17325, rate: 0.045 },
-    { upto: Infinity, base: 37825, rate: 0.0575 },
+    { upto: Infinity, base: 38025, rate: 0.0575 },
   ],
 };
 
@@ -52,7 +55,8 @@ export const estimateStampDuty = (propertyValue, state) => {
 
   for (const tier of tiers) {
     if (propertyValue <= tier.upto) {
-      return roundToCents(Math.max(0, tier.base + (propertyValue - lower) * tier.rate));
+      const duty = tier.flat ? propertyValue * tier.rate : tier.base + (propertyValue - lower) * tier.rate;
+      return roundToCents(Math.max(0, duty));
     }
     lower = tier.upto;
   }
@@ -111,7 +115,8 @@ export const calculateAmortization = ({
 
     schedule.push({
       period,
-      repayment: roundToCents(effectiveRepayment),
+      // Final period pays only what is owed, not the full scheduled amount.
+      repayment: roundToCents(interest + principalPaid),
       interestPaid: roundToCents(interest),
       principalPaid: roundToCents(principalPaid),
       balance: roundToCents(Math.max(balance, 0)),
