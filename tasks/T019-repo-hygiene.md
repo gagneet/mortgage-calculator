@@ -1,6 +1,6 @@
 # T019 — Repository hygiene
 
-Status: todo · Priority: P2
+Status: in-progress · Priority: P2
 
 ## Findings
 - Untracked files in the repo root: `.venv/`, `au_property_monte_carlo_v2.py`, `au_property_monte_carlo_v3.py`, `au_property_monte_carlo_v4_package/`, `ng-cgt1/`. They are not part of this app. Move them to their own repo, or add them to `.gitignore`.
@@ -11,3 +11,8 @@ Status: todo · Priority: P2
 ## Acceptance
 - [ ] `git status` is clean after `npm ci && npm test && npm run build`.
 - [ ] No IDE or virtualenv directories are tracked.
+
+## Progress (2026-12-02)
+- [x] Python Monte Carlo v4 sources moved to `src/modules/property-monte-carlo/python/`, and v2/v3 to `python/legacy/`. Leftover `.venv/`, `__pycache__/`, `outputs_v4/` and `ng-cgt1/` (chart and CSV outputs) are now git-ignored. They can be deleted locally.
+- [x] Both old venvs were broken (they were built for Python 3.12; the system now has 3.14). Recreate with `python3 -m venv .venv && pip install -r src/modules/property-monte-carlo/python/requirements.txt`.
+- [ ] `.idea/` is still tracked.

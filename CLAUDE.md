@@ -40,6 +40,10 @@ Single component that renders the input form, calls `calculateMortgage`, display
 
 Static boolean flags that control which UI sections are visible (`showOffsetAccount`, `showExtraRepayment`, `showUpfrontCosts`). Toggle these to enable/disable features without changing App.js.
 
+### Property Monte Carlo: `src/modules/property-monte-carlo/`
+
+A self-contained module, so it can be extracted later. The core (`index.js`, `simulate.js`, `model.js`, `finance.js`, `rng.js`, `defaults.js`) must not import anything outside its folder; a test enforces this. `MonteCarloPanel.js` is the optional React UI, mounted in `App.js` behind `featureToggles.showMonteCarlo`. `python/` is the reference implementation. `golden.fixture.json` pins JS↔Python parity; regenerate it with `python/make_golden.py` after changing the Python model. See the module README.
+
 ### Tests
 
 - `src/utils/mortgage.test.js` — unit tests for the calculation engine (LVR/LMI, stamp duty, repayment amounts, offset + extra repayment scenarios)

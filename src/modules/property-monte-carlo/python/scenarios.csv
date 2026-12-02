@@ -1,0 +1,4 @@
+name,city,purchase_year,purchase_price,weekly_rent_start,policy_mode,is_new_build,lvr,loan_term_years,holding_years,stamp_duty_rate,selling_cost_rate,land_tax_enabled,depreciation_enabled,building_value_share,capital_works_rate,plant_depreciation_years,investor_age_start
+2018_buy_500k_rent_500_current_rules,Canberra,2018,500000,500,current,false,0.80,20,20,0.045,0.020,true,false,0.60,0.025,10,40
+2027_buy_750k_rent_550_established_proposed,Canberra,2027,750000,550,proposed,false,0.80,20,20,0.045,0.020,true,false,0.60,0.025,10,40
+2027_buy_750k_rent_550_new_build_proposed,Canberra,2027,750000,550,proposed_new_build,true,0.80,20,20,0.045,0.020,true,true,0.60,0.025,10,40

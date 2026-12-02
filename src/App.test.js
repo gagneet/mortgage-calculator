@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
 
 describe('App — redesigned mortgage workflow', () => {
@@ -89,5 +89,31 @@ describe('App — redesigned mortgage workflow', () => {
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent(/general information only/i);
     expect(footer).toHaveTextContent(/not financial advice/i);
+  });
+  test('runs the investment property Monte Carlo seeded from the calculator', () => {
+    render(<App />);
+    const panel = screen.getByRole('region', { name: /Investment property Monte Carlo/i });
+    expect(within(panel).getByLabelText(/Market/i)).toHaveValue('Sydney');
+
+    fireEvent.change(within(panel).getByLabelText(/Simulations/i), { target: { value: '500' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /Run simulation/i }));
+
+    expect(within(panel).getByText(/Median IRR/i)).toBeInTheDocument();
+    expect(within(panel).getByText(/Chance of a real loss/i)).toBeInTheDocument();
+    expect(within(panel).getByRole('table', { name: /Outcomes over 20 years \(500 simulations\)/i })).toBeInTheDocument();
+  });
+  test('recalculating the mortgage keeps Monte Carlo inputs but clears stale results', () => {
+    render(<App />);
+    const panel = screen.getByRole('region', { name: /Investment property Monte Carlo/i });
+    fireEvent.change(within(panel).getByLabelText(/Starting weekly rent/i), { target: { value: '800' } });
+    fireEvent.change(within(panel).getByLabelText(/Simulations/i), { target: { value: '500' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /Run simulation/i }));
+    expect(within(panel).getByText(/Median IRR/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Deposit \(AUD\)/i), { target: { value: '300000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
+
+    expect(within(panel).queryByText(/Median IRR/i)).not.toBeInTheDocument();
+    expect(within(panel).getByLabelText(/Starting weekly rent/i)).toHaveValue(800);
   });
 });
