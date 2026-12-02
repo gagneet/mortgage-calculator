@@ -53,6 +53,7 @@ Stochastic runs match **statistically, not draw for draw**: JS uses a seeded mul
 ## Model notes and known simplifications
 
 - **Fixed on 2026-12-02 in both Python and JS:** positive net rental income was never taxed, so positively geared years paid no tax. It is now taxed at the marginal rate after carried-forward losses are used (`totalRentalIncomeTax`).
+- **Fixed on 2026-12-02 after code review:** IRR probabilities now exclude paths with no defined IRR (previously counted as "not below 3%"), in Python and JS. Each alternative asset draws from its own stream, keyed by asset name.
 - Interest is charged annually on the opening balance, a coarser method than the main calculator's per-period amortisation.
 - Capital-works deductions do not reduce the CGT cost base (in reality, Div 43 deductions do).
 - In the alternative-asset comparison, the property's total cash contribution is invested in equal annual amounts. The property's contribution is front-loaded (deposit), so the comparison flatters the alternatives slightly.

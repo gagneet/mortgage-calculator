@@ -1,6 +1,6 @@
 // Many-path runner and summaries, ported from python/run_model.py, analysis_outputs.py and alternative_assets.py.
 import { ALTERNATIVE_ASSETS, CITY_ASSUMPTIONS, DEFAULT_CONFIG, DEFAULT_SCENARIO, HISTORICAL_ANCHORS } from './defaults';
-import { quantile } from './finance';
+import { quantile, shareOf } from './finance';
 import { simulatePropertyRun } from './model';
 import { createRng } from './rng';
 
@@ -30,13 +30,13 @@ const bands = (values) => ({
   mean: values.reduce((s, v) => s + (Number.isNaN(v) ? 0 : v), 0) / values.filter((v) => !Number.isNaN(v)).length,
 });
 
-const share = (values, predicate) => values.filter(predicate).length / values.length;
+// Per-asset stream keyed by name, so adding, removing or reordering assets leaves the others' draws unchanged.
+const nameSeed = (name) => [...name].reduce((hash, ch) => (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0, 0);
 
 export const simulateAlternativeAssets = (results, holdingYears, { assets = ALTERNATIVE_ASSETS, seed = 42 } = {}) => {
   if (holdingYears <= 0) return [];
-  const rng = createRng(seed + 999);
-
   return assets.map((asset) => {
+    const rng = createRng((seed + 999 + nameSeed(asset.asset)) >>> 0);
     const realValues = [];
     for (const property of results) {
       const contributed = Math.max(0, property.totalCashContributed);
@@ -108,9 +108,9 @@ export const runMonteCarlo = ({
     seed,
     summary: {
       ...Object.fromEntries(SUMMARY_METRICS.map((metric) => [metric, bands(column(metric))])),
-      probRealLoss: share(realProfit, (v) => v < 0),
-      probIrrBelow3pct: share(irrs, (v) => v < 0.03),
-      probIrrAbove7pct: share(irrs, (v) => v > 0.07),
+      probRealLoss: shareOf(realProfit, (v) => v < 0),
+      probIrrBelow3pct: shareOf(irrs, (v) => v < 0.03),
+      probIrrAbove7pct: shareOf(irrs, (v) => v > 0.07),
     },
     yearly: yearly.map((metrics, i) => ({
       year: scenario.purchaseYear + i,

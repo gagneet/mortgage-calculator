@@ -1,6 +1,7 @@
 // Single-path investment property simulation, ported from python/property_model.py.
 import { annualPayment, clippedNormal, irr, meanRevertingNext } from './finance';
 
+// Under the proposed regime a new build keeps negative gearing whichever proposed mode is chosen (same as Python).
 export const negativeGearingAllowed = (policyMode, isNewBuild, tax) => {
   const ng = tax.negativeGearing;
   if (policyMode === 'current') return ng.current;
@@ -178,6 +179,8 @@ export const simulatePropertyRun = ({ scenario, city, anchors, config, rng }) =>
   const salePrice = propertyValue;
   const sellingCost = salePrice * scenario.sellingCostRate;
   const cgtBeforeOffset = cgtTax(policyMode, salePrice, purchasePrice, inflationFactor, tax);
+  // Quarantined losses reduce the taxable gain, so their tax value is losses × the CGT rate:
+  // max(0, (gain − losses) × rate) === max(0, gain × rate − losses × rate).
   const cgtPayable =
     policyMode === 'proposed'
       ? Math.max(0, cgtBeforeOffset - totals.carriedLosses * tax.proposedMinCgtRate)
