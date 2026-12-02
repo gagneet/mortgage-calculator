@@ -26,7 +26,7 @@ npm test -- --testNamePattern="calculates LVR"
 - `src/App.js` is the stateful UI shell. It owns all form inputs, derives LVR/LMI/stamp duty values with `useMemo`, calls the amortization engine, and renders both the summary panel and the Recharts balance chart.
 - `src/utils/mortgage.js` is the core calculation module. It exports the repayment-frequency map, AUD formatter, LVR/LMI helpers, stamp-duty rules, repayment formula, and the amortization schedule generator that drives both summary totals and chart data.
 - `src/config/features.js` contains static feature flags. These flags do not just hide UI sections; `App.js` also uses them to decide whether offset and extra-repayment values are passed into the calculator.
-- `src/setupTests.js` installs a global `ResizeObserver` mock so Recharts-based component tests can run in Jest/jsdom without zero-size chart warnings.
+- `src/setupTests.js` only loads jest-dom matchers. Do not add a `ResizeObserver` mock: Recharts 3 measures `clientWidth` (0 in jsdom) when one exists and warns about zero-size charts.
 - `scripts/deploy.sh` is the deployment path for static hosting: `npm ci` -> tests in CI mode -> production build -> copy `build/` into the target directory.
 - `docs/architecture/system-architecture.md`, `docs/architecture/database-schema.md`, and `docs/gap-analysis.md` describe roadmap and future-state backend/persistence ideas. Treat them as planning documents, not current runtime architecture.
 
@@ -37,4 +37,4 @@ npm test -- --testNamePattern="calculates LVR"
 - Supported repayment frequencies are shared across UI and engine. If a new frequency is introduced, update the frequency map in `src/utils/mortgage.js`, the label mapping in `src/App.js`, and the related tests.
 - Supported stamp-duty states in the current UI are only `NSW`, `VIC`, and `QLD`. Do not assume nationwide coverage without extending both the rules and the state selector.
 - Feature toggles are build-time booleans, not runtime config. When changing toggle behavior, update both the rendering logic in `App.js` and the toggle-focused tests in `src/App.test.js` / `src/App.toggles.test.js`.
-- Recharts tests depend on the shared `ResizeObserver` mock in `src/setupTests.js`. Keep that setup in place for any component test that mounts responsive charts.
+- Recharts 3 skips measuring when `ResizeObserver` is undefined (jsdom), so chart tests need no mock; adding one reintroduces zero-size warnings.

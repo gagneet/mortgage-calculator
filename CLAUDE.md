@@ -34,7 +34,7 @@ The core financial logic lives here:
 
 ### UI: `src/App.js`
 
-Single component that renders the input form, calls `calculateMortgage`, displays summary metrics, and renders the amortization balance chart (Recharts `AreaChart`).
+Single component that renders the input form, calls `calculateMortgage`, displays summary metrics, and renders the amortization balance chart (Recharts `LineChart`).
 
 ### Feature flags: `src/config/features.js`
 
@@ -44,7 +44,7 @@ Static boolean flags that control which UI sections are visible (`showOffsetAcco
 
 - `src/utils/mortgage.test.js` — unit tests for the calculation engine (LVR/LMI, stamp duty, repayment amounts, offset + extra repayment scenarios)
 - `src/App.test.js` — smoke test for component rendering
-- `src/setupTests.js` — mocks `ResizeObserver` for Recharts compatibility in Jest
+- `src/setupTests.js` — loads jest-dom matchers. No `ResizeObserver` mock: Recharts 3 keeps its initial size when none exists, which keeps chart warnings out of tests
 
 ## Key domain concepts
 

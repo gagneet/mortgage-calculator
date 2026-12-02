@@ -41,7 +41,7 @@ src/
     mortgage.js           Core financial calculation engine
     mortgage.test.js      Unit tests for calculation functions
   App.test.js             Component integration tests
-  setupTests.js           Jest/RTL global setup (ResizeObserver mock)
+  setupTests.js           Jest/RTL global setup (jest-dom matchers)
 
 docs/
   gap-analysis.md         Known gaps, bugs, and improvement roadmap
