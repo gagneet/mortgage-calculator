@@ -31,8 +31,19 @@ Status values: `todo` · `in-progress` · `done` · `wontfix`. Update the `Statu
 | [T020](T020-atomic-deploy.md) | P3 | Ops | `deploy.sh` empties the live directory before copying |
 | [T021](T021-stale-docs.md) | P2 | Docs | `docs/gap-analysis.md` has wrong figures and stale items |
 | [T022](T022-split-app-component.md) | P3 | Refactor | `App.js` is a 767-line component |
+| [T023](T023-cost-charts.md) | P0 | Charts | Charts that show cost (principal vs interest, strategy overlay) |
+| [T024](T024-cash-rate-margin.md) | P1 | Calc/UX | Rate as cash rate + lender margin |
+| [T025](T025-strata-special-levies-and-off-the-plan.md) | P2 | Calc | Strata special levies; VIC off-the-plan duty |
+| [T026](T026-borrowing-power-and-true-cost.md) | P1 | Feature | Borrowing power (APRA +3% buffer); true cost incl. fees |
+| [T027](T027-amortisation-table-csv.md) | P1 | Feature | Amortisation table and CSV download |
+| [T028](T028-first-home-buyer-schemes.md) | P0 | Calc | First Home Guarantee: no LMI for eligible buyers |
+| [T029](T029-what-happens-next-checklist.md) | P1 | UX | "What happens next" checklist with cash needed at each stage |
+| [T030](T030-reduce-tenure-vs-emi.md) | P2 | Calc | Lump-sum prepayment: reduce term vs reduce repayment |
+| [T031](T031-locale-packs-india-us.md) | P3 | Feature | Locale packs for India and the US |
 
-Suggested order: T005 → T001 → T002 → T006 → T004 → T003 → T012 → T007 → T017 → T018 → T016, then the rest.
+Done: T001, T002, T005, T006, T012 (2026-12-02). Market research behind T023–T031: `docs/research/2026-12-market-research.md`.
+
+Suggested order (remaining): T028 → T023 → T013 (stress test) → T004 → T003 → T027 → T026 → T029 → T007 → T017 → T018 → T016, then the rest.
 
 ## Package upgrade done during the audit (v2.0.1)
 

@@ -3,8 +3,11 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { featureToggles } from './config/features';
 import MonteCarloPanel from './modules/property-monte-carlo/MonteCarloPanel';
 import {
+  INTEREST_BASES,
+  PROPERTY_TYPES,
   REPAYMENTS_PER_YEAR,
   calculateAmortization,
+  calculateOwnershipCosts,
   calculateLvr,
   estimateLmi,
   estimateStampDuty,
@@ -43,7 +46,24 @@ const DEFAULT_FORM_VALUES = {
   extraRepayment: 0,
   state: 'NSW',
   includeLmi: true,
+  interestBasis: 'daily',
+  accelerated: false,
+  propertyType: 'house',
+  smallApartment: false,
+  ...PROPERTY_TYPES.house.defaults,
 };
+
+const INTEREST_BASIS_LABELS = {
+  daily: 'Daily reducing (most AU lenders)',
+  weekly: 'Weekly reducing',
+  monthly: 'Monthly reducing (common in India)',
+};
+
+const OWNERSHIP_COST_FIELDS = [
+  ['strataLevies', 'Strata / body corporate levies (AUD per year)', 'Admin + capital works (sinking) fund. Special levies are extra.'],
+  ['councilRates', 'Council and water rates (AUD per year)', 'Check the council or the contract of sale.'],
+  ['buildingInsurance', 'Building insurance (AUD per year)', 'Strata schemes usually insure the building through the levies.'],
+];
 
 const parseInputValue = (value) => (value === '' ? 0 : Number(value));
 
@@ -63,8 +83,27 @@ const getValidationErrors = ({
   state,
   offsetBalance,
   extraRepayment,
+  interestBasis,
+  propertyType,
+  strataLevies,
+  councilRates,
+  buildingInsurance,
 }) => {
   const errors = {};
+
+  if (!INTEREST_BASES.includes(interestBasis)) {
+    errors.interestBasis = 'Select how interest is calculated.';
+  }
+
+  if (!PROPERTY_TYPES[propertyType]) {
+    errors.propertyType = 'Select a property type.';
+  }
+
+  Object.entries({ strataLevies, councilRates, buildingInsurance }).forEach(([field, value]) => {
+    if (!Number.isFinite(value) || value < 0) {
+      errors[field] = 'Costs cannot be negative.';
+    }
+  });
 
   if (!Number.isFinite(propertyValue) || propertyValue <= 0) {
     errors.propertyValue = 'Enter a property value above $0.';
@@ -198,6 +237,8 @@ const App = () => {
         frequency: submittedValues.frequency,
         offsetBalance: appliedOffsetBalance,
         extraRepayment: appliedExtraRepayment,
+        interestBasis: submittedValues.interestBasis,
+        accelerated: submittedValues.accelerated,
       }),
     [
       principal,
@@ -206,6 +247,8 @@ const App = () => {
       submittedValues.frequency,
       appliedOffsetBalance,
       appliedExtraRepayment,
+      submittedValues.interestBasis,
+      submittedValues.accelerated,
     ]
   );
 
@@ -218,9 +261,13 @@ const App = () => {
         frequency: submittedValues.frequency,
         offsetBalance: 0,
         extraRepayment: 0,
+        interestBasis: submittedValues.interestBasis,
       }),
-    [principal, submittedValues.annualRate, submittedValues.termYears, submittedValues.frequency]
+    [principal, submittedValues.annualRate, submittedValues.termYears, submittedValues.frequency, submittedValues.interestBasis]
   );
+
+  const ownershipCosts = calculateOwnershipCosts(submittedValues, submittedValues.frequency);
+  const isStrata = PROPERTY_TYPES[formValues.propertyType]?.strata ?? false;
 
   const interestSaved = Math.max(0, baselineSummary.totalInterest - summary.totalInterest);
   const periodsSaved = Math.max(0, baselineSummary.periods - summary.periods);
@@ -263,6 +310,16 @@ const App = () => {
   const handleSelectChange = (field) => (event) => {
     const value = event.target.value;
     setFormValues((current) => ({ ...current, [field]: value }));
+  };
+
+  const handlePropertyTypeChange = (event) => {
+    const propertyType = event.target.value;
+    setFormValues((current) => ({
+      ...current,
+      propertyType,
+      smallApartment: propertyType === 'apartment' ? current.smallApartment : false,
+      ...PROPERTY_TYPES[propertyType]?.defaults,
+    }));
   };
 
   const handleCheckboxChange = (field) => (event) => {
@@ -406,6 +463,47 @@ const App = () => {
                       </p>
                     )}
                   </div>
+
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-slate-700" htmlFor="propertyType">
+                      Property type
+                    </label>
+                    <select
+                      id="propertyType"
+                      aria-describedby="propertyType-hint"
+                      className={getFieldClasses(Boolean(validationErrors.propertyType))}
+                      value={formValues.propertyType}
+                      onChange={handlePropertyTypeChange}
+                    >
+                      {Object.entries(PROPERTY_TYPES).map(([value, { label }]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-2 text-xs text-slate-500" id="propertyType-hint">
+                      Sets typical ownership costs below. Apartments, townhouses and villas are usually strata or community
+                      title, with levies that cover building insurance and common property.
+                    </p>
+                    {formValues.propertyType === 'apartment' && (
+                      <label className="mt-3 flex items-start gap-3 text-sm text-slate-700" htmlFor="smallApartment">
+                        <input
+                          checked={formValues.smallApartment}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          id="smallApartment"
+                          type="checkbox"
+                          onChange={handleCheckboxChange('smallApartment')}
+                        />
+                        <span>Internal living area is under 50 m²</span>
+                      </label>
+                    )}
+                    {formValues.propertyType === 'apartment' && formValues.smallApartment && (
+                      <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="note">
+                        Many lenders cap the LVR at 60–80% for apartments under 40–50 m², and some LMI insurers decline them.
+                        Expect a larger deposit than this scenario assumes.
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="rounded-2xl bg-slate-50 p-5">
@@ -436,6 +534,38 @@ const App = () => {
                       <p className="mt-2 text-lg font-semibold text-slate-900">{formatAud(draftUpfrontCash)}</p>
                     </div>
                   </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="space-y-5">
+                <legend className="text-lg font-semibold text-slate-900">Ownership costs</legend>
+                <div className="grid gap-5 md:grid-cols-3">
+                  {OWNERSHIP_COST_FIELDS.filter(([field]) => field !== 'strataLevies' || isStrata).map(([field, label, hint]) => (
+                    <div key={field}>
+                      <label className="block text-sm font-medium text-slate-700" htmlFor={field}>
+                        {label}
+                      </label>
+                      <input
+                        id={field}
+                        aria-describedby={`${field}-hint ${field}-error`}
+                        aria-invalid={Boolean(validationErrors[field])}
+                        className={getFieldClasses(Boolean(validationErrors[field]))}
+                        min="0"
+                        step="100"
+                        type="number"
+                        value={formValues[field]}
+                        onChange={handleNumberChange(field)}
+                      />
+                      <p className="mt-2 text-xs text-slate-500" id={`${field}-hint`}>
+                        {hint}
+                      </p>
+                      {validationErrors[field] && (
+                        <p className="mt-2 text-sm text-red-600" id={`${field}-error`}>
+                          {validationErrors[field]}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </fieldset>
 
@@ -518,6 +648,46 @@ const App = () => {
                         {validationErrors.frequency}
                       </p>
                     )}
+                    {formValues.frequency !== 'monthly' && (
+                      <label className="mt-3 flex items-start gap-3 text-sm text-slate-700" htmlFor="accelerated">
+                        <input
+                          checked={formValues.accelerated}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          id="accelerated"
+                          type="checkbox"
+                          onChange={handleCheckboxChange('accelerated')}
+                        />
+                        <span>
+                          Pay half the monthly repayment {formValues.frequency === 'weekly' ? '(a quarter, weekly)' : 'every fortnight'}
+                          <span className="block text-xs text-slate-500">
+                            Adds about one extra monthly repayment a year. This is where the fortnightly saving comes from.
+                          </span>
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700" htmlFor="interestBasis">
+                      Interest calculated on
+                    </label>
+                    <select
+                      id="interestBasis"
+                      aria-describedby="interestBasis-hint"
+                      className={getFieldClasses(Boolean(validationErrors.interestBasis))}
+                      value={formValues.interestBasis}
+                      onChange={handleSelectChange('interestBasis')}
+                    >
+                      {INTEREST_BASES.map((basis) => (
+                        <option key={basis} value={basis}>
+                          {INTEREST_BASIS_LABELS[basis]}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-2 text-xs text-slate-500" id="interestBasis-hint">
+                      How often your lender re-reads the balance. With a coarser basis, extra or more frequent repayments
+                      only cut interest from the next re-read.
+                    </p>
                   </div>
 
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
@@ -693,6 +863,14 @@ const App = () => {
                       <dt>{featureToggles.showUpfrontCosts ? 'Upfront cash needed' : 'Deposit committed'}</dt>
                       <dd className="font-semibold text-white">{formatAud(upfrontCash)}</dd>
                     </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <dt>Ownership costs per {FREQUENCY_LABELS[submittedValues.frequency]}</dt>
+                      <dd className="font-semibold text-white">{formatAud(ownershipCosts.perPeriod)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-3">
+                      <dt>True cost per {FREQUENCY_LABELS[submittedValues.frequency]} (repayment + ownership)</dt>
+                      <dd className="font-semibold text-white">{formatAud(summary.repayment + ownershipCosts.perPeriod)}</dd>
+                    </div>
                   </dl>
                 </div>
 
@@ -772,6 +950,11 @@ const App = () => {
               lvr: principal / submittedValues.propertyValue,
               loanTermYears: submittedValues.termYears,
               stampDutyRate: stampDuty / submittedValues.propertyValue,
+              buildingValueShare: PROPERTY_TYPES[submittedValues.propertyType]?.buildingValueShare,
+            }}
+            ownershipCosts={{
+              councilRates: submittedValues.councilRates,
+              strataLevies: submittedValues.strataLevies,
             }}
           />
         )}

@@ -24,7 +24,7 @@ This is a **frontend-only React SPA** — all mortgage calculations happen clien
 ### Calculation engine: `src/utils/mortgage.js`
 
 The core financial logic lives here:
-- `calculateMortgage(inputs)` — orchestrates all calculations and returns the summary object consumed by the UI
+- `calculateAmortization(inputs)`: the schedule engine (frequency, interest basis, accelerated, offset, extra). Helpers: `calculateRepayment`, `calculateLvr`, `estimateLmi`, `estimateStampDuty`, `calculateOwnershipCosts`, `formatAud`
 - Repayment frequencies: **monthly** (12/yr), **fortnightly** (26/yr), **weekly** (52/yr) via a `periodsPerYear` map
 - **LVR/LMI**: LVR = loan / property value; LMI is estimated when LVR > 80%
 - **Stamp duty**: tiered bracket rules for NSW, VIC, and QLD; no stamp duty for other states
@@ -55,8 +55,10 @@ A self-contained module, so it can be extracted later. The core (`index.js`, `si
 - **LVR** (Loan-to-Value Ratio): loan amount ÷ property value; LMI typically applies above 80%
 - **LMI** (Lenders Mortgage Insurance): protects the lender, paid by borrower when LVR > 80%
 - **Offset account**: a linked account whose balance offsets the loan principal for interest purposes
-- **Fortnightly repayments** (26/yr) save interest vs. monthly because extra repayments are made each year
-- All monetary values are in AUD; use `formatAud()` (defined in `App.js`) for display
+- **Accelerated fortnightly** (half the monthly repayment every fortnight, `accelerated: true`) adds about one extra monthly repayment a year, and that is where the fortnightly saving comes from. True fortnightly amortisation (the default) saves almost nothing.
+- **Interest basis** (`interestBasis`: daily / weekly / monthly reducing): interest accrues at rate/365 on the balance as last re-read by the lender. AU lenders use daily. The UI defaults to daily; omitting it in the engine keeps the per-period model used by older tests.
+- **Property type** (`PROPERTY_TYPES`: house / apartment / townhouse / villa) sets default strata levies, council rates and building insurance. These feed the true cost per period and the Monte Carlo costs.
+- All monetary values are in AUD; use `formatAud()` (from `src/utils/mortgage.js`) for display
 
 ## Documentation
 

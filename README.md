@@ -8,7 +8,10 @@ A React single-page application for estimating Australian home loan repayments i
 
 ## Features
 
-- **Repayment frequencies:** monthly (12/yr), fortnightly (26/yr), weekly (52/yr)
+- **Repayment frequencies:** monthly (12/yr), fortnightly (26/yr), weekly (52/yr), with optional **accelerated** repayments (half or a quarter of the monthly repayment)
+- **Interest basis:** daily (most AU lenders), weekly or monthly reducing balance
+- **Property types:** house, apartment, townhouse, villa. Strata levies, council rates and insurance feed a **true cost per period**
+- **Investment property Monte Carlo:** thousands of simulated futures for growth, rent, rates, tax and CGT, compared with ETFs, cash and super (`src/modules/property-monte-carlo`)
 - **LVR calculation** (Loan-to-Value Ratio) with automatic LMI estimate when LVR > 80 %
 - **LMI capitalisation:** option to roll the LMI premium into the loan principal
 - **Stamp duty estimate** for NSW, VIC and QLD using tiered bracket rules

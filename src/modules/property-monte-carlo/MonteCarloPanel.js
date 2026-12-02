@@ -14,9 +14,9 @@ const aud = (value) =>
 const pct = (value, digits = 1) => (Number.isFinite(value) ? `${(value * 100).toFixed(digits)}%` : '—');
 
 const POLICY_LABELS = {
-  current: 'Current rules (negative gearing, 50% CGT discount)',
-  proposed: 'Proposed rules — established property',
-  proposed_new_build: 'Proposed rules — new build',
+  current: 'Current tax rules',
+  proposed: 'Proposed: established home',
+  proposed_new_build: 'Proposed: new build',
 };
 
 const SUMMARY_ROWS = [
@@ -38,8 +38,9 @@ const fieldClass =
  * @param {object} props
  * @param {object} props.scenario     scenario fields the host already knows (purchasePrice, lvr, loanTermYears, stampDutyRate, city…)
  * @param {number} [props.interestRate] host's current loan rate (decimal); seeds the simulated rate path
+ * @param {object} [props.ownershipCosts] { councilRates, strataLevies } per year; strata levies replace the generic repairs allowance
  */
-const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
+const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate, ownershipCosts = {} }) => {
   const [inputs, setInputs] = useState({
     city: hostScenario.city ?? 'Australia',
     weeklyRentStart: hostScenario.weeklyRentStart ?? 650,
@@ -49,7 +50,7 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
     runs: 2000,
   });
   const [run, setRun] = useState(null);
-  const hostKey = JSON.stringify({ hostScenario, interestRate });
+  const hostKey = JSON.stringify({ hostScenario, interestRate, ownershipCosts });
   // Results from a different host scenario are stale: hide them rather than show mismatched numbers.
   const output = run?.hostKey === hostKey ? run.output : null;
   const [error, setError] = useState('');
@@ -67,6 +68,11 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
       market: {
         ...DEFAULT_CONFIG.market,
         interest: { ...DEFAULT_CONFIG.market.interest, ...(interestRate ? { currentRate: interestRate } : {}) },
+        costs: {
+          ...DEFAULT_CONFIG.market.costs,
+          ...(ownershipCosts.councilRates > 0 ? { councilRatesStart: ownershipCosts.councilRates } : {}),
+          ...(ownershipCosts.strataLevies > 0 ? { strataOrRepairsStart: ownershipCosts.strataLevies } : {}),
+        },
       },
       tax: { ...DEFAULT_CONFIG.tax, marginalTaxRate: inputs.marginalTaxRate },
     };
@@ -153,18 +159,25 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
               </option>
             ))}
           </select>
+          <p className="mt-2 text-xs text-slate-500">
+            Current: negative gearing and a 50% CGT discount. Proposed: a hypothetical regime with indexed gains taxed at 30%
+            and negative gearing only for new builds.
+          </p>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700" htmlFor="mc-tax">
             Marginal tax rate
           </label>
-          <select id="mc-tax" className={fieldClass} value={inputs.marginalTaxRate} onChange={update('marginalTaxRate', true)}>
-            {[0.16, 0.32, 0.39, 0.47].map((rate) => (
+          <select id="mc-tax" aria-describedby="mc-tax-hint" className={fieldClass} value={inputs.marginalTaxRate} onChange={update('marginalTaxRate', true)}>
+            {[0.17, 0.32, 0.39, 0.47].map((rate) => (
               <option key={rate} value={rate}>
-                {pct(rate, 0)} (incl. Medicare where applicable)
+                {pct(rate, 0)}
               </option>
             ))}
           </select>
+          <p className="mt-2 text-xs text-slate-500" id="mc-tax-hint">
+            Including the 2% Medicare levy.
+          </p>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700" htmlFor="mc-runs">
@@ -195,10 +208,10 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
         <div className="mt-8 space-y-8">
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ['Median IRR', pct(output.summary.irr.p50)],
-              ['Median real profit after tax', aud(output.summary.realProfitAfterTax.p50)],
+              ['Middle-outcome IRR (annual return)', pct(output.summary.irr.p50)],
+              ['Middle-outcome real profit after tax', aud(output.summary.realProfitAfterTax.p50)],
               ['Chance of a real loss', pct(output.summary.probRealLoss)],
-              ['Median cash you contribute', aud(output.summary.totalCashContributed.p50)],
+              ['Middle-outcome cash you contribute', aud(output.summary.totalCashContributed.p50)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <dt className="text-sm text-slate-600">{label}</dt>
@@ -209,7 +222,10 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
 
           <div>
             <h3 className="text-lg font-semibold">Property value and loan balance</h3>
-            <p className="mt-1 text-sm text-slate-600">Shaded band: 10th–90th percentile of property value. Lines: medians.</p>
+            <p className="mt-1 text-sm text-slate-600">
+              8 in 10 simulated outcomes for the property's value fall inside the shaded band. The solid lines are the middle
+              outcomes. The band reflects the model's growth and volatility assumptions; real outcomes can fall outside it.
+            </p>
             <div className="mt-4 h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData}>
@@ -220,9 +236,9 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
                     formatter={(value) => (Array.isArray(value) ? `${aud(value[0])} – ${aud(value[1])}` : aud(value))}
                   />
                   <Legend />
-                  <Area dataKey="valueBand" name="Property value (P10–P90)" fill={VALUE_COLOR} fillOpacity={0.15} stroke="none" />
-                  <Line dataKey="valueMedian" name="Property value (median)" stroke={VALUE_COLOR} strokeWidth={2} dot={false} />
-                  <Line dataKey="loanMedian" name="Loan balance (median)" stroke={LOAN_COLOR} strokeWidth={2} dot={false} />
+                  <Area dataKey="valueBand" name="Property value (8 in 10 outcomes)" fill={VALUE_COLOR} fillOpacity={0.15} stroke="none" />
+                  <Line dataKey="valueMedian" name="Property value (middle outcome)" stroke={VALUE_COLOR} strokeWidth={2} dot={false} />
+                  <Line dataKey="loanMedian" name="Loan balance (middle outcome)" stroke={LOAN_COLOR} strokeWidth={2} dot={false} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -236,9 +252,9 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
               <thead className="text-slate-500">
                 <tr>
                   <th scope="col" className="py-2 font-medium">Measure</th>
-                  <th scope="col" className="py-2 text-right font-medium">Pessimistic (P10)</th>
-                  <th scope="col" className="py-2 text-right font-medium">Median</th>
-                  <th scope="col" className="py-2 text-right font-medium">Optimistic (P90)</th>
+                  <th scope="col" className="py-2 text-right font-medium">1 in 10 chance below</th>
+                  <th scope="col" className="py-2 text-right font-medium">Middle outcome</th>
+                  <th scope="col" className="py-2 text-right font-medium">1 in 10 chance above</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -263,9 +279,9 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate }) => {
                 <thead className="text-slate-500">
                   <tr>
                     <th scope="col" className="py-2 font-medium">Alternative</th>
-                    <th scope="col" className="py-2 text-right font-medium">P10</th>
-                    <th scope="col" className="py-2 text-right font-medium">Median</th>
-                    <th scope="col" className="py-2 text-right font-medium">P90</th>
+                    <th scope="col" className="py-2 text-right font-medium">1 in 10 chance below</th>
+                    <th scope="col" className="py-2 text-right font-medium">Middle outcome</th>
+                    <th scope="col" className="py-2 text-right font-medium">1 in 10 chance above</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

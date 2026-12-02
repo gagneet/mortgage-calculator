@@ -12,6 +12,9 @@ import {
   estimateLmi,
   estimateStampDuty,
   formatAud,
+  INTEREST_BASES,
+  PROPERTY_TYPES,
+  calculateOwnershipCosts,
 } from './mortgage';
 
 // ---------------------------------------------------------------------------
@@ -375,3 +378,123 @@ describe('formatAud', () => {
     expect(formatted).toMatch(/\$1,000,000\.00/);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Interest calculation basis (daily / weekly / monthly reducing balance)
+// ---------------------------------------------------------------------------
+describe('calculateAmortization with interestBasis', () => {
+  const LOAN = { loanAmount: 600000, annualRate: 6, years: 30 };
+  const run = (frequency, interestBasis, extra = {}) =>
+    calculateAmortization({ ...LOAN, frequency, interestBasis, ...extra });
+
+  test('INTEREST_BASES lists daily, weekly and monthly', () => {
+    expect(INTEREST_BASES).toEqual(['daily', 'weekly', 'monthly']);
+  });
+
+  test('monthly repayments: every basis gives (near) the same interest as the per-period model', () => {
+    const legacy = calculateAmortization({ ...LOAN, frequency: 'monthly' }).totalInterest;
+    for (const basis of INTEREST_BASES) {
+      expect(Math.abs(run('monthly', basis).totalInterest - legacy) / legacy).toBeLessThan(0.001);
+    }
+  });
+
+  test.each(['weekly', 'fortnightly'])(
+    '%s repayments: monthly-reducing costs more interest than daily-reducing',
+    (frequency) => {
+      const daily = run(frequency, 'daily');
+      const monthly = run(frequency, 'monthly');
+      expect(monthly.totalInterest).toBeGreaterThan(daily.totalInterest * 1.001);
+      expect(monthly.periods).toBeGreaterThanOrEqual(daily.periods);
+    }
+  );
+
+  test('weekly repayments: weekly-reducing ≈ daily-reducing', () => {
+    const daily = run('weekly', 'daily').totalInterest;
+    expect(Math.abs(run('weekly', 'weekly').totalInterest - daily) / daily).toBeLessThan(0.002);
+  });
+
+  test('daily basis with weekly repayments matches a day-by-day hand calculation for the first period', () => {
+    const { schedule } = run('weekly', 'daily');
+    expect(schedule[0].interestPaid).toBeCloseTo((600000 * 0.06 * 7) / 365, 2);
+  });
+
+  test('offset reduces the interest base under every basis', () => {
+    for (const basis of INTEREST_BASES) {
+      expect(run('monthly', basis, { offsetBalance: 100000 }).totalInterest).toBeLessThan(run('monthly', basis).totalInterest);
+    }
+  });
+
+  test.each(INTEREST_BASES)('%s basis: rows reconcile and the loan pays off', (basis) => {
+    const result = run('fortnightly', basis, { extraRepayment: 100 });
+    const sum = result.schedule.reduce((total, entry) => total + entry.repayment, 0);
+    expect(Math.abs(sum - result.totalPaid)).toBeLessThanOrEqual(0.01 * result.periods);
+    expect(result.schedule[result.schedule.length - 1].balance).toBe(0);
+  });
+
+  test('rejects an unknown basis', () => {
+    expect(() => run('monthly', 'hourly')).toThrow(/interest basis/i);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Accelerated repayments (T012)
+// ---------------------------------------------------------------------------
+describe('accelerated repayments (T012)', () => {
+  const LOAN = { loanAmount: 600000, annualRate: 6, years: 30, interestBasis: 'daily' };
+  const monthly = calculateAmortization({ ...LOAN, frequency: 'monthly' });
+
+  test.each([
+    ['fortnightly', 2],
+    ['weekly', 4],
+  ])('%s accelerated repayment = monthly / %i', (frequency, divisor) => {
+    const result = calculateAmortization({ ...LOAN, frequency, accelerated: true });
+    expect(result.repayment).toBeCloseTo(monthly.repayment / divisor, 2);
+  });
+
+  test('accelerated fortnightly pays off years earlier with far less interest', () => {
+    const result = calculateAmortization({ ...LOAN, frequency: 'fortnightly', accelerated: true });
+    const years = result.periods / 26;
+    expect(years).toBeLessThan(26);
+    expect(years).toBeGreaterThan(23);
+    expect(result.totalInterest).toBeLessThan(monthly.totalInterest - 100000);
+  });
+
+  test('accelerated is ignored for monthly; non-accelerated behaviour unchanged', () => {
+    expect(calculateAmortization({ ...LOAN, frequency: 'monthly', accelerated: true })).toEqual(monthly);
+    const plain = calculateAmortization({ ...LOAN, frequency: 'fortnightly' });
+    expect(plain.repayment).not.toBeCloseTo(monthly.repayment / 2, 0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Property types and ownership costs
+// ---------------------------------------------------------------------------
+describe('property types and ownership costs', () => {
+  test('house, apartment, townhouse and villa are supported; only strata types default to levies', () => {
+    expect(Object.keys(PROPERTY_TYPES)).toEqual(['house', 'apartment', 'townhouse', 'villa']);
+    expect(PROPERTY_TYPES.house.defaults.strataLevies).toBe(0);
+    for (const type of ['apartment', 'townhouse', 'villa']) {
+      expect(PROPERTY_TYPES[type].strata).toBe(true);
+      expect(PROPERTY_TYPES[type].defaults.strataLevies).toBeGreaterThan(0);
+    }
+  });
+
+  test('apartment building insurance is covered by strata levies', () => {
+    expect(PROPERTY_TYPES.apartment.defaults.buildingInsurance).toBe(0);
+    expect(PROPERTY_TYPES.house.defaults.buildingInsurance).toBeGreaterThan(0);
+  });
+
+  test('calculateOwnershipCosts converts annual costs to the repayment frequency', () => {
+    const costs = { strataLevies: 5200, councilRates: 2600, buildingInsurance: 0 };
+    expect(calculateOwnershipCosts(costs, 'weekly')).toEqual({ annual: 7800, perPeriod: 150 });
+    expect(calculateOwnershipCosts(costs, 'monthly')).toEqual({ annual: 7800, perPeriod: 650 });
+  });
+
+  test('negative or missing costs count as zero', () => {
+    expect(calculateOwnershipCosts({ strataLevies: -100, councilRates: undefined, buildingInsurance: 1200 }, 'monthly')).toEqual({
+      annual: 1200,
+      perPeriod: 100,
+    });
+  });
+});
+
