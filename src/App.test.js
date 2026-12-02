@@ -98,7 +98,7 @@ describe('App — redesigned mortgage workflow', () => {
     fireEvent.change(within(panel).getByLabelText(/Simulations/i), { target: { value: '500' } });
     fireEvent.click(within(panel).getByRole('button', { name: /Run simulation/i }));
 
-    expect(within(panel).getByText(/Median IRR/i)).toBeInTheDocument();
+    expect(within(panel).getByText(/Middle-outcome IRR/i)).toBeInTheDocument();
     expect(within(panel).getByText(/Chance of a real loss/i)).toBeInTheDocument();
     expect(within(panel).getByRole('table', { name: /Outcomes over 20 years \(500 simulations\)/i })).toBeInTheDocument();
   });
@@ -108,12 +108,69 @@ describe('App — redesigned mortgage workflow', () => {
     fireEvent.change(within(panel).getByLabelText(/Starting weekly rent/i), { target: { value: '800' } });
     fireEvent.change(within(panel).getByLabelText(/Simulations/i), { target: { value: '500' } });
     fireEvent.click(within(panel).getByRole('button', { name: /Run simulation/i }));
-    expect(within(panel).getByText(/Median IRR/i)).toBeInTheDocument();
+    expect(within(panel).getByText(/Middle-outcome IRR/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Deposit \(AUD\)/i), { target: { value: '300000' } });
     fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
 
-    expect(within(panel).queryByText(/Median IRR/i)).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Middle-outcome IRR/i)).not.toBeInTheDocument();
     expect(within(panel).getByLabelText(/Starting weekly rent/i)).toHaveValue(800);
+  });
+  describe('interest basis, accelerated repayments and property types', () => {
+    const repaymentText = () => screen.getByText(/Repayment per Fortnight/i).nextElementSibling.textContent;
+
+    test('interest basis defaults to daily reducing balance and offers weekly and monthly', () => {
+      render(<App />);
+      const select = screen.getByLabelText(/Interest calculated on/i);
+      expect(select).toHaveValue('daily');
+      expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['daily', 'weekly', 'monthly']);
+    });
+
+    test('monthly reducing balance with fortnightly repayments costs more interest than daily', () => {
+      render(<App />);
+      const totalInterest = () => screen.getByText('Total interest', { selector: 'dt' }).nextElementSibling.textContent;
+      const daily = totalInterest();
+      fireEvent.change(screen.getByLabelText(/Interest calculated on/i), { target: { value: 'monthly' } });
+      fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
+      expect(totalInterest()).not.toBe(daily);
+    });
+
+    test('accelerated fortnightly repayments lower the term and show the saving', () => {
+      render(<App />);
+      const before = repaymentText();
+      fireEvent.click(screen.getByRole('checkbox', { name: /half the monthly repayment/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Calculate repayments/i }));
+      expect(repaymentText()).not.toBe(before);
+      expect(screen.getByText(/Your repayment strategy saves about/i)).toBeInTheDocument();
+    });
+
+    test('accelerated option is hidden for monthly repayments', () => {
+      render(<App />);
+      fireEvent.change(screen.getByLabelText(/Repayment frequency/i), { target: { value: 'monthly' } });
+      expect(screen.queryByRole('checkbox', { name: /half the monthly repayment/i })).not.toBeInTheDocument();
+    });
+
+    test('choosing apartment pre-fills strata levies and removes building insurance', () => {
+      render(<App />);
+      expect(screen.queryByLabelText(/Strata \/ body corporate levies/i)).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Property type/i), { target: { value: 'apartment' } });
+      expect(screen.getByLabelText(/Strata \/ body corporate levies/i)).toHaveValue(4000);
+      expect(screen.getByLabelText(/Building insurance/i)).toHaveValue(0);
+    });
+
+    test('small apartments show a lending warning', () => {
+      render(<App />);
+      fireEvent.change(screen.getByLabelText(/Property type/i), { target: { value: 'apartment' } });
+      fireEvent.click(screen.getByRole('checkbox', { name: /under 50 m/i }));
+      expect(screen.getByText(/Many lenders cap the LVR/i)).toBeInTheDocument();
+    });
+
+    test('summary shows ownership costs and the true cost per period', () => {
+      render(<App />);
+      expect(screen.getByText(/Ownership costs per Fortnight/i)).toBeInTheDocument();
+      expect(screen.getByText(/True cost per Fortnight/i)).toBeInTheDocument();
+      // House defaults: $2,400 rates + $2,000 insurance = $4,400 / 26
+      expect(screen.getByText('$169.23')).toBeInTheDocument();
+    });
   });
 });

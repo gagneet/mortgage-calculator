@@ -82,6 +82,84 @@ export const calculateRepayment = ({ principal, annualRate, years, frequency }) 
   );
 };
 
+/**
+ * How often the lender re-reads the balance when accruing interest. Interest accrues daily at rate/365 on the
+ * balance as at the latest snapshot and is charged at each repayment. AU lenders use daily reducing balance;
+ * coarser bases (e.g. monthly reducing, common in older Indian loans) ignore repayments made mid-block.
+ */
+export const INTEREST_BASES = ['daily', 'weekly', 'monthly'];
+const BASIS_BLOCK_DAYS = { daily: 1, weekly: 7, monthly: 365 / 12 };
+const DAYS_PER_YEAR = 365; // ponytail: no leap years; a 366-day year shifts interest by ~0.3% that year.
+
+const makeBasisAccrual = (interestBasis, annualRate, periodsPerYear) => {
+  if (!interestBasis) return null;
+  if (!BASIS_BLOCK_DAYS[interestBasis]) {
+    throw new Error(`Invalid interest basis: ${interestBasis}. Must be one of: ${INTEREST_BASES.join(', ')}`);
+  }
+  const blockDays = BASIS_BLOCK_DAYS[interestBasis];
+  const dailyRate = annualRate / 100 / DAYS_PER_YEAR;
+  let block = 0;
+  let snapshot = 0;
+
+  // Interest for repayment period `period` (1-based), given the interest base at the start of that period.
+  return (period, interestBase) => {
+    const startDay = Math.round(((period - 1) * DAYS_PER_YEAR) / periodsPerYear);
+    const endDay = Math.round((period * DAYS_PER_YEAR) / periodsPerYear);
+    let interest = 0;
+    for (let day = startDay; day < endDay; day += 1) {
+      while (day >= Math.round(block * blockDays)) {
+        snapshot = interestBase;
+        block += 1;
+      }
+      interest += snapshot * dailyRate;
+    }
+    return interest;
+  };
+};
+
+/** Accelerated repayments: pay half (fortnightly) or a quarter (weekly) of the monthly repayment. */
+const ACCELERATED_DIVISOR = { fortnightly: 2, weekly: 4 };
+
+/**
+ * Indicative annual ownership costs by property type (AUD, 2026). Strata schemes usually insure the building
+ * through the levies. Sources: NSW Fair Trading strata guidance; Microburbs levy survey (national average
+ * about $3.1k–3.8k/yr). Users override these per property.
+ */
+export const PROPERTY_TYPES = {
+  house: {
+    label: 'House (Torrens title)',
+    strata: false,
+    buildingValueShare: 0.35,
+    defaults: { strataLevies: 0, councilRates: 2400, buildingInsurance: 2000 },
+  },
+  apartment: {
+    label: 'Apartment / unit (strata)',
+    strata: true,
+    buildingValueShare: 0.75,
+    defaults: { strataLevies: 4000, councilRates: 1500, buildingInsurance: 0 },
+  },
+  townhouse: {
+    label: 'Townhouse (strata or community title)',
+    strata: true,
+    buildingValueShare: 0.55,
+    defaults: { strataLevies: 2500, councilRates: 1800, buildingInsurance: 0 },
+  },
+  villa: {
+    label: 'Villa (strata or community title)',
+    strata: true,
+    buildingValueShare: 0.5,
+    defaults: { strataLevies: 1800, councilRates: 1900, buildingInsurance: 0 },
+  },
+};
+
+export const calculateOwnershipCosts = ({ strataLevies, councilRates, buildingInsurance }, frequency) => {
+  const annual = [strataLevies, councilRates, buildingInsurance].reduce(
+    (total, cost) => total + (Number.isFinite(cost) && cost > 0 ? cost : 0),
+    0
+  );
+  return { annual, perPeriod: roundToCents(annual / (REPAYMENTS_PER_YEAR[frequency] ?? 12)) };
+};
+
 export const calculateAmortization = ({
   loanAmount,
   annualRate,
@@ -89,6 +167,8 @@ export const calculateAmortization = ({
   frequency,
   offsetBalance = 0,
   extraRepayment = 0,
+  interestBasis,
+  accelerated = false,
 }) => {
   const periodsPerYear = REPAYMENTS_PER_YEAR[frequency];
   if (!periodsPerYear) {
@@ -96,7 +176,10 @@ export const calculateAmortization = ({
   }
   const totalPeriods = years * periodsPerYear;
   const periodicRate = annualRate / 100 / periodsPerYear;
-  const repayment = calculateRepayment({ principal: loanAmount, annualRate, years, frequency });
+  const acceleratedDivisor = accelerated ? ACCELERATED_DIVISOR[frequency] : undefined;
+  const repayment = acceleratedDivisor
+    ? calculateRepayment({ principal: loanAmount, annualRate, years, frequency: 'monthly' }) / acceleratedDivisor
+    : calculateRepayment({ principal: loanAmount, annualRate, years, frequency });
 
   let balance = loanAmount;
   let totalInterest = 0;
@@ -104,10 +187,11 @@ export const calculateAmortization = ({
 
   const safeExtra = Math.max(0, extraRepayment);
   const safeOffset = Math.max(0, offsetBalance);
+  const accrueInterest = makeBasisAccrual(interestBasis, annualRate, periodsPerYear);
 
   for (let period = 1; period <= totalPeriods && balance > 0.01; period += 1) {
     const interestBase = Math.max(balance - safeOffset, 0);
-    const interest = interestBase * periodicRate;
+    const interest = accrueInterest ? accrueInterest(period, interestBase) : interestBase * periodicRate;
     const effectiveRepayment = Math.max(repayment + safeExtra, interest);
     const principalPaid = Math.min(effectiveRepayment - interest, balance);
     balance -= principalPaid;
