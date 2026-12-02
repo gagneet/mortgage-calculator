@@ -11,6 +11,8 @@ import {
   negativeGearingAllowed,
   quantile,
   runMonteCarlo,
+  shareOf,
+  simulateAlternativeAssets,
   simulatePropertyRun,
 } from './index';
 
@@ -72,6 +74,26 @@ describe('finance helpers', () => {
     const sd = Math.sqrt(draws.reduce((s, v) => s + (v - mean) ** 2, 0) / draws.length);
     expect(Math.abs(mean)).toBeLessThan(0.03);
     expect(sd).toBeCloseTo(1, 1);
+  });
+});
+
+describe('review fixes (Amazon Q, PR #27)', () => {
+  test('shareOf ignores NaN in numerator and denominator', () => {
+    expect(shareOf([0.01, NaN, 0.05, NaN], (v) => v < 0.03)).toBe(0.5);
+    expect(shareOf([NaN, NaN], (v) => v < 0.03)).toBeNaN();
+  });
+
+  test('each alternative asset has its own random stream: subsets and reordering do not change results', () => {
+    const results = runMonteCarlo({ runs: 50, alternativeAssets: false }).results;
+    const [a, b] = [
+      { asset: 'A', nominalReturnMean: 0.08, nominalReturnSd: 0.15, cgtDiscount: 0.5, taxRateOnIncome: 0.47 },
+      { asset: 'B', nominalReturnMean: 0.05, nominalReturnSd: 0.05, cgtDiscount: 0, taxRateOnIncome: 0.47 },
+    ];
+    const both = simulateAlternativeAssets(results, 20, { assets: [a, b] });
+    const reversed = simulateAlternativeAssets(results, 20, { assets: [b, a] });
+    const onlyB = simulateAlternativeAssets(results, 20, { assets: [b] });
+    expect(onlyB[0]).toEqual(both[1]);
+    expect(reversed[0]).toEqual(both[1]);
   });
 });
 

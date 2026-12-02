@@ -47,6 +47,12 @@ export const irr = (cashflows, lo = -0.95, hi = 1.5) => {
   return (lo + hi) / 2;
 };
 
+/** Share of values meeting `predicate`, ignoring NaN (e.g. an IRR with no sign change). NaN when nothing is valid. */
+export const shareOf = (values, predicate) => {
+  const valid = values.filter((v) => !Number.isNaN(v));
+  return valid.length ? valid.filter(predicate).length / valid.length : NaN;
+};
+
 /** Linear-interpolated quantile, same as pandas `Series.quantile` (NaN values ignored). */
 export const quantile = (values, q) => {
   const sorted = values.filter((v) => !Number.isNaN(v)).sort((a, b) => a - b);

@@ -98,11 +98,16 @@ const makeBasisAccrual = (interestBasis, annualRate, periodsPerYear) => {
   }
   const blockDays = BASIS_BLOCK_DAYS[interestBasis];
   const dailyRate = annualRate / 100 / DAYS_PER_YEAR;
+  // Deliberately stateful: under a coarse basis the snapshot is the balance at the last block boundary, which can
+  // fall in an earlier repayment period (e.g. month start for weekly repayments). So periods must arrive in order.
   let block = 0;
   let snapshot = 0;
+  let lastPeriod = 0;
 
   // Interest for repayment period `period` (1-based), given the interest base at the start of that period.
   return (period, interestBase) => {
+    if (period !== lastPeriod + 1) throw new Error('Interest accrual must be called for consecutive periods');
+    lastPeriod = period;
     const startDay = Math.round(((period - 1) * DAYS_PER_YEAR) / periodsPerYear);
     const endDay = Math.round((period * DAYS_PER_YEAR) / periodsPerYear);
     let interest = 0;

@@ -31,9 +31,10 @@ def summarise_property(results: pd.DataFrame) -> pd.DataFrame:
             row[f"{m}_p90"] = g[m].quantile(0.90)
             row[f"{m}_mean"] = g[m].mean()
 
+        irr = g["irr"].dropna()  # NaN IRR (no sign change) is excluded, not counted as "not below 3%"
         row["prob_real_loss"] = float((g["real_profit_after_tax"] < 0).mean())
-        row["prob_irr_below_3pct"] = float((g["irr"] < 0.03).mean())
-        row["prob_irr_above_7pct"] = float((g["irr"] > 0.07).mean())
+        row["prob_irr_below_3pct"] = float((irr < 0.03).mean())
+        row["prob_irr_above_7pct"] = float((irr > 0.07).mean())
         rows.append(row)
 
     return pd.DataFrame(rows)

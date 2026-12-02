@@ -132,7 +132,9 @@ const MonteCarloPanel = ({ scenario: hostScenario = {}, interestRate, ownershipC
           </label>
           <select id="mc-city" className={fieldClass} value={inputs.city} onChange={update('city')}>
             {Object.keys(CITY_ASSUMPTIONS).map((city) => (
-              <option key={city}>{city}</option>
+              <option key={city} value={city}>
+                {city}
+              </option>
             ))}
           </select>
         </div>
