@@ -5,8 +5,8 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { Year } from "@/lib/api";
-import { dollars, percent, shortDollars } from "@/lib/format";
+import type { TaxYear, Year } from "@/lib/api";
+import { dollars, percent, shortDollars, taxYearName } from "@/lib/format";
 
 const axis = { stroke: "var(--color-slate)", tickLine: false, axisLine: false, fontSize: 13 } as const;
 const grid = <CartesianGrid vertical={false} stroke="var(--color-line)" />;
@@ -37,14 +37,44 @@ function Frame({ title, note, children }: { title: string; note: string; childre
   );
 }
 
-/** Cash flow, equity and repayment charts over the loan term. The yearly table holds the same figures. */
+/** Profit or loss after tax for each year the property could be sold. The selling table holds the same figures. */
+export function ProfitChart({ rows }: { rows: TaxYear[] }) {
+  const first = rows.find((row) => row.sale.profit_cents > 0);
+  return (
+    <Frame
+      title="Profit by the year you sell"
+      note={first ? `Selling first makes a profit in ${taxYearName(first.tax_year)}.` : "Selling never makes a profit during the loan term."}
+    >
+      <BarChart data={rows} accessibilityLayer>
+        {grid}
+        <XAxis dataKey="tax_year" {...axis} minTickGap={24} tickFormatter={taxYearName} />
+        {yAxis}
+        <Tooltip
+          formatter={(value) => dollars(Number(value))}
+          labelFormatter={(year) => `Sold in ${taxYearName(Number(year))}`}
+          contentStyle={{ borderRadius: 4, border: "1px solid var(--color-line)", color: "var(--color-ink)" }}
+          itemStyle={{ color: "var(--color-ink)" }}
+          cursor={{ fill: "var(--color-line)", opacity: 0.4 }}
+        />
+        <ReferenceLine y={0} stroke="var(--color-ink)" />
+        <Bar dataKey="sale.profit_cents" name="Profit" maxBarSize={22} isAnimationActive={false}>
+          {rows.map((row) => (
+            <Cell key={row.tax_year} fill={row.sale.profit_cents < 0 ? "var(--color-manor)" : "var(--color-cottage)"} />
+          ))}
+        </Bar>
+      </BarChart>
+    </Frame>
+  );
+}
+
+/** Cash flow, rent against costs, equity and repayment charts over the loan term. The yearly table holds the same figures. */
 export default function Charts({ years, breakEvenYear }: { years: Year[]; breakEvenYear: number | null }) {
   const last = years[years.length - 1];
   const firstPaid = years[0].interest_cents + years[0].principal_cents;
   return (
     <div className="space-y-12">
       <Frame
-        title="Cash in or out of your pocket"
+        title="Cash in or out of your pocket, before tax"
         note={
           breakEvenYear === null
             ? "Rent never covers the outgoings during the loan term."
@@ -64,6 +94,23 @@ export default function Charts({ years, breakEvenYear }: { years: Year[]; breakE
               <Cell key={year.year} fill={year.cash_flow_cents < 0 ? "var(--color-manor)" : "var(--color-cottage)"} />
             ))}
           </Bar>
+        </BarChart>
+      </Frame>
+      <Frame title="Rent against costs" note="Costs include loan interest but not the principal you repay.">
+        <BarChart data={years} accessibilityLayer>
+          {grid}
+          {xAxis}
+          {yAxis}
+          {tooltip}
+          {legend}
+          <Bar dataKey="rent_cents" name="Rent" fill="var(--color-series-1)" maxBarSize={12} isAnimationActive={false} />
+          <Bar
+            dataKey={(year: Year) => year.total_costs_cents + year.interest_cents}
+            name="Costs and interest"
+            fill="var(--color-series-2)"
+            maxBarSize={12}
+            isAnimationActive={false}
+          />
         </BarChart>
       </Frame>
       <div className="grid gap-12 xl:grid-cols-2 xl:gap-8">

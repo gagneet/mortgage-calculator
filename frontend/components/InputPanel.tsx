@@ -19,6 +19,14 @@ const COST_FIELDS: Record<CostKey, { label: string; max: number }> = {
   maintenance_cents: { label: "Repairs and upkeep", max: 15_000 },
 };
 
+const BUYING_FIELDS = [
+  { key: "legal_cents", label: "Solicitor or conveyancer", max: 5_000 },
+  { key: "inspection_cents", label: "Building and pest inspections", max: 2_000 },
+  { key: "registration_cents", label: "Title transfer fee", max: 5_000, hint: "The ACT fee is $496. Other states set their own." },
+  { key: "furnishings_cents", label: "Furnishings", max: 50_000 },
+  { key: "rebate_cents", label: "Rebate from the builder or seller", max: 50_000 },
+] as const satisfies { key: keyof AnalysisRequest["purchase"]; label: string; max: number; hint?: string }[];
+
 const PERIODS = [
   { value: 1, label: "Per year" },
   { value: 4, label: "Per quarter" },
@@ -41,10 +49,11 @@ interface Props {
   inputs: AnalysisRequest;
   onChange: (inputs: AnalysisRequest) => void;
   landTaxEstimateCents?: number;
+  dutyEstimateCents?: number;
 }
 
 /** Every input. It holds no figures of its own: each edit returns a whole new request through onChange. */
-export default function InputPanel({ options, inputs, onChange, landTaxEstimateCents }: Props) {
+export default function InputPanel({ options, inputs, onChange, landTaxEstimateCents, dutyEstimateCents }: Props) {
   const [period, setPeriod] = useState(1);
   const { property, loan, income, annual_costs: costs, land_tax: landTax } = inputs;
 
@@ -55,6 +64,11 @@ export default function InputPanel({ options, inputs, onChange, landTaxEstimateC
   const dwelling = options.dwellings.find((d) => d.id === property.dwelling)!;
   const state = options.states.find((s) => s.id === property.state)!;
   const hasLandTax = state.land_tax_source !== null;
+
+  const { purchase, tax, sale } = inputs;
+  const setPurchase = (change: Partial<typeof purchase>) => onChange({ ...inputs, purchase: { ...purchase, ...change } });
+  const setTax = (change: Partial<typeof tax>) => onChange({ ...inputs, tax: { ...tax, ...change } });
+  const setSale = (change: Partial<typeof sale>) => onChange({ ...inputs, sale: { ...sale, ...change } });
 
   const pickDwelling = (id: DwellingId) => {
     const next = options.dwellings.find((d) => d.id === id)!;
@@ -152,6 +166,16 @@ export default function InputPanel({ options, inputs, onChange, landTaxEstimateC
           max={5_000}
           limit={1_000_000}
           step={50}
+          hint="Include the mortgage registration fee."
+        />
+        <NumberField
+          label="Bank fee each month"
+          cents
+          value={loan.bank_fee_monthly_cents}
+          onChange={(bank_fee_monthly_cents) => setLoan({ bank_fee_monthly_cents })}
+          max={50}
+          limit={10_000}
+          step={1}
         />
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="start-date" className="text-[0.9375rem]">
@@ -218,6 +242,92 @@ export default function InputPanel({ options, inputs, onChange, landTaxEstimateC
             </button>
           )}
         </fieldset>
+      </Section>
+
+      <Section title="Buying costs">
+        <SelectField
+          label="Type of home"
+          value={purchase.new_build ? "new" : "established"}
+          options={[
+            { value: "established", label: "Established" },
+            { value: "new", label: "New build" },
+          ]}
+          onChange={(kind) => setPurchase({ new_build: kind === "new" })}
+          hint="A new build adds a home, such as off the plan or on vacant land, and you're its first owner."
+        />
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="contract-date" className="text-[0.9375rem]">
+              Contract signed
+            </label>
+            <input
+              id="contract-date"
+              type="date"
+              required
+              min="1980-01-01"
+              max="2199-12-31"
+              className="field-box w-44"
+              aria-describedby="contract-date-hint"
+              defaultValue={purchase.contract_date}
+              onChange={(event) => event.target.validity.valid && setPurchase({ contract_date: event.target.value })}
+            />
+          </div>
+          <p id="contract-date-hint" className="text-sm text-mist">
+            Homes under contract by 12 May 2026 keep the old negative gearing rules.
+          </p>
+        </div>
+        <SelectField
+          label="Stamp duty"
+          value={purchase.stamp_duty_cents === null ? "estimate" : "own"}
+          options={[
+            { value: "estimate", label: "Estimate it" },
+            { value: "own", label: "Enter my amount" },
+          ]}
+          onChange={(mode) => setPurchase({ stamp_duty_cents: mode === "own" ? (dutyEstimateCents ?? 0) : null })}
+        />
+        {purchase.stamp_duty_cents === null ? (
+          <p className="text-sm text-mist">
+            {dutyEstimateCents !== undefined && `${dollars(dutyEstimateCents)}. `}
+            Uses the{" "}
+            <a className="underline" href={state.duty_source} target="_blank" rel="noreferrer">
+              {property.state} investor scale
+            </a>{" "}
+            ({state.duty_period}). Foreign buyers pay more.
+          </p>
+        ) : (
+          <NumberField
+            label="Stamp duty amount"
+            cents
+            value={purchase.stamp_duty_cents}
+            onChange={(stamp_duty_cents) => setPurchase({ stamp_duty_cents })}
+            max={200_000}
+            limit={10_000_000}
+            step={500}
+          />
+        )}
+        {BUYING_FIELDS.map(({ key, label, max, ...rest }) => (
+          <NumberField
+            key={key}
+            label={label}
+            cents
+            value={purchase[key]}
+            onChange={(cents) => setPurchase({ [key]: cents })}
+            max={max}
+            limit={10_000_000}
+            step={50}
+            {...rest}
+          />
+        ))}
+        <NumberField
+          label="Lenders mortgage insurance"
+          cents
+          value={loan.lmi_cents}
+          onChange={(lmi_cents) => setLoan({ lmi_cents })}
+          max={40_000}
+          limit={1_000_000}
+          step={100}
+          hint="If the lender adds it to your loan, add it to the loan amount too."
+        />
       </Section>
 
       <Section title="Holding costs" open>
@@ -313,6 +423,91 @@ export default function InputPanel({ options, inputs, onChange, landTaxEstimateC
         )}
       </Section>
 
+      <Section title="Tax and depreciation" open>
+        <NumberField
+          label="Your other taxable income"
+          cents
+          value={tax.other_income_cents}
+          onChange={(other_income_cents) => setTax({ other_income_cents })}
+          max={400_000}
+          limit={100_000_000}
+          step={1_000}
+          hint="A year, before this property. It sets your tax rate."
+        />
+        <NumberField
+          label="Original building cost"
+          cents
+          value={tax.construction_cost_cents}
+          onChange={(construction_cost_cents) => setTax({ construction_cost_cents })}
+          max={1_500_000}
+          limit={100_000_000}
+          step={5_000}
+          hint="From a quantity surveyor's report. You claim 2.5% a year until the building is 40 years old."
+        />
+        <NumberField
+          label="Building age"
+          value={tax.building_age_years}
+          onChange={(years) => setTax({ building_age_years: Math.round(years) })}
+          max={40}
+          limit={200}
+          step={1}
+          suffix="yrs"
+        />
+        {purchase.new_build && (
+          <NumberField
+            label="New fixtures in the price"
+            cents
+            value={tax.fixtures_cents}
+            onChange={(fixtures_cents) => setTax({ fixtures_cents })}
+            max={100_000}
+            limit={10_000_000}
+            step={500}
+            hint="Carpet, blinds, oven, air conditioning. Established homes can't claim these."
+          />
+        )}
+        <SelectField
+          label="Depreciation method"
+          value={tax.diminishing ? "diminishing" : "prime"}
+          options={[
+            { value: "diminishing", label: "Diminishing value" },
+            { value: "prime", label: "Prime cost" },
+          ]}
+          onChange={(method) => setTax({ diminishing: method === "diminishing" })}
+          hint="For fixtures and furnishings. Diminishing value claims more in the early years."
+        />
+        <NumberField
+          label="Average life of fixtures"
+          value={tax.asset_life_years}
+          onChange={(asset_life_years) => setTax({ asset_life_years })}
+          min={1}
+          max={40}
+          step={1}
+          suffix="yrs"
+        />
+      </Section>
+
+      <Section title="Selling">
+        <NumberField
+          label="Agent's commission"
+          value={Math.round(sale.selling_rate * 10_000) / 100}
+          onChange={(rate) => setSale({ selling_rate: rate / 100 })}
+          max={5}
+          limit={20}
+          step={0.1}
+          suffix="%"
+        />
+        <NumberField
+          label="Advertising and legal"
+          cents
+          value={sale.selling_fixed_cents}
+          onChange={(selling_fixed_cents) => setSale({ selling_fixed_cents })}
+          max={20_000}
+          limit={1_000_000}
+          step={250}
+          hint="In today's dollars"
+        />
+      </Section>
+
       <Section title="Assumptions">
         <NumberField
           label="Weeks empty each year"
@@ -346,6 +541,24 @@ export default function InputPanel({ options, inputs, onChange, landTaxEstimateC
           max={10}
           step={0.1}
           suffix="%"
+        />
+        <NumberField
+          label="Inflation"
+          value={Math.round(sale.inflation_rate * 10_000) / 100}
+          onChange={(rate) => setSale({ inflation_rate: rate / 100 })}
+          max={10}
+          step={0.1}
+          suffix="%"
+          hint="Reduces your taxable gain and sets today's dollars."
+        />
+        <NumberField
+          label="Savings account rate"
+          value={Math.round(sale.savings_rate * 10_000) / 100}
+          onChange={(rate) => setSale({ savings_rate: rate / 100 })}
+          max={10}
+          step={0.05}
+          suffix="%"
+          hint="Before tax. Used to compare this with leaving your cash in the bank."
         />
       </Section>
     </form>

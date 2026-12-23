@@ -1,28 +1,35 @@
 {
  "ambiguous_names": [
-  "analyse"
+  "analyse",
+  "anonymous@78:22",
+  "weekly"
  ],
  "canonical_duplicates": [],
  "canonical_owners": [
   "backend/app/calculations/loan.py::amortise",
   "backend/app/calculations/loan.py::monthly_payment",
   "backend/app/calculations/property.py::land_tax_cents",
+  "backend/app/calculations/tax.py::gain_tax",
+  "backend/app/calculations/tax.py::income_tax",
+  "backend/app/calculations/tax.py::losses_are_quarantined",
+  "backend/app/calculations/tax.py::stamp_duty_cents",
+  "backend/app/calculations/tax.py::total_tax",
   "frontend/lib/format.ts::dollars",
   "frontend/lib/format.ts::dollarsAndCents",
   "frontend/lib/format.ts::shortDollars"
  ],
- "content_sha256": "72c0e1ea714849c30b78028f7e40e6a3988dcf183830613020080586b61307be",
+ "content_sha256": "63b504a3f5c4f1b6d97c577a5e24af25d4a1d18d61691a76e1cac8c0a574f6b4",
  "counts": {
-  "ambiguous_edges": 2,
+  "ambiguous_edges": 6,
   "duplicate_stable_ids": 0,
   "guarded": 0,
-  "javascript": 107,
-  "python": 10,
+  "javascript": 147,
+  "python": 24,
   "routed": 3,
   "stable_ids": 0,
-  "tests_name_ambiguous": 2,
-  "total": 117,
-  "untested_upper_bound": 111
+  "tests_name_ambiguous": 6,
+  "total": 171,
+  "untested_upper_bound": 152
  },
  "javascript_parser": "tree-sitter",
  "limits": [

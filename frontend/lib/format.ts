@@ -31,6 +31,9 @@ export function duration(months: number): string {
   return parts.join(" ");
 }
 
+/** A tax year from the calendar year it ends in: 2027 gives 2026–27. */
+export const taxYearName = (endsIn: number) => `${endsIn - 1}–${String(endsIn).slice(-2)}`;
+
 /** An ISO date as month and year, read as a local date so it never slips a day. */
 export const monthName = (isoDate: string) =>
   new Date(`${isoDate}T00:00:00`).toLocaleDateString("en-AU", { month: "short", year: "numeric" });

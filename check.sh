@@ -7,6 +7,7 @@ run() { echo "== $*"; "$@" || failed=1; }
 
 PYTHON=python; [ -x backend/venv/bin/python ] && PYTHON=venv/bin/python
 run env -C backend "$PYTHON" -m tests.test_engine
+run env -C backend "$PYTHON" -m tests.test_tax
 run env -C frontend npx tsc --noEmit
 run env -C frontend npm run --silent lint
 run env -C frontend npm audit --audit-level=high

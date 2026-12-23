@@ -89,9 +89,20 @@ builds and restarts both services.
 
 ## Limits
 
-Figures are before income tax and leave out stamp duty, negative gearing and depreciation. Land tax covers one person
-with no other taxable land in the state, and its scales in `backend/app/calculations/property.py` need checking every
-year. This is general information, not financial advice.
+After-tax figures are for one Australian resident who owns the whole property. Companies, trusts, super funds, foreign
+buyers and people on income support have different rules. Other income and tax brackets stay at today's level, and tax is
+counted in the year it relates to. This is general information, not tax advice.
+
+Two files hold rules that change, and need checking every July:
+
+- `backend/app/calculations/tax.py`: income tax, stamp duty by state, and the negative gearing and capital gains rules
+  that start on 1 July 2027. The capital gains tests use the worked examples in the
+  [government's explainer](https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearing-capital-gains-tax.pdf).
+- `backend/app/calculations/property.py`: land tax by state, for a person with no other taxable land there.
+
+Not confirmed against an official 2026-27 source: Victorian and Northern Territory stamp duty (their sites refuse automated
+reads), and Tasmania's, whose official page still shows the 2013 scale. The Act's order for using up waiting rental losses
+isn't in the explainer, so they reduce the gain made after 1 July 2027 first.
 
 ## The earlier app
 

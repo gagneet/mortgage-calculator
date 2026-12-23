@@ -64,6 +64,68 @@
       "metric_id": null
     },
     {
+      "concept": "stamp-duty-by-state",
+      "language": "python",
+      "owner": "backend/app/calculations/tax.py",
+      "owner_exists": true,
+      "symbols": [
+        "stamp_duty_cents",
+        "STAMP_DUTY"
+      ],
+      "missing_symbols": [],
+      "rule": "Read stamp duty scales only from STAMP_DUTY, through stamp_duty_cents.",
+      "why": "The scales change most years, so a second copy would go out of date unnoticed.",
+      "tests": [
+        "backend/tests/test_tax.py"
+      ],
+      "detectable": false,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/routes/property.py",
+          "surface": "duty estimate in the API answer"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
+      "concept": "income-and-gains-tax",
+      "language": "python",
+      "owner": "backend/app/calculations/tax.py",
+      "owner_exists": true,
+      "symbols": [
+        "income_tax",
+        "total_tax",
+        "gain_tax",
+        "losses_are_quarantined"
+      ],
+      "missing_symbols": [],
+      "rule": "Work out tax only through tax.py. No flat marginal rates.",
+      "why": "The 2026 reforms depend on dates and property type, which a flat rate gets wrong.",
+      "tests": [
+        "backend/tests/test_tax.py"
+      ],
+      "detectable": false,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/calculations/returns.py",
+          "surface": "tax years and selling"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
       "concept": "cents-to-dollars",
       "language": "javascript",
       "owner": "frontend/lib/format.ts",
@@ -89,6 +151,14 @@
           "surface": "loan figures and tables"
         },
         {
+          "path": "frontend/components/Returns.tsx",
+          "surface": "after-tax and selling results"
+        },
+        {
+          "path": "frontend/components/Table.tsx",
+          "surface": "signed table amounts"
+        },
+        {
           "path": "frontend/components/RentLedger.tsx",
           "surface": "weekly breakdown"
         },
@@ -105,5 +175,5 @@
     "javascript": 0,
     "python": 0
   },
-  "content_sha256": "40ecffa5784a371d1926df86ffebfbdb8dde1101f620baa6809c220b60f9909b"
+  "content_sha256": "cbfe1625192f4c5c6903e874b86b8a34c3fe78b8858f85bd48c51a2f525b554e"
 }

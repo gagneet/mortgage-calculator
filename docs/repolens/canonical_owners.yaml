@@ -26,6 +26,32 @@ concepts:
     consumers:
       - {path: backend/app/routes/property.py, surface: land tax estimate in the API answer}
 
+  - concept: stamp-duty-by-state
+    language: python
+    owner: backend/app/calculations/tax.py
+    symbols: [stamp_duty_cents, STAMP_DUTY]
+    rule: Read stamp duty scales only from STAMP_DUTY, through stamp_duty_cents.
+    why: The scales change most years, so a second copy would go out of date unnoticed.
+    detect: null  # a band table looks like any other list of numbers
+    allow: []
+    known_violations: []
+    tests: [backend/tests/test_tax.py]
+    consumers:
+      - {path: backend/app/routes/property.py, surface: duty estimate in the API answer}
+
+  - concept: income-and-gains-tax
+    language: python
+    owner: backend/app/calculations/tax.py
+    symbols: [income_tax, total_tax, gain_tax, losses_are_quarantined]
+    rule: Work out tax only through tax.py. No flat marginal rates.
+    why: The 2026 reforms depend on dates and property type, which a flat rate gets wrong.
+    detect: null
+    allow: []
+    known_violations: []
+    tests: [backend/tests/test_tax.py]
+    consumers:
+      - {path: backend/app/calculations/returns.py, surface: tax years and selling}
+
   - concept: cents-to-dollars
     language: javascript
     owner: frontend/lib/format.ts
@@ -38,5 +64,7 @@ concepts:
     tests: []
     consumers:
       - {path: frontend/components/Results.tsx, surface: loan figures and tables}
+      - {path: frontend/components/Returns.tsx, surface: after-tax and selling results}
+      - {path: frontend/components/Table.tsx, surface: signed table amounts}
       - {path: frontend/components/RentLedger.tsx, surface: weekly breakdown}
       - {path: frontend/components/Charts.tsx, surface: chart axes and tooltips}

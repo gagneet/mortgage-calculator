@@ -62,7 +62,7 @@ npm run lint
 
 ```bash
 ./check.sh                    # everything below, plus lint, types, npm audit and the repolens gates
-(cd backend && venv/bin/python -m tests.test_engine)
+(cd backend && venv/bin/python -m tests.test_engine && venv/bin/python -m tests.test_tax)
 ```
 
 ### Code guidelines (repolens)
@@ -72,7 +72,7 @@ npm run lint
 - Look a function up before editing it: `repolens lens --lookup <name>`.
 - Every public or exported symbol says what it is for. Files in the feature keep their
   `@featuretrace:property-analysis` header correct.
-- `docs/repolens/canonical_owners.yaml` names the one owner of repayments, land tax and dollar formatting.
+- `docs/repolens/canonical_owners.yaml` names the one owner of repayments, land tax, stamp duty, income tax and dollar formatting.
 - After changing code, regenerate in the same commit, in this order:
 
 ```bash
@@ -94,10 +94,13 @@ builds and restarts both services (needs sudo). Service and nginx setup is in RE
 
 - `backend/app/calculations/loan.py`: amortisation, summaries, rate including fees.
 - `backend/app/calculations/property.py`: `DWELLINGS` (typical costs), `LAND_TAX` (state scales), `analyse()`.
+- `backend/app/calculations/tax.py`: stamp duty, income tax, loss quarantining, capital gains tax. Rules only.
+- `backend/app/calculations/returns.py`: `after_tax()`, by tax year: cash to buy, depreciation, tax, and selling in any year.
 - `backend/app/models/property.py`: request validation. `backend/app/routes/property.py`: the two endpoints.
 - `frontend/lib/api.ts`: types and fetch. `frontend/lib/format.ts`: cents to dollars.
 - `frontend/components/Fields.tsx`: the text box + slider and dropdown controls used everywhere.
-- `frontend/components/InputPanel.tsx`, `RentLedger.tsx`, `Charts.tsx`, `Results.tsx`: the page.
+- `frontend/components/InputPanel.tsx`, `RentLedger.tsx`, `Charts.tsx`, `Returns.tsx` (after tax and selling),
+  `Table.tsx`, `Results.tsx`: the page.
 
 The page recalculates 150 ms after any change through one `POST /api/property/analyse`. The browser calls `/api`
 on its own origin: nginx proxies it in production and the rewrite in `next.config.ts` covers everything else
@@ -112,6 +115,11 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
   shorten the loan. Never recalculate the repayment from the reduced balance each month.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
   only. `tests/test_engine.py` pins the band edges.
+- `years` in the API are loan years, before tax. `tax_years` run July to June and are after tax. Don't mix them.
+- Tax rules follow Act No. 49 of 2026. Established homes contracted after 12 May 2026 can't offset losses against wages from
+  1 July 2027; new builds can. Gains split at 1 July 2027: 50% discount before, indexation and a 30% minimum after.
+- `tax.py` needs updating every July. `tests/test_tax.py` pins it to the government's worked examples.
+- Fixtures already in an established home can't be depreciated. ACT stamp duty is deductible; other states' goes to the cost base.
 - Dwelling costs are indicative defaults that the user overrides.
 - Excel functions map to numpy-financial (`PMT` to `npf.pmt`, `RATE` to `npf.rate`).
 

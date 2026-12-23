@@ -9,7 +9,7 @@
 
 | Aspect | Detail |
 |--------|--------|
-| Files in chain | 14 |
+| Files in chain | 19 |
 
 ---
 
@@ -94,7 +94,29 @@
 
 ---
 
-**Step 8** — `frontend/lib/api.ts`
+**Step 8** — `frontend/components/Returns.tsx`
+
+> cash to buy, tax each year, and the result of selling
+
+**Data flow:** Analysis.upfront, Analysis.tax_years -&gt; Returns -&gt; page
+
+**Related files:**
+- `frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py`
+
+---
+
+**Step 9** — `frontend/components/Table.tsx`
+
+> the figure, table and signed amount used across the results
+
+**Data flow:** cents -&gt; signed(), Figure, DataTable -&gt; page
+
+**Related files:**
+- `frontend/components/Results.tsx, frontend/components/Returns.tsx`
+
+---
+
+**Step 10** — `frontend/lib/api.ts`
 
 > types and requests for the analysis API
 
@@ -105,7 +127,7 @@
 
 ---
 
-**Step 9** — `frontend/lib/format.ts`
+**Step 11** — `frontend/lib/format.ts`
 
 > the only place that turns cents into dollars
 
@@ -118,11 +140,11 @@
 
 ### 🔌 Router Layer
 
-**Step 10** — `backend/app/routes/property.py`
+**Step 12** — `backend/app/routes/property.py`
 
 > GET /api/property/options and POST /api/property/analyse
 
-**Data flow:** page -&gt; analyse_property() -&gt; analyse()
+**Data flow:** page -&gt; analyse_property() -&gt; analyse(), after_tax()
 
 **Related files:**
 - `backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts`
@@ -131,7 +153,7 @@
 
 ### 🏛 Domain Layer
 
-**Step 11** — `backend/app/calculations/loan.py`
+**Step 13** — `backend/app/calculations/loan.py`
 
 > loan repayments, interest and payoff date
 
@@ -142,7 +164,7 @@
 
 ---
 
-**Step 12** — `backend/app/calculations/property.py`
+**Step 14** — `backend/app/calculations/property.py`
 
 > holding costs by dwelling and state, and the yearly projection
 
@@ -153,9 +175,31 @@
 
 ---
 
+**Step 15** — `backend/app/calculations/returns.py`
+
+> cash to buy, tax each year, and the result of selling in any year
+
+**Data flow:** analyse_property() -&gt; after_tax() -&gt; total_tax(), gain_tax()
+
+**Related files:**
+- `backend/app/calculations/tax.py, backend/app/calculations/property.py, backend/tests/test_tax.py`
+
+---
+
+**Step 16** — `backend/app/calculations/tax.py`
+
+> stamp duty, income tax and capital gains tax rules
+
+**Data flow:** after_tax() -&gt; total_tax(), gain_tax(); analyse_property() -&gt; stamp_duty_cents()
+
+**Related files:**
+- `backend/app/calculations/returns.py, backend/tests/test_tax.py`
+
+---
+
 ### 📐 Model Layer
 
-**Step 13** — `backend/app/models/property.py`
+**Step 17** — `backend/app/models/property.py`
 
 > request validation, in cents
 
@@ -168,7 +212,7 @@
 
 ### 🧪 Test Layer
 
-**Step 14** — `backend/tests/test_engine.py`
+**Step 18** — `backend/tests/test_engine.py`
 
 > engine, land tax and API checks
 
@@ -176,5 +220,16 @@
 
 **Related files:**
 - `backend/app/calculations/loan.py, backend/app/calculations/property.py`
+
+---
+
+**Step 19** — `backend/tests/test_tax.py`
+
+> stamp duty, income tax, capital gains and return checks
+
+**Data flow:** test cases -&gt; stamp_duty_cents(), total_tax(), gain_tax(), analyse_property()
+
+**Related files:**
+- `backend/app/calculations/tax.py, backend/app/calculations/returns.py`
 
 ---

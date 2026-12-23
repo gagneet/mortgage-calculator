@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 14,
+  "node_count": 19,
   "nodes": [
     {
       "file": "backend/app/calculations/loan.py",
@@ -34,6 +34,36 @@
       "line_no": 1
     },
     {
+      "file": "backend/app/calculations/returns.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "cash to buy, tax each year, and the result of selling in any year",
+      "data_flow": "analyse_property() -> after_tax() -> total_tax(), gain_tax()",
+      "related": [
+        "backend/app/calculations/tax.py, backend/app/calculations/property.py, backend/tests/test_tax.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/tax.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "stamp duty, income tax and capital gains tax rules",
+      "data_flow": "after_tax() -> total_tax(), gain_tax(); analyse_property() -> stamp_duty_cents()",
+      "related": [
+        "backend/app/calculations/returns.py, backend/tests/test_tax.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "backend/app/models/property.py",
       "tag": "property-analysis",
       "layer": "model",
@@ -53,7 +83,7 @@
       "tag": "property-analysis",
       "layer": "router",
       "description": "GET /api/property/options and POST /api/property/analyse",
-      "data_flow": "page -> analyse_property() -> analyse()",
+      "data_flow": "page -> analyse_property() -> analyse(), after_tax()",
       "related": [
         "backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts"
       ],
@@ -71,6 +101,21 @@
       "data_flow": "test cases -> analyse_property(), amortise(), land_tax_cents()",
       "related": [
         "backend/app/calculations/loan.py, backend/app/calculations/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_tax.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "stamp duty, income tax, capital gains and return checks",
+      "data_flow": "test cases -> stamp_duty_cents(), total_tax(), gain_tax(), analyse_property()",
+      "related": [
+        "backend/app/calculations/tax.py, backend/app/calculations/returns.py"
       ],
       "toggle": null,
       "collections": [],
@@ -184,6 +229,36 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/Returns.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "cash to buy, tax each year, and the result of selling",
+      "data_flow": "Analysis.upfront, Analysis.tax_years -> Returns -> page",
+      "related": [
+        "frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/Table.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the figure, table and signed amount used across the results",
+      "data_flow": "cents -> signed(), Figure, DataTable -> page",
+      "related": [
+        "frontend/components/Results.tsx, frontend/components/Returns.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/lib/api.ts",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -228,6 +303,18 @@
       "label": ""
     },
     {
+      "from": "backend/app/calculations/returns.py",
+      "to": "backend/app/calculations/tax.py, backend/app/calculations/property.py, backend/tests/test_tax.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/tax.py",
+      "to": "backend/app/calculations/returns.py, backend/tests/test_tax.py",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "backend/app/models/property.py",
       "to": "backend/app/routes/property.py",
       "type": "related",
@@ -242,6 +329,12 @@
     {
       "from": "backend/tests/test_engine.py",
       "to": "backend/app/calculations/loan.py, backend/app/calculations/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_tax.py",
+      "to": "backend/app/calculations/tax.py, backend/app/calculations/returns.py",
       "type": "related",
       "label": ""
     },
@@ -284,6 +377,18 @@
     {
       "from": "frontend/components/Results.tsx",
       "to": "frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/Returns.tsx",
+      "to": "frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/Table.tsx",
+      "to": "frontend/components/Results.tsx, frontend/components/Returns.tsx",
       "type": "related",
       "label": ""
     },

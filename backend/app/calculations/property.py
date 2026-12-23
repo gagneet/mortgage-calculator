@@ -99,6 +99,7 @@ def analyse(
     term_months: int,
     start: date,
     loan_fees_cents: int,
+    bank_fee_monthly_cents: int,
     extra_monthly_cents: int,
     rate_changes: list[dict],
     weekly_rent_cents: int,
@@ -113,7 +114,7 @@ def analyse(
     """Project the loan, holding costs, cash flow and equity for every year of the loan term.
 
     Money in and out is integer cents. Income and costs continue after extras clear the loan, and a
-    part year at the end is charged pro rata. Nothing is taxed: figures are before income tax.
+    part year at the end is charged pro rata. Figures are before income tax: after_tax() adds it.
     """
     plain = amortise(loan_cents, annual_rate, term_months, start)
     scheduled = amortise(loan_cents, annual_rate, term_months, start, rate_changes)
@@ -139,6 +140,7 @@ def analyse(
             # ponytail: today's thresholds are held while land grows; index them if the states start to.
             tax = land_tax_cents(state, round(land_value_cents * growth))
         costs["land_tax_cents"] = round(tax * part)
+        costs["bank_fees_cents"] = bank_fee_monthly_cents * len(months)
 
         interest = sum(m["interest_cents"] for m in months)
         principal = sum(m["principal_cents"] for m in months)
@@ -164,6 +166,7 @@ def analyse(
     first = years[0]
     operating_income = first["rent_cents"] - first["total_costs_cents"]
     first_year_part = min(12, term_months) / 12
+    bank_fees = first["costs"]["bank_fees_cents"]  # a cost of the loan, so it isn't part of the net yield
     # Repayment if rates moved today; costs and rent stay as they are.
     stress = []
     for rise in (0.0, 0.01, 0.02, 0.03):
@@ -184,7 +187,7 @@ def analyse(
         },
         "yields": {
             "gross": weekly_rent_cents * WEEKS_PER_YEAR / price_cents,
-            "net": operating_income / first_year_part / price_cents,
+            "net": (operating_income + bank_fees) / first_year_part / price_cents,
         },
         "break_even_year": next((y["year"] for y in years if y["cash_flow_cents"] >= 0), None),
         "stress": stress,

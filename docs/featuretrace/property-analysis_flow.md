@@ -14,6 +14,8 @@ flowchart LR
         n_frontend_components_InputPanel_tsx["InputPanel.tsx<br/><small>every input for an analysis</small>"]
         n_frontend_components_RentLedger_tsx["RentLedger.tsx<br/><small>what the weekly rent covers and where it runs out</small>"]
         n_frontend_components_Results_tsx["Results.tsx<br/><small>the results side of the page</small>"]
+        n_frontend_components_Returns_tsx["Returns.tsx<br/><small>cash to buy, tax each year, and the result of sell…</small>"]
+        n_frontend_components_Table_tsx["Table.tsx<br/><small>the figure, table and signed amount used across th…</small>"]
         n_frontend_lib_api_ts["api.ts<br/><small>types and requests for the analysis API</small>"]
         n_frontend_lib_format_ts["format.ts<br/><small>the only place that turns cents into dollars</small>"]
     end
@@ -27,6 +29,8 @@ flowchart LR
     subgraph n_domain["🏛 Domain"]
         n_backend_app_calculations_loan_py{{"loan.py<br/><small>loan repayments, interest and payoff date</small>"}}
         n_backend_app_calculations_property_py{{"property.py<br/><small>holding costs by dwelling and state, and the yearl…</small>"}}
+        n_backend_app_calculations_returns_py{{"returns.py<br/><small>cash to buy, tax each year, and the result of sell…</small>"}}
+        n_backend_app_calculations_tax_py{{"tax.py<br/><small>stamp duty, income tax and capital gains tax rules</small>"}}
     end
     style n_domain fill:#e9d5ff,color:#4c1d95
 
@@ -37,6 +41,7 @@ flowchart LR
 
     subgraph n_test["🧪 Test"]
         n_backend_tests_test_engine_py["test_engine.py<br/><small>engine, land tax and API checks</small>"]
+        n_backend_tests_test_tax_py["test_tax.py<br/><small>stamp duty, income tax, capital gains and return c…</small>"]
     end
     style n_test fill:#e5e7eb,color:#374151
 
@@ -49,13 +54,13 @@ flowchart LR
 
     %% ── Node style classes ───────────────────────────
     classDef frontendClass fill:#bbf7d0,stroke:#9ca3af,color:#14532d
-    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_Results_tsx,n_frontend_lib_api_ts,n_frontend_lib_format_ts frontendClass
+    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_Results_tsx,n_frontend_components_Returns_tsx,n_frontend_components_Table_tsx,n_frontend_lib_api_ts,n_frontend_lib_format_ts frontendClass
     classDef routerClass fill:#bfdbfe,stroke:#9ca3af,color:#1e3a5f
     class n_backend_app_routes_property_py routerClass
     classDef domainClass fill:#e9d5ff,stroke:#9ca3af,color:#4c1d95
-    class n_backend_app_calculations_loan_py,n_backend_app_calculations_property_py domainClass
+    class n_backend_app_calculations_loan_py,n_backend_app_calculations_property_py,n_backend_app_calculations_returns_py,n_backend_app_calculations_tax_py domainClass
     classDef modelClass fill:#a5f3fc,stroke:#9ca3af,color:#164e63
     class n_backend_app_models_property_py modelClass
     classDef testClass fill:#e5e7eb,stroke:#9ca3af,color:#374151
-    class n_backend_tests_test_engine_py testClass
+    class n_backend_tests_test_engine_py,n_backend_tests_test_tax_py testClass
 ```

@@ -15,7 +15,10 @@ export default function RentLedger({ year, dwelling }: { year: Year; dwelling: s
     { label: "Council rates", cents: costs.council_rates_cents },
     { label: "Water and sewerage", cents: costs.water_sewerage_cents },
     { label: "Land tax", cents: costs.land_tax_cents },
-    { label: "Insurance, upkeep and management", cents: costs.insurance_cents + costs.maintenance_cents + costs.management_cents },
+    {
+      label: "Insurance, upkeep, management and bank fees",
+      cents: costs.insurance_cents + costs.maintenance_cents + costs.management_cents + costs.bank_fees_cents,
+    },
     { label: "Loan interest", cents: year.interest_cents },
     { label: "Loan principal", cents: year.principal_cents },
   ].map((item, index) => ({ ...item, color: `var(--color-series-${index + 1})` }));
@@ -39,7 +42,7 @@ export default function RentLedger({ year, dwelling }: { year: Year; dwelling: s
             : `This ${dwelling} pays you ${weekly(flow)} a week`}
       </h1>
       <p className="mt-3 max-w-[62ch] text-lg">
-        In the first year, rent brings in {weekly(year.rent_cents)} a week after vacancies and {weekly(out)} goes out.
+        Before tax in the first year, rent brings in {weekly(year.rent_cents)} a week after vacancies and {weekly(out)} goes out.
         {short && year.rent_cents > 0 && ` The rent runs out partway through the ${short.label.toLowerCase()}.`}
       </p>
 

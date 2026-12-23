@@ -2,60 +2,15 @@
 // Layer: frontend
 // Data flow: Analysis -> Results -> page
 // Related: frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx
-import type { ReactNode } from "react";
 import type { Analysis } from "@/lib/api";
 import { dollars, dollarsAndCents, duration, monthName, percent } from "@/lib/format";
 import Charts from "./Charts";
 import RentLedger from "./RentLedger";
-
-function Figure({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-slate">{label}</dt>
-      <dd className="text-xl font-semibold">{children}</dd>
-    </div>
-  );
-}
-
-function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
-  return (
-    <div className="max-h-[32rem] overflow-auto" tabIndex={0} role="region" aria-label={caption}>
-      <table className="w-full text-right whitespace-nowrap">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-surface">
-          <tr>
-            {head.map((title) => (
-              <th key={title} scope="col" className="border-b-2 border-ink px-3 py-2 font-semibold first:pl-0 first:text-left">
-                {title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, row) => (
-            <tr key={row} className="border-b border-line">
-              {cells.map((cell, column) => (
-                <td key={column} className="px-3 py-1.5 first:pl-0 first:text-left">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-const signed = (cents: number) => (
-  <span className={cents < 0 ? "text-manor" : "text-cottage"}>
-    {cents > 0 ? "+" : ""}
-    {dollars(cents)}
-  </span>
-);
+import Returns from "./Returns";
+import { DataTable, Figure, signed } from "./Table";
 
 /** The whole answer for one analysis, from the weekly cost to every repayment. */
-export default function Results({ analysis, dwelling }: { analysis: Analysis; dwelling: string }) {
+export default function Results({ analysis, dwelling, newBuild }: { analysis: Analysis; dwelling: string; newBuild: boolean }) {
   const { loan, yields, years, stress, schedule } = analysis;
   const { actual, scheduled, without_changes: plain } = loan;
   const last = schedule[schedule.length - 1];
@@ -66,6 +21,8 @@ export default function Results({ analysis, dwelling }: { analysis: Analysis; dw
   return (
     <div className="space-y-14">
       <RentLedger year={years[0]} dwelling={dwelling} />
+
+      <Returns analysis={analysis} newBuild={newBuild} />
 
       <section aria-labelledby="loan-heading">
         <h2 id="loan-heading">The loan</h2>
@@ -96,14 +53,14 @@ export default function Results({ analysis, dwelling }: { analysis: Analysis; dw
                   over the full term.
                 </p>
               )}
-              {loan.lvr > 0.8005 && (
-                <p>Lenders usually charge mortgage insurance above 80% loan to value. It isn&apos;t included here.</p>
+              {loan.lvr > 0.8005 && analysis.upfront.lmi_cents === 0 && (
+                <p>Lenders usually charge mortgage insurance above 80% loan to value. Add your quote under Buying costs.</p>
               )}
             </div>
             <h3 className="mt-8 mb-2 text-lg font-semibold">If rates rise</h3>
             <DataTable
               caption="Repayments and first-year cash flow if rates rise"
-              head={["Interest rate", "Monthly repayment", "Cash flow a year"]}
+              head={["Interest rate", "Monthly repayment", "Cash flow a year before tax"]}
               rows={stress.map((row, index) => [
                 `${percent(row.annual_rate)}${index === 0 ? " now" : ""}`,
                 dollars(row.monthly_payment_cents),
@@ -125,12 +82,13 @@ export default function Results({ analysis, dwelling }: { analysis: Analysis; dw
           <summary>Year by year</summary>
           <DataTable
             caption="Year by year projection"
-            head={["Year", "Rent", "Strata", "Council", "Water", "Land tax", "Insurance", "Upkeep", "Management", "Interest", "Principal", "Cash flow", "Total so far", "Property value", "Loan balance", "Equity"]}
+            head={["Year", "Rent", "Strata", "Council", "Water", "Land tax", "Insurance", "Upkeep", "Management", "Bank fees", "Interest", "Principal", "Cash flow", "Total so far", "Property value", "Loan balance", "Equity"]}
             rows={years.map((y) => [
               y.year,
               ...[
                 y.rent_cents, y.costs.strata_cents, y.costs.council_rates_cents, y.costs.water_sewerage_cents,
                 y.costs.land_tax_cents, y.costs.insurance_cents, y.costs.maintenance_cents, y.costs.management_cents,
+                y.costs.bank_fees_cents,
                 y.interest_cents, y.principal_cents,
               ].map(dollars),
               signed(y.cash_flow_cents),
@@ -155,11 +113,32 @@ export default function Results({ analysis, dwelling }: { analysis: Analysis; dw
         </details>
       </section>
 
-      <p className="max-w-[70ch] text-slate">
-        Figures are before income tax, so negative gearing, depreciation and capital gains tax aren&apos;t included. Stamp
-        duty and other buying costs aren&apos;t either. Starting costs are typical amounts, so replace them with your own
-        notices. This is general information, not financial advice.
-      </p>
+      <section aria-labelledby="rules-heading" className="max-w-[70ch] space-y-3 text-slate">
+        <h2 id="rules-heading" className="text-ink">How tax is worked out</h2>
+        <p>
+          The figures are for one Australian resident who owns the whole property. They use 2026–27 tax rates, the lower
+          first rate from July 2027, the low income tax offset and the 2% Medicare levy. Your other income and the tax
+          brackets stay at today&apos;s level.
+        </p>
+        <p>
+          Growth up to 1 July 2027 gets the 50% capital gains discount. Growth after that is reduced by inflation and taxed at
+          30% or more. The first owner of a new build pays whichever method costs less.{" "}
+          <a
+            className="underline"
+            href="https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearing-capital-gains-tax.pdf"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Read the government&apos;s explainer
+          </a>
+          .
+        </p>
+        <p>
+          Companies, trusts, super funds, foreign buyers and people on income support have different rules. Starting costs are
+          typical amounts, so replace them with your own. This is general information, not tax or financial advice. Ask a
+          registered tax agent before you buy.
+        </p>
+      </section>
     </div>
   );
 }

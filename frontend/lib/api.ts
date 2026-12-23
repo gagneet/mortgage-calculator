@@ -18,10 +18,10 @@ export type AnnualCosts = Record<CostKey, number>;
 /** Dwelling types the API has typical costs for. */
 export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 
-/** Choices for the form: dwellings with typical costs, and states with their land tax source. */
+/** Choices for the form: dwellings with typical costs, and states with their tax sources. */
 export interface Options {
   dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: AnnualCosts }[];
-  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null }[];
+  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; duty_period: string; duty_source: string }[];
 }
 
 /** One analysis. Money is integer cents and rates are decimals; the API rejects unknown fields. */
@@ -39,6 +39,8 @@ export interface AnalysisRequest {
     term_months: number;
     start_date: string;
     fees_cents: number;
+    lmi_cents: number;
+    bank_fee_monthly_cents: number;
     extra_monthly_cents: number;
     rate_changes: { month: number; rate: number }[];
   };
@@ -51,6 +53,25 @@ export interface AnalysisRequest {
   annual_costs: AnnualCosts;
   land_tax: { applies: boolean; annual_cents: number | null };
   cost_growth_rate: number;
+  purchase: {
+    stamp_duty_cents: number | null;
+    legal_cents: number;
+    inspection_cents: number;
+    registration_cents: number;
+    furnishings_cents: number;
+    rebate_cents: number;
+    contract_date: string;
+    new_build: boolean;
+  };
+  tax: {
+    other_income_cents: number;
+    construction_cost_cents: number;
+    building_age_years: number;
+    fixtures_cents: number;
+    asset_life_years: number;
+    diminishing: boolean;
+  };
+  sale: { selling_rate: number; selling_fixed_cents: number; inflation_rate: number; savings_rate: number };
 }
 
 /** Totals for one version of the loan, in cents. All zero when there is no loan. */
@@ -66,7 +87,7 @@ export interface LoanSummary {
 export interface Year {
   year: number;
   rent_cents: number;
-  costs: AnnualCosts & { management_cents: number; land_tax_cents: number };
+  costs: AnnualCosts & { management_cents: number; land_tax_cents: number; bank_fees_cents: number };
   total_costs_cents: number;
   interest_cents: number;
   principal_cents: number;
@@ -89,7 +110,43 @@ export interface ScheduleRow {
   closing_cents: number;
 }
 
-/** The full answer: three versions of the loan, yields, rate stress, every year and every repayment. */
+/** One tax year (July to June), and the result of selling on its last day. Negative tax is a saving. */
+export interface TaxYear {
+  tax_year: number;
+  months: number;
+  rent_cents: number;
+  deductions: {
+    running_costs_cents: number;
+    interest_cents: number;
+    loan_costs_cents: number;
+    building_cents: number;
+    fixtures_cents: number;
+    stamp_duty_cents: number;
+  };
+  taxable_cents: number;
+  tax_cents: number;
+  waiting_losses_cents: number;
+  before_tax_cents: number;
+  after_tax_cents: number;
+  cumulative_cents: number;
+  sale: {
+    price_cents: number;
+    selling_costs_cents: number;
+    loan_repaid_cents: number;
+    taxable_gain_cents: number;
+    tax_cents: number;
+    in_hand_cents: number;
+    cash_put_in_cents: number;
+    profit_cents: number;
+    profit_today_cents: number;
+    roi: number | null;
+    annual_return: number | null;
+    real_annual_return: number | null;
+    ahead_of_savings_cents: number;
+  };
+}
+
+/** The full answer: three versions of the loan, yields, rate stress, tax, returns, every year and every repayment. */
 export interface Analysis {
   loan: {
     without_changes: LoanSummary;
@@ -105,6 +162,23 @@ export interface Analysis {
   schedule: ScheduleRow[];
   land_tax_estimate_cents: number;
   land_value_cents: number;
+  stamp_duty_estimate_cents: number;
+  upfront: {
+    deposit_cents: number;
+    stamp_duty_cents: number;
+    legal_cents: number;
+    inspection_cents: number;
+    registration_cents: number;
+    loan_fees_cents: number;
+    lmi_cents: number;
+    furnishings_cents: number;
+    rebate_cents: number;
+  };
+  cash_needed_cents: number;
+  savings_rate_after_tax: number;
+  losses_quarantined: boolean;
+  duty_deductible: boolean;
+  tax_years: TaxYear[];
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

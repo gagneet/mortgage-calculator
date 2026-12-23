@@ -20,7 +20,9 @@ function startingInputs(options: Options): AnalysisRequest {
       annual_rate: 0.065,
       term_months: 360,
       start_date: today,
-      fees_cents: 0,
+      fees_cents: 18_400, // ACT mortgage registration
+      lmi_cents: 0,
+      bank_fee_monthly_cents: 1_000,
       extra_monthly_cents: 0,
       rate_changes: [],
     },
@@ -28,6 +30,25 @@ function startingInputs(options: Options): AnalysisRequest {
     annual_costs: options.dwellings.find((d) => d.id === "apartment")!.annual_costs,
     land_tax: { applies: true, annual_cents: null },
     cost_growth_rate: 0.03,
+    purchase: {
+      stamp_duty_cents: null,
+      legal_cents: 180_000,
+      inspection_cents: 60_000,
+      registration_cents: 49_600, // ACT title transfer
+      furnishings_cents: 0,
+      rebate_cents: 0,
+      contract_date: today,
+      new_build: false,
+    },
+    tax: {
+      other_income_cents: 10_000_000,
+      construction_cost_cents: 0,
+      building_age_years: 0,
+      fixtures_cents: 0,
+      asset_life_years: 10,
+      diminishing: true,
+    },
+    sale: { selling_rate: 0.025, selling_fixed_cents: 300_000, inflation_rate: 0.025, savings_rate: 0.04 },
   };
 }
 
@@ -86,6 +107,7 @@ export default function Home() {
             inputs={inputs}
             onChange={setInputs}
             landTaxEstimateCents={analysis?.land_tax_estimate_cents}
+            dutyEstimateCents={analysis?.stamp_duty_estimate_cents}
           />
         ) : (
           !error && <p>Loading…</p>
@@ -98,7 +120,9 @@ export default function Home() {
             {error}
           </p>
         )}
-        {analysis && inputs && <Results analysis={analysis} dwelling={inputs.property.dwelling} />}
+        {analysis && inputs && (
+          <Results analysis={analysis} dwelling={inputs.property.dwelling} newBuild={inputs.purchase.new_build} />
+        )}
       </main>
 
       {analysis && (
