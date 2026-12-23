@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — choose the dwelling type
+// Layer: frontend
+// Data flow: GET /api/property/options -> DwellingPicker -> InputPanel
+// Related: frontend/components/InputPanel.tsx
 import type { DwellingId, Options } from "@/lib/api";
 
 // Street elevations on a shared ground line; the filled part is the home you would own.
@@ -15,6 +19,7 @@ interface Props {
   onChange: (id: DwellingId) => void;
 }
 
+/** Pick a dwelling type from drawings; works as an ordinary radio group from the keyboard. */
 export default function DwellingPicker({ dwellings, value, onChange }: Props) {
   return (
     <fieldset>

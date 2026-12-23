@@ -1,3 +1,7 @@
+# @featuretrace:property-analysis — holding costs by dwelling and state, and the yearly projection
+# Layer: domain
+# Data flow: POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents()
+# Related: backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py
 """Holding costs by dwelling type and state, and the year-by-year investment projection.
 
 All money is integer cents. The dwelling defaults are indicative starting points that the user
@@ -106,6 +110,11 @@ def analyse(
     land_tax_override_cents: Optional[int],
     cost_growth_rate: float,
 ) -> dict:
+    """Project the loan, holding costs, cash flow and equity for every year of the loan term.
+
+    Money in and out is integer cents. Income and costs continue after extras clear the loan, and a
+    part year at the end is charged pro rata. Nothing is taxed: figures are before income tax.
+    """
     plain = amortise(loan_cents, annual_rate, term_months, start)
     scheduled = amortise(loan_cents, annual_rate, term_months, start, rate_changes)
     rows = amortise(loan_cents, annual_rate, term_months, start, rate_changes, extra_monthly_cents)

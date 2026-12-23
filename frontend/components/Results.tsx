@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — the results side of the page
+// Layer: frontend
+// Data flow: Analysis -> Results -> page
+// Related: frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx
 import type { ReactNode } from "react";
 import type { Analysis } from "@/lib/api";
 import { dollars, dollarsAndCents, duration, monthName, percent } from "@/lib/format";
@@ -50,6 +54,7 @@ const signed = (cents: number) => (
   </span>
 );
 
+/** The whole answer for one analysis, from the weekly cost to every repayment. */
 export default function Results({ analysis, dwelling }: { analysis: Analysis; dwelling: string }) {
   const { loan, yields, years, stress, schedule } = analysis;
   const { actual, scheduled, without_changes: plain } = loan;

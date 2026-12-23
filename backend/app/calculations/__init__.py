@@ -1,1 +1,1 @@
-# Empty __init__.py to make calculations a package
+"""Pure calculations: no HTTP and no storage."""

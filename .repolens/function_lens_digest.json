@@ -1,0 +1,36 @@
+{
+ "ambiguous_names": [
+  "analyse"
+ ],
+ "canonical_duplicates": [],
+ "canonical_owners": [
+  "backend/app/calculations/loan.py::amortise",
+  "backend/app/calculations/loan.py::monthly_payment",
+  "backend/app/calculations/property.py::land_tax_cents",
+  "frontend/lib/format.ts::dollars",
+  "frontend/lib/format.ts::dollarsAndCents",
+  "frontend/lib/format.ts::shortDollars"
+ ],
+ "content_sha256": "72c0e1ea714849c30b78028f7e40e6a3988dcf183830613020080586b61307be",
+ "counts": {
+  "ambiguous_edges": 2,
+  "duplicate_stable_ids": 0,
+  "guarded": 0,
+  "javascript": 107,
+  "python": 10,
+  "routed": 3,
+  "stable_ids": 0,
+  "tests_name_ambiguous": 2,
+  "total": 117,
+  "untested_upper_bound": 111
+ },
+ "javascript_parser": "tree-sitter",
+ "limits": [
+  "Call edges are NAME-based, not type-resolved: every definition sharing a callee's name is linked. Navigation aid; blast_radius is an upper bound.",
+  "Frontend records were extracted by the tree-sitter parser ([lens] javascript_parser); call targets remain name-based.",
+  "tests[] is a NAME match against backend/tests/. When tests_ambiguous is true the list belongs to every function sharing the name, not this one. untested_upper_bound counts functions no test NAMES - not uncovered code.",
+  "postgres_tables adds the table of every ORM class (__tablename__) a function NAMES, matched by class name: two classes sharing a name share their tables.",
+  "source_id is present only when an attached @functionlens comment declares it. It is a navigation identity, not evidence about behavior; source_id_duplicate reports a copied id.",
+  "This lens CANNOT tell you a concept already has an owner - a re-implementation creates no edge. See docs/repolens/canonical_owners.yaml."
+ ]
+}

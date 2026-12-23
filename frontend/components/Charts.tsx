@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — charts over the loan term
+// Layer: frontend
+// Data flow: Analysis.years -> Charts -> page
+// Related: frontend/components/Results.tsx, frontend/lib/format.ts
 "use client";
 
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -33,6 +37,7 @@ function Frame({ title, note, children }: { title: string; note: string; childre
   );
 }
 
+/** Cash flow, equity and repayment charts over the loan term. The yearly table holds the same figures. */
 export default function Charts({ years, breakEvenYear }: { years: Year[]; breakEvenYear: number | null }) {
   const last = years[years.length - 1];
   const firstPaid = years[0].interest_cents + years[0].principal_cents;

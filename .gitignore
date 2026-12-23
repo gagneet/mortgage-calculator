@@ -10,3 +10,10 @@ venv/
 __pycache__/
 *.bak
 *-bak
+
+# repolens build output. Baselines and digests in .repolens/ are committed.
+.repolens/*
+!.repolens/*baseline*.json
+!.repolens/*digest*.json
+!.repolens/canonical_owners.json
+.impact-tracer/

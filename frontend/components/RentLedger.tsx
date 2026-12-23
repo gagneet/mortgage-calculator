@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — what the weekly rent covers and where it runs out
+// Layer: frontend
+// Data flow: Analysis.years[0] -> RentLedger -> page
+// Related: frontend/components/Results.tsx, frontend/lib/format.ts
 import type { Year } from "@/lib/api";
 import { dollars } from "@/lib/format";
 

@@ -1,0 +1,308 @@
+{
+  "tag": "property-analysis",
+  "generated_by": "repolens featuretrace map",
+  "node_count": 14,
+  "nodes": [
+    {
+      "file": "backend/app/calculations/loan.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "loan repayments, interest and payoff date",
+      "data_flow": "analyse() -> amortise() -> summarise()",
+      "related": [
+        "backend/app/calculations/property.py, backend/tests/test_engine.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/property.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "holding costs by dwelling and state, and the yearly projection",
+      "data_flow": "POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents()",
+      "related": [
+        "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/models/property.py",
+      "tag": "property-analysis",
+      "layer": "model",
+      "description": "request validation, in cents",
+      "data_flow": "JSON body -> AnalysisRequest -> analyse_property()",
+      "related": [
+        "backend/app/routes/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/routes/property.py",
+      "tag": "property-analysis",
+      "layer": "router",
+      "description": "GET /api/property/options and POST /api/property/analyse",
+      "data_flow": "page -> analyse_property() -> analyse()",
+      "related": [
+        "backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_engine.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "engine, land tax and API checks",
+      "data_flow": "test cases -> analyse_property(), amortise(), land_tax_cents()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/calculations/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/app/page.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the page: inputs, recalculation and results",
+      "data_flow": "InputPanel -> analyse() -> Results",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/Charts.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "charts over the loan term",
+      "data_flow": "Analysis.years -> Charts -> page",
+      "related": [
+        "frontend/components/Results.tsx, frontend/lib/format.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/DwellingPicker.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "choose the dwelling type",
+      "data_flow": "GET /api/property/options -> DwellingPicker -> InputPanel",
+      "related": [
+        "frontend/components/InputPanel.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/Fields.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the slider, text box and dropdown controls",
+      "data_flow": "typed dollars or percent -> onChange() -> cents or percent",
+      "related": [
+        "frontend/components/InputPanel.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/InputPanel.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "every input for an analysis",
+      "data_flow": "form fields -> onChange() -> AnalysisRequest",
+      "related": [
+        "frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/RentLedger.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what the weekly rent covers and where it runs out",
+      "data_flow": "Analysis.years[0] -> RentLedger -> page",
+      "related": [
+        "frontend/components/Results.tsx, frontend/lib/format.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/Results.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the results side of the page",
+      "data_flow": "Analysis -> Results -> page",
+      "related": [
+        "frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/api.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "types and requests for the analysis API",
+      "data_flow": "page -> analyse() -> POST /api/property/analyse",
+      "related": [
+        "frontend/app/page.tsx, backend/app/routes/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/format.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the only place that turns cents into dollars",
+      "data_flow": "API cents -> dollars(), dollarsAndCents() -> page",
+      "related": [
+        "frontend/components/Results.tsx, frontend/components/RentLedger.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    }
+  ],
+  "edges": [
+    {
+      "from": "backend/app/calculations/loan.py",
+      "to": "backend/app/calculations/property.py, backend/tests/test_engine.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/property.py",
+      "to": "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/models/property.py",
+      "to": "backend/app/routes/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/routes/property.py",
+      "to": "backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_engine.py",
+      "to": "backend/app/calculations/loan.py, backend/app/calculations/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/app/page.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/Charts.tsx",
+      "to": "frontend/components/Results.tsx, frontend/lib/format.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/DwellingPicker.tsx",
+      "to": "frontend/components/InputPanel.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/Fields.tsx",
+      "to": "frontend/components/InputPanel.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/InputPanel.tsx",
+      "to": "frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/RentLedger.tsx",
+      "to": "frontend/components/Results.tsx, frontend/lib/format.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/Results.tsx",
+      "to": "frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/api.ts",
+      "to": "frontend/app/page.tsx, backend/app/routes/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/format.ts",
+      "to": "frontend/components/Results.tsx, frontend/components/RentLedger.tsx",
+      "type": "related",
+      "label": ""
+    }
+  ],
+  "data_stores": {
+    "collections": [],
+    "tables": []
+  },
+  "feature_toggles": []
+}

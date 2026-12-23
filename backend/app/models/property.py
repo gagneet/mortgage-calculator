@@ -1,3 +1,7 @@
+# @featuretrace:property-analysis — request validation, in cents
+# Layer: model
+# Data flow: JSON body -> AnalysisRequest -> analyse_property()
+# Related: backend/app/routes/property.py
 """Request models. Every money field is an integer number of cents and is named *_cents."""
 from datetime import date
 from typing import Annotated, Literal, Optional
@@ -10,15 +14,21 @@ Growth = Annotated[float, Field(ge=-0.2, le=0.2, allow_inf_nan=False)]
 
 
 class Strict(BaseModel):
+    """Base model that rejects unknown fields and refuses to guess."""
+
     model_config = ConfigDict(extra="forbid")  # an old dollar field name fails loudly
 
 
 class RateChange(Strict):
+    """A new annual rate from a given loan month; repayments are reset at that month."""
+
     month: int = Field(gt=1, le=600, description="Loan month the new rate starts")
     rate: Rate
 
 
 class Property(Strict):
+    """What is being bought. The land value drives the land tax estimate only."""
+
     dwelling: Literal["house", "townhouse", "villa", "apartment", "unit"]
     state: Literal["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"]
     price_cents: Annotated[Cents, Field(gt=0)]
@@ -27,6 +37,8 @@ class Property(Strict):
 
 
 class Loan(Strict):
+    """Loan terms. Extras are paid on top of the required repayment."""
+
     amount_cents: Cents
     annual_rate: Rate
     term_months: int = Field(gt=0, le=600)
@@ -37,6 +49,8 @@ class Loan(Strict):
 
 
 class Income(Strict):
+    """Rent before vacancies and the manager's share of what is collected."""
+
     weekly_rent_cents: Cents
     vacancy_weeks: float = Field(2, ge=0, le=52, allow_inf_nan=False)
     management_rate: Rate = 0.07
@@ -44,6 +58,8 @@ class Income(Strict):
 
 
 class AnnualCosts(Strict):
+    """Yearly holding costs in cents, all required so that none is left out by accident."""
+
     strata_cents: Cents
     council_rates_cents: Cents
     water_sewerage_cents: Cents
@@ -52,11 +68,15 @@ class AnnualCosts(Strict):
 
 
 class LandTax(Strict):
+    """Whether land tax is charged, and the amount if the owner knows it."""
+
     applies: bool = True
     annual_cents: Optional[Cents] = Field(None, description="From the owner's notice; estimated when missing")
 
 
 class AnalysisRequest(Strict):
+    """Everything one analysis needs. Missing costs fall back to the dwelling's typical ones."""
+
     property: Property
     loan: Loan
     income: Income

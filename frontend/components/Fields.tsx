@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — the slider, text box and dropdown controls
+// Layer: frontend
+// Data flow: typed dollars or percent -> onChange() -> cents or percent
+// Related: frontend/components/InputPanel.tsx
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
@@ -114,6 +118,7 @@ interface SelectFieldProps<T extends string | number> {
   hint?: ReactNode;
 }
 
+/** A labelled dropdown that returns the typed option value, not its text. */
 export function SelectField<T extends string | number>({ label, value, options, onChange, hint }: SelectFieldProps<T>) {
   const id = useId();
   return (

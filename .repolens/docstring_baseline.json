@@ -1,0 +1,5 @@
+{
+ "_comment": "Undocumented public symbols per file. A ratchet: a file may not gain one, a new file must have none, and an improvement fails until this is updated. Regenerate with `repolens docs coverage --update-baseline`; never edit by hand.",
+ "files": {},
+ "total_issues": 0
+}

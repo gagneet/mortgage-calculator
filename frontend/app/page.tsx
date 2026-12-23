@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — the page: inputs, recalculation and results
+// Layer: frontend
+// Data flow: InputPanel -> analyse() -> Results
+// Related: frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts
 "use client";
 
 import { useEffect, useState } from "react";
@@ -30,6 +34,7 @@ function startingInputs(options: Options): AnalysisRequest {
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Reload the page.");
 
+/** The calculator: loads the choices, then recalculates shortly after each edit. */
 export default function Home() {
   const [options, setOptions] = useState<Options | null>(null);
   const [inputs, setInputs] = useState<AnalysisRequest | null>(null);

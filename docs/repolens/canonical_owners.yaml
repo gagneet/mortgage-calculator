@@ -1,0 +1,42 @@
+# Concepts with exactly one owner. `repolens owners --check` fails a second implementation.
+concepts:
+  - concept: loan-repayment
+    language: python
+    owner: backend/app/calculations/loan.py
+    symbols: [monthly_payment, amortise]
+    rule: Work out repayments and schedules only through monthly_payment and amortise.
+    why: The old engine had a second loop for extra repayments that recalculated the repayment monthly and hid most of the saving.
+    detect: 'npf\.(pmt|ipmt|ppmt)\('
+    allow: [backend/app/calculations/loan.py]
+    known_violations: []
+    tests: [backend/tests/test_engine.py]
+    consumers:
+      - {path: backend/app/calculations/property.py, surface: yearly projection and rate rises}
+
+  - concept: land-tax-by-state
+    language: python
+    owner: backend/app/calculations/property.py
+    symbols: [land_tax_cents, LAND_TAX]
+    rule: Read state land tax scales only from LAND_TAX, through land_tax_cents.
+    why: The scales change every year, so a second copy would go out of date unnoticed.
+    detect: null  # a band table looks like any other list of numbers
+    allow: []
+    known_violations: []
+    tests: [backend/tests/test_engine.py]
+    consumers:
+      - {path: backend/app/routes/property.py, surface: land tax estimate in the API answer}
+
+  - concept: cents-to-dollars
+    language: javascript
+    owner: frontend/lib/format.ts
+    symbols: [dollars, dollarsAndCents, shortDollars]
+    rule: Show money only through format.ts.
+    why: The API is in cents, so a second formatter risks amounts that are wrong by 100 times.
+    detect: 'Intl\.NumberFormat'
+    allow: [frontend/lib/format.ts]
+    known_violations: []
+    tests: []
+    consumers:
+      - {path: frontend/components/Results.tsx, surface: loan figures and tables}
+      - {path: frontend/components/RentLedger.tsx, surface: weekly breakdown}
+      - {path: frontend/components/Charts.tsx, surface: chart axes and tooltips}

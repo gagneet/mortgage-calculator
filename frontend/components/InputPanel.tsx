@@ -1,3 +1,7 @@
+// @featuretrace:property-analysis — every input for an analysis
+// Layer: frontend
+// Data flow: form fields -> onChange() -> AnalysisRequest
+// Related: frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts
 "use client";
 
 import { useState, type ReactNode } from "react";
@@ -39,6 +43,7 @@ interface Props {
   landTaxEstimateCents?: number;
 }
 
+/** Every input. It holds no figures of its own: each edit returns a whole new request through onChange. */
 export default function InputPanel({ options, inputs, onChange, landTaxEstimateCents }: Props) {
   const [period, setPeriod] = useState(1);
   const { property, loan, income, annual_costs: costs, land_tax: landTax } = inputs;

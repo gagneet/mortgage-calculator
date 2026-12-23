@@ -1,4 +1,8 @@
-"""Run from backend/: python test_engine.py"""
+# @featuretrace:property-analysis — engine, land tax and API checks
+# Layer: test
+# Data flow: test cases -> analyse_property(), amortise(), land_tax_cents()
+# Related: backend/app/calculations/loan.py, backend/app/calculations/property.py
+"""Engine, land tax and API checks. Run from backend/: python -m tests.test_engine"""
 import math
 from datetime import date
 
@@ -11,6 +15,7 @@ START = date(2024, 1, 1)
 
 
 def check_loan():
+    """Schedules balance to the cent and agree with the workbook and the closed forms."""
     rows = amortise(46_007_000, 0.0272, 360, START, [{"month": 61, "rate": 0.035}])
     assert all(type(v) is int for r in rows for k, v in r.items() if k.endswith("_cents"))
     assert rows[-1]["closing_cents"] == 0 and len(rows) == 360
@@ -18,6 +23,8 @@ def check_loan():
     assert all(r["payment_cents"] == r["interest_cents"] + r["principal_cents"] for r in rows)
     r = 0.0272 / 12  # annuity formula, independent of numpy-financial
     assert 0 <= rows[0]["payment_cents"] - 46_007_000 * r / (1 - (1 + r) ** -360) < 1
+    # PropertyInvestmentCalculator.xlsx, first month: PMT 1870.8925, interest 1042.8253, principal 828.0672.
+    assert (rows[0]["payment_cents"], rows[0]["interest_cents"], rows[0]["principal_cents"]) == (187_090, 104_283, 82_807)
     assert rows[59]["payment_cents"] == rows[0]["payment_cents"] < rows[60]["payment_cents"]
 
     # Order of rate changes must not matter.
@@ -35,6 +42,7 @@ def check_loan():
 
 
 def check_land_tax():
+    """Every state scale gives the published amount at its band edges."""
     cases = [
         ("NSW", 1_075_000, 0), ("NSW", 1_175_000, 1700), ("NSW", 6_571_000, 88_036),
         ("VIC", 49_999, 0), ("VIC", 50_000, 500), ("VIC", 400_000, 1650), ("VIC", 1_000_000, 4650),
@@ -49,6 +57,7 @@ def check_land_tax():
 
 
 def check_analysis():
+    """Yearly figures add up, and each dwelling, land tax and term option takes effect."""
     base = {
         "property": {"dwelling": "apartment", "state": "ACT", "price_cents": 57_490_000},
         "loan": {"amount_cents": 46_007_000, "annual_rate": 0.065, "term_months": 360},

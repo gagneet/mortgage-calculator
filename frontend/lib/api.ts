@@ -1,3 +1,8 @@
+// @featuretrace:property-analysis — types and requests for the analysis API
+// Layer: frontend
+// Data flow: page -> analyse() -> POST /api/property/analyse
+// Related: frontend/app/page.tsx, backend/app/routes/property.py
+/** The yearly costs a user can edit, in the order they are shown. */
 export const COST_KEYS = [
   "strata_cents",
   "council_rates_cents",
@@ -5,16 +10,21 @@ export const COST_KEYS = [
   "insurance_cents",
   "maintenance_cents",
 ] as const;
+/** One editable yearly cost. */
 export type CostKey = (typeof COST_KEYS)[number];
+/** Every editable cost, in cents a year. */
 export type AnnualCosts = Record<CostKey, number>;
 
+/** Dwelling types the API has typical costs for. */
 export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 
+/** Choices for the form: dwellings with typical costs, and states with their land tax source. */
 export interface Options {
   dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: AnnualCosts }[];
   states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null }[];
 }
 
+/** One analysis. Money is integer cents and rates are decimals; the API rejects unknown fields. */
 export interface AnalysisRequest {
   property: {
     dwelling: DwellingId;
@@ -43,6 +53,7 @@ export interface AnalysisRequest {
   cost_growth_rate: number;
 }
 
+/** Totals for one version of the loan, in cents. All zero when there is no loan. */
 export interface LoanSummary {
   months: number;
   first_payment_cents: number;
@@ -51,6 +62,7 @@ export interface LoanSummary {
   total_paid_cents: number;
 }
 
+/** One year of the projection, in cents. A negative cash flow is money out of pocket. */
 export interface Year {
   year: number;
   rent_cents: number;
@@ -65,6 +77,7 @@ export interface Year {
   equity_cents: number;
 }
 
+/** One loan repayment, in cents. */
 export interface ScheduleRow {
   month: number;
   date: string;
@@ -76,6 +89,7 @@ export interface ScheduleRow {
   closing_cents: number;
 }
 
+/** The full answer: three versions of the loan, yields, rate stress, every year and every repayment. */
 export interface Analysis {
   loan: {
     without_changes: LoanSummary;
@@ -110,8 +124,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 
+/** Load the form choices. Rejects with an AbortError when cancelled. */
 export const getOptions = (signal: AbortSignal) => request<Options>("options", { signal });
 
+/** Run one analysis. Rejects with a message to show the user, or an AbortError when cancelled. */
 export const analyse = (body: AnalysisRequest, signal: AbortSignal) =>
   request<Analysis>("analyse", {
     method: "POST",

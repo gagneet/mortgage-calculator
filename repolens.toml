@@ -1,0 +1,32 @@
+# Repository Lens profile. ./check.sh runs its gates; the rules it enforces: `repolens rules show`.
+
+[featuretrace]
+scan_dirs = ["backend", "frontend/app", "frontend/components", "frontend/lib"]
+map_dir = "docs/featuretrace"
+
+[lens]
+python_roots = ["backend/app"]
+frontend_roots = ["frontend/app", "frontend/components", "frontend/lib"]
+javascript_parser = "tree-sitter"
+tests_dir = "backend/tests"
+owners_yaml = "docs/repolens/canonical_owners.yaml"
+
+[owners]
+registry = "docs/repolens/canonical_owners.yaml"
+python_roots = ["backend"]
+javascript_roots = ["frontend"]
+
+[scan]
+# backend/tests is left out: its checks are plain asserts.
+python_roots = ["backend/app"]
+
+# Public by design; the reason says what makes that safe.
+[scan.security.public_routes]
+'^/api/property/analyse$' = "Pure calculation: it validates the body, stores nothing and reads no user data."
+
+[docs]
+python_roots = ["backend"]
+javascript_roots = ["frontend"]
+
+[report]
+title = "Property investment calculator code health"

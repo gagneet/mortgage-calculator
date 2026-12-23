@@ -1,0 +1,109 @@
+{
+  "registry": "docs/repolens/canonical_owners.yaml",
+  "version": 1,
+  "debt_ceiling": {},
+  "concepts": [
+    {
+      "concept": "loan-repayment",
+      "language": "python",
+      "owner": "backend/app/calculations/loan.py",
+      "owner_exists": true,
+      "symbols": [
+        "monthly_payment",
+        "amortise"
+      ],
+      "missing_symbols": [],
+      "rule": "Work out repayments and schedules only through monthly_payment and amortise.",
+      "why": "The old engine had a second loop for extra repayments that recalculated the repayment monthly and hid most of the saving.",
+      "tests": [
+        "backend/tests/test_engine.py"
+      ],
+      "detectable": true,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/calculations/property.py",
+          "surface": "yearly projection and rate rises"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
+      "concept": "land-tax-by-state",
+      "language": "python",
+      "owner": "backend/app/calculations/property.py",
+      "owner_exists": true,
+      "symbols": [
+        "land_tax_cents",
+        "LAND_TAX"
+      ],
+      "missing_symbols": [],
+      "rule": "Read state land tax scales only from LAND_TAX, through land_tax_cents.",
+      "why": "The scales change every year, so a second copy would go out of date unnoticed.",
+      "tests": [
+        "backend/tests/test_engine.py"
+      ],
+      "detectable": false,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/routes/property.py",
+          "surface": "land tax estimate in the API answer"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
+      "concept": "cents-to-dollars",
+      "language": "javascript",
+      "owner": "frontend/lib/format.ts",
+      "owner_exists": true,
+      "symbols": [
+        "dollars",
+        "dollarsAndCents",
+        "shortDollars"
+      ],
+      "missing_symbols": [],
+      "rule": "Show money only through format.ts.",
+      "why": "The API is in cents, so a second formatter risks amounts that are wrong by 100 times.",
+      "tests": [],
+      "detectable": true,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "frontend/components/Results.tsx",
+          "surface": "loan figures and tables"
+        },
+        {
+          "path": "frontend/components/RentLedger.tsx",
+          "surface": "weekly breakdown"
+        },
+        {
+          "path": "frontend/components/Charts.tsx",
+          "surface": "chart axes and tooltips"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    }
+  ],
+  "known_violations_by_language": {
+    "javascript": 0,
+    "python": 0
+  },
+  "content_sha256": "40ecffa5784a371d1926df86ffebfbdb8dde1101f620baa6809c220b60f9909b"
+}

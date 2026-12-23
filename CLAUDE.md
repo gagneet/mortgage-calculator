@@ -27,10 +27,7 @@ source venv/bin/activate  # macOS/Linux
 pip install -r requirements.txt
 
 # Run development server (with auto-reload)
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Run without uvicorn reload (using main.py directly)
-python -m app.main
+python -m uvicorn app.main:app --reload --port 8000
 ```
 
 **Backend runs on:** `http://localhost:8000`
@@ -64,17 +61,34 @@ npm run lint
 ### Checks
 
 ```bash
-(cd backend && venv/bin/python test_engine.py)       # engine, land tax and API checks
-(cd frontend && npx tsc --noEmit && npm run lint)
-curl http://localhost:8000/api/property/options
+./check.sh                    # everything below, plus lint, types, npm audit and the repolens gates
+(cd backend && venv/bin/python -m tests.test_engine)
 ```
+
+### Code guidelines (repolens)
+
+`repolens.toml` holds the profile and `repolens rules show` prints the rules. In short:
+
+- Look a function up before editing it: `repolens lens --lookup <name>`.
+- Every public or exported symbol says what it is for. Files in the feature keep their
+  `@featuretrace:property-analysis` header correct.
+- `docs/repolens/canonical_owners.yaml` names the one owner of repayments, land tax and dollar formatting.
+- After changing code, regenerate in the same commit, in this order:
+
+```bash
+repolens owners
+repolens featuretrace map property-analysis --out docs/featuretrace
+repolens featuretrace map --index --out docs/featuretrace
+repolens lens                 # last: it hashes the tree
+```
+
+repolens is a private tool, so GitHub CI skips its gates. `check.sh` runs them locally and `deploy.sh` runs `check.sh`.
 
 ### Production
 
 This working directory IS production: systemd runs `property-frontend` (port 3010) and `property-backend`
 (port 8001) from it. Don't build or run `npm ci` here casually; test in a copy. `./deploy.sh` installs, checks,
-builds and restarts both services (needs sudo). `refresh.sh` and `stop.sh` are for development only: they
-`kill -9` whatever is on ports 3000 and 8000.
+builds and restarts both services (needs sudo). Service and nginx setup is in README.md.
 
 ## Architecture
 
@@ -97,7 +111,7 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 - The required repayment is set at the start and at each rate change, ignoring extras. Extras go on top, so they
   shorten the loan. Never recalculate the repayment from the reduced balance each month.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
-  only. `test_engine.py` pins the band edges.
+  only. `tests/test_engine.py` pins the band edges.
 - Dwelling costs are indicative defaults that the user overrides.
 - Excel functions map to numpy-financial (`PMT` to `npf.pmt`, `RATE` to `npf.rate`).
 

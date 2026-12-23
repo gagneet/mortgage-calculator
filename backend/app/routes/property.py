@@ -1,3 +1,8 @@
+# @featuretrace:property-analysis — GET /api/property/options and POST /api/property/analyse
+# Layer: router
+# Data flow: page -> analyse_property() -> analyse()
+# Related: backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts
+"""The calculator's two public endpoints. Nothing is stored, so neither needs a signed-in user."""
 from fastapi import APIRouter
 
 from app.calculations.property import DWELLINGS, LAND_TAX, analyse, land_tax_cents
@@ -20,6 +25,7 @@ def options() -> dict:
 
 @router.post("/analyse")
 def analyse_property(request: AnalysisRequest) -> dict:
+    """Analyse one property. It computes from the request alone, and reads and writes no stored data."""
     prop, loan, income = request.property, request.loan, request.income
     dwelling = DWELLINGS[prop.dwelling]
     land_value = prop.land_value_cents

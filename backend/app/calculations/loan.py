@@ -1,3 +1,7 @@
+# @featuretrace:property-analysis — loan repayments, interest and payoff date
+# Layer: domain
+# Data flow: analyse() -> amortise() -> summarise()
+# Related: backend/app/calculations/property.py, backend/tests/test_engine.py
 """Loan amortisation. All money is integer cents; rates are decimals (0.065 = 6.5%)."""
 import math
 from datetime import date
@@ -60,6 +64,7 @@ def amortise(
 
 
 def summarise(rows: list[dict]) -> dict:
+    """Totals for a schedule from `amortise`, in cents. An empty schedule gives zeros."""
     return {
         "months": len(rows),
         "first_payment_cents": rows[0]["payment_cents"] if rows else 0,

@@ -1,42 +1,18 @@
+"""FastAPI application. Run it with `uvicorn app.main:app` from backend/."""
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+
 from app.routes import property
 
 app = FastAPI(
     title="Property Investment Calculator API",
-    description="Backend API for property investment calculations and scenario analysis",
-    version="2.0.0"
+    description="Loan, holding cost and cash flow analysis. Money is integer cents.",
+    version="2.0.0",
 )
-
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:3010",
-        "https://property.gagneet.com",
-        "https://api.property.gagneet.com",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Include routers
+# No CORS: the page calls /api on its own origin, through nginx or the Next.js rewrite.
 app.include_router(property.router)
 
-@app.get("/")
-def root():
-    return {
-        "message": "Property Investment Calculator API",
-        "version": "2.0.0",
-        "status": "running"
-    }
 
 @app.get("/health")
-def health():
+def health() -> dict:
+    """Say that the process is up. It has no dependencies to check."""
     return {"status": "ok"}
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
