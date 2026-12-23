@@ -1,0 +1,109 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import InputPanel from "@/components/InputPanel";
+import Results from "@/components/Results";
+import { analyse, getOptions, type Analysis, type AnalysisRequest, type Options } from "@/lib/api";
+import { dollars } from "@/lib/format";
+
+function startingInputs(options: Options): AnalysisRequest {
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  return {
+    property: { dwelling: "apartment", state: "ACT", price_cents: 57_490_000, land_value_cents: null, growth_rate: 0.03 },
+    loan: {
+      amount_cents: 46_000_000,
+      annual_rate: 0.065,
+      term_months: 360,
+      start_date: today,
+      fees_cents: 0,
+      extra_monthly_cents: 0,
+      rate_changes: [],
+    },
+    income: { weekly_rent_cents: 55_000, vacancy_weeks: 2, management_rate: 0.07, growth_rate: 0.03 },
+    annual_costs: options.dwellings.find((d) => d.id === "apartment")!.annual_costs,
+    land_tax: { applies: true, annual_cents: null },
+    cost_growth_rate: 0.03,
+  };
+}
+
+const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Reload the page.");
+
+export default function Home() {
+  const [options, setOptions] = useState<Options | null>(null);
+  const [inputs, setInputs] = useState<AnalysisRequest | null>(null);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getOptions(controller.signal)
+      .then((loaded) => {
+        setOptions(loaded);
+        setInputs(startingInputs(loaded));
+      })
+      .catch((reason) => {
+        if (!isAbort(reason)) setError("Can't load the calculator. Reload the page to try again.");
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Recalculate shortly after the last change, dropping any answer that is already out of date.
+  useEffect(() => {
+    if (!inputs) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      analyse(inputs, controller.signal)
+        .then((result) => {
+          setAnalysis(result);
+          setError(null);
+        })
+        .catch((reason) => {
+          if (!isAbort(reason)) setError(message(reason));
+        });
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [inputs]);
+
+  const flow = analysis ? analysis.years[0].cash_flow_cents / 52 : 0;
+
+  return (
+    <div className="lg:grid lg:grid-cols-[25rem_minmax(0,1fr)]">
+      <aside className="bg-ocean px-5 py-6 text-white sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:px-6">
+        <p className="mb-6 text-xl font-bold">Property investment calculator</p>
+        {options && inputs ? (
+          <InputPanel
+            options={options}
+            inputs={inputs}
+            onChange={setInputs}
+            landTaxEstimateCents={analysis?.land_tax_estimate_cents}
+          />
+        ) : (
+          !error && <p>Loading…</p>
+        )}
+      </aside>
+
+      <main id="results" className="px-5 pt-10 pb-28 sm:px-8 lg:px-12 lg:pb-16">
+        {error && (
+          <p role="alert" className="mb-8 border-l-4 border-manor bg-white px-4 py-3">
+            {error}
+          </p>
+        )}
+        {analysis && inputs && <Results analysis={analysis} dwelling={inputs.property.dwelling} />}
+      </main>
+
+      {analysis && (
+        <a href="#results" className="fixed inset-x-0 bottom-0 flex justify-between bg-wattle px-5 py-3 font-semibold text-ink lg:hidden">
+          <span>
+            {dollars(Math.abs(flow))} a week {flow < 0 ? "out" : "in"}
+          </span>
+          <span className="underline">See the breakdown</span>
+        </a>
+      )}
+    </div>
+  );
+}

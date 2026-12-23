@@ -1,0 +1,12 @@
+# Personal financial data: this repository is public
+*.xlsx
+source-before-redesign-*.tar.gz
+
+.env*
+.claude/
+.frontend-git-old/
+logs/
+venv/
+__pycache__/
+*.bak
+*-bak

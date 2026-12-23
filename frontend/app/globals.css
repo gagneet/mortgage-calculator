@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* Named after the roofing colours they borrow from. Series colours are the validated chart order. */
+@theme static {
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --color-ink: #1c2a38;
+  --color-ocean: #2b3b4c;
+  --color-mist: #c3ced6;
+  --color-surface: #f1f4f3;
+  --color-line: #d3dad9;
+  --color-slate: #53616e;
+  --color-wattle: #f5bd2e;
+  --color-manor: #9c2b1c;
+  --color-cottage: #21603f;
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+  --color-series-4: #f2a600;
+  --color-series-5: #ee7fac;
+  --color-series-6: #008a17;
+  --color-series-7: #6a4ce2;
+}
+
+@layer base {
+  body {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  h2 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  main summary {
+    cursor: pointer;
+    font-size: 1.125rem;
+    font-weight: 600;
+    padding-block: 0.5rem;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-series-1);
+    outline-offset: 2px;
+  }
+  aside :focus-visible {
+    outline-color: var(--color-wattle);
+  }
+  input[type="range"] {
+    display: block;
+    width: 100%;
+    height: 1.5rem;
+    accent-color: var(--color-wattle);
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .headline {
+    font-size: clamp(2.25rem, 1.2rem + 3.6vw, 4.25rem);
+    font-stretch: 118%;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  .field-box {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--color-mist);
+    border-radius: 4px;
+    background: white;
+    color: var(--color-ink);
+  }
+  .field-box:focus-within {
+    outline: 2px solid var(--color-wattle);
+    outline-offset: 1px;
+  }
+  .field-box[data-invalid] {
+    outline: 2px solid #ff9c8c;
+  }
+  .text-button {
+    min-height: 1.75rem;
+    color: var(--color-wattle);
+    font-size: 0.9375rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
