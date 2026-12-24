@@ -8,7 +8,8 @@ import { looksOneOff, plannedCents } from "./actuals";
 import { fieldError, requestBody, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
 import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQuarter } from "./dates";
-import { startingInputs } from "./defaults";
+import { newInputs, startingInputs } from "./defaults";
+import { NO_TRIAL, withTrial } from "./whatif";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
 import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
@@ -207,5 +208,22 @@ describe("savings plan", () => {
   });
   it("says when saving can't help", () => {
     expect(savingsPlan("2026-12-24", 0, 100, 0, [{ date: "2026-12-30", amount_cents: 1, label: "Now" }]).monthly_needed_cents).toBeNull();
+  });
+});
+
+describe("what if", () => {
+  it("adds a trial to a copy and leaves the saved property alone", () => {
+    const before = JSON.stringify(defaults);
+    const tried = withTrial(defaults, { rates: [{ date: "2028-01-01", rate: 0.06 }], pay_cents: 400_000, once_cents: 1_000_000 }, "2027-06-01");
+    expect(tried.loans[0].rate_changes).toEqual([{ date: "2028-01-01", rate: 0.06 }]);
+    expect(tried.loans[0].pay_changes).toEqual([{ date: "2027-06-01", amount_cents: 400_000 }]);
+    expect(tried.loans[0].lump_sums).toEqual([{ date: "2027-06-01", amount_cents: 1_000_000 }]);
+    expect(JSON.stringify(defaults)).toBe(before);
+    expect(withTrial(defaults, NO_TRIAL, "2027-06-01")).toEqual(defaults);
+  });
+
+  it("starts a new property on a tax rate and keeps a saved one on its income", () => {
+    expect(newInputs(options).tax.tax_rate).toBe(0.32);
+    expect(defaults.tax.tax_rate).toBeNull();
   });
 });

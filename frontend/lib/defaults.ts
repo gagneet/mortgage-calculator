@@ -46,11 +46,18 @@ export const newLoan = (amount_cents: number, start_date: string): Loan => ({
   rate_changes: [],
   lump_sums: [],
   minimums: [],
+  pay_changes: [],
   statement: null,
   bank_interest: {},
 });
 
-/** A typical ACT apartment bought today. */
+/** What a new property starts with: a tax rate, so nobody has to enter an income. Saved properties keep the income they have. */
+export function newInputs(options: Options): AnalysisRequest {
+  const inputs = startingInputs(options);
+  return { ...inputs, tax: { ...inputs.tax, tax_rate: 0.32 } };
+}
+
+/** A typical ACT apartment bought today. Also fills any field a saved property doesn't have yet. */
 export function startingInputs(options: Options, now = today()): AnalysisRequest {
   return {
     property: {
@@ -89,7 +96,7 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       new_build: false,
     },
     tax: {
-      other_income_cents: 10_000_000, owners: [], construction_cost_cents: 0, building_age_years: 0, fixtures_cents: 0,
+      other_income_cents: 10_000_000, tax_rate: null, owners: [], construction_cost_cents: 0, building_age_years: 0, fixtures_cents: 0,
       asset_life_years: 10, diminishing: true, schedule: [], interest_method: null,
     },
     sale: { selling_rate: 0.025, selling_fixed_cents: 300_000, inflation_rate: 0.025, savings_rate: 0.04 },

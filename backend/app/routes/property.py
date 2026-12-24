@@ -98,7 +98,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
     duty_estimate = stamp_duty_cents(prop.state, prop.price_cents)
     result["stamp_duty_estimate_cents"] = duty_estimate
     tax = request.tax.model_dump(exclude={"interest_method"})
-    alone = {"share": 1.0, "other_income_cents": tax.pop("other_income_cents"), "schedule": []}
+    alone = {"share": 1.0, "other_income_cents": tax.pop("other_income_cents"), "tax_rate": tax.pop("tax_rate"), "schedule": []}
     result |= after_tax(
         ledger=ledger,
         value_on=value_on,

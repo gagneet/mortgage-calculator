@@ -100,6 +100,8 @@ Backend, `backend/app/`:
 - `calculations/value.py`: the one value path. `calculations/property.py`: `DWELLINGS`, `LAND_TAX`, `analyse()`.
 - `calculations/tax.py`: stamp duty, income tax, loss quarantining, capital gains tax. Rules only.
 - `calculations/returns.py`: `after_tax()`, by tax year: cash to buy, depreciation, tax for each owner, and selling.
+- `calculations/payoff.py`: `finish_in()`, what to pay to finish in a chosen number of years, and `standing()`, the loan today
+  at today's rate.
 - `calculations/tracker.py` (statement), `refinance.py` (offers), `export.py` (Excel), `reference.py` with `data/*.json`.
 - `models/property.py`: request validation. `routes/property.py`: the five endpoints.
 
@@ -110,7 +112,7 @@ Frontend, `frontend/`:
 - `components/views/`: one file a view. `ReportTable.tsx` draws every table from the columns in `lib/columns.ts`.
 - `lib/api.ts`: types and fetch. `lib/scenarios.ts`: browser storage and files. `lib/paste.ts`: reads pasted numbers,
   bills, statements and depreciation reports. `lib/format.ts`: cents to dollars. `lib/settlement.ts`: checks a
-  settlement statement, which is saved with the property and never sent to the API.
+  settlement statement, which is saved with the property and never sent to the API. `lib/whatif.ts`: a trial on top of a copy.
 
 The page recalculates 150 ms after any change through `POST /api/property/analyse`. The browser calls `/api`
 on its own origin: nginx proxies it in production and the rewrite in `next.config.ts` covers everything else
@@ -120,6 +122,9 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 
 - **Money is integer cents** in the API and engine, in fields named `*_cents`. Dollars exist only in
   `lib/format.ts`, `lib/paste.ts`, `Fields.tsx` and exported files. Unknown field names are rejected, so an old dollar payload fails with 422.
+- **Facts and guesses stay apart.** Future rates and payments the user is only trying go on the What if view, through `withTrial()`. That view
+  never changes the saved property.
+- `tax_rate`, when set, replaces `other_income_cents` for that owner. New properties start with a rate, and saved ones keep their income.
 - Rates are decimals in the API (0.065) and percentages on screen. Months are 1-based.
 - The required repayment is set at the start and at each rate change, from the balance owed that day. Extras between
   changes don't alter it, so they shorten the loan. Never recalculate it from the reduced balance each month.
@@ -129,7 +134,7 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 - A tax year's `loan_balance_cents`, value and sale are for 30 June. Its cash flow covers whole months of ownership, so the sale adds
   back July's repayment as `not_paid_cents`.
 - Real amounts go through `with_actuals()`. Only a whole tax year that has ended changes later years.
-- A change to the shape of `AnalysisRequest` needs a default in `lib/defaults.ts`, or saved properties stop loading.
+- A change to the shape of `AnalysisRequest` needs a default in `lib/defaults.ts`, or saved properties stop loading. Update `docs/USER_GUIDE.md` when a view or an input changes.
 - The checkout is public: test figures are made up. Never commit a real statement, address or the workbook.
 - Tax rules follow Act No. 49 of 2026. Established homes contracted after 12 May 2026 can't offset losses against wages from
   1 July 2027; new builds can. Gains split at 1 July 2027: 50% discount before, indexation and a 30% minimum after.

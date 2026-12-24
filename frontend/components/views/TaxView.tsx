@@ -80,7 +80,7 @@ export default function TaxView({ analysis, inputs, year, onYear }: Props) {
         <h2 id="rules-heading" className="text-ink">The rules used</h2>
         <p>
           The figures are for Australian residents. They use 2026–27 tax rates, the lower first rate from July 2027, the low income tax offset and the 2% Medicare levy. Other income and the
-          tax brackets stay at today&apos;s level.{inputs.tax.owners.length > 1 && " Each owner is taxed on their share. Land tax uses the scale for one owner, which may differ for joint owners in your state."}
+          tax brackets stay at today&apos;s level. Where you chose a tax rate, every dollar uses that rate.{inputs.tax.owners.length > 1 && " Each owner is taxed on their share. Land tax uses the scale for one owner, which may differ for joint owners in your state."}
         </p>
         <p>
           Growth up to 1 July 2027 gets the 50% capital gains discount. Growth after that is reduced by inflation and taxed at 30% or more. The first owner of a new build pays whichever method

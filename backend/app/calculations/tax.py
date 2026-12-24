@@ -11,10 +11,12 @@ https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearin
 """
 import math
 from datetime import date
+from typing import Optional
 
 REFORM_YEAR = 2028  # the first tax year under the new rules starts on 1 July 2027
 LAST_GRANDFATHERED_CONTRACT = date(2026, 5, 12)  # contracts signed by 7:30pm AEST that day
 MINIMUM_GAIN_TAX = 0.30
+MEDICARE_LEVY = 0.02
 
 # Investor scales: (price above, base duty, rate on the excess), in dollars. A base of None means the rate
 # applies to the whole price. No concessions and no foreign buyer surcharges.
@@ -93,7 +95,7 @@ def income_tax(income_cents: float, tax_year: int) -> float:
 def total_tax(income_cents: float, tax_year: int) -> float:
     """Income tax plus the 2% Medicare levy, which phases in from $28,011 for a single person."""
     income = max(0.0, income_cents / 100)
-    return income_tax(income_cents, tax_year) + max(0.0, min(0.02 * income, 0.10 * (income - 28_011))) * 100
+    return income_tax(income_cents, tax_year) + max(0.0, min(MEDICARE_LEVY * income, 0.10 * (income - 28_011))) * 100
 
 
 def losses_are_quarantined(tax_year: int, contract_date: date, new_build: bool) -> bool:
@@ -107,12 +109,15 @@ def real_gain(proceeds: float, cost_base: float, index: float) -> float:
 
 
 def gain_tax(
-    income_cents: float, discount_gain: float, indexed_gain: float, tax_year: int, *, rental_losses: float = 0, discount: float = 0.5
+    income_cents: float, discount_gain: float, indexed_gain: float, tax_year: int, *, rental_losses: float = 0, discount: float = 0.5,
+    rate: Optional[float] = None,
 ) -> dict:
     """Tax on selling, on top of the year's other income.
 
     `discount_gain` is the gain before the 50% discount. `indexed_gain` is the gain from 1 July 2027 after
     indexation, which is taxed at 30% or more. A capital loss in one part reduces the other.
+    With a `rate`, the whole gain is taxed at it. The 30% minimum is income tax, so Medicare comes on top of it, as it does
+    when tax is worked out from income.
     """
     if indexed_gain < 0 or discount_gain < 0:
         both = discount_gain + indexed_gain
@@ -122,6 +127,9 @@ def gain_tax(
     # it only matters for the few months of growth between May 2026 and July 2027.
     new = max(0.0, indexed_gain - rental_losses)
     old = max(0.0, old - max(0.0, rental_losses - indexed_gain))
+    if rate is not None:
+        medicare = min(rate, MEDICARE_LEVY)
+        return {"taxable_gain": old + new, "tax": (old + new) * rate + new * max(0.0, MINIMUM_GAIN_TAX - (rate - medicare))}
     income = max(0.0, income_cents)
     tax = total_tax(income + old + new, tax_year) - total_tax(income, tax_year)
     on_new = income_tax(income + old + new, tax_year) - income_tax(income + old, tax_year)

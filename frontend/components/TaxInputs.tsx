@@ -8,7 +8,7 @@ import { useState } from "react";
 import type { AnalysisRequest, DepreciationYear } from "@/lib/api";
 import { dollars, taxYearName } from "@/lib/format";
 import { parseDepreciation } from "@/lib/paste";
-import { EditableTable, NumberBox, NumberField, SelectField } from "./Fields";
+import { EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
 
 type Tax = AnalysisRequest["tax"];
 interface Props {
@@ -25,33 +25,69 @@ function withLastShare(owners: Tax["owners"]): Tax["owners"] {
   return owners.map((owner, i) => (i === owners.length - 1 ? { ...owner, share: Math.max(0.0001, Math.round((1 - others) * 1e4) / 1e4) } : owner));
 }
 
+const INCOME = "income";
+const OTHER = "other";
+// Resident rates from July 2026 with the 2% Medicare levy.
+const RATES = [
+  { value: "0", label: "0%, up to $18,200" },
+  { value: "0.17", label: "17%, $18,201 to $45,000" },
+  { value: "0.32", label: "32%, $45,001 to $135,000" },
+  { value: "0.39", label: "39%, $135,001 to $190,000" },
+  { value: "0.47", label: "47%, over $190,000" },
+  { value: OTHER, label: "Another rate" },
+  { value: INCOME, label: "Work it out from income" },
+];
+
+/** A tax rate by income band, so nobody has to enter an income. */
+function TaxRate({ label, rate, income_cents, onChange }: {
+  label: string; rate: number | null; income_cents: number; onChange: (change: { tax_rate?: number | null; other_income_cents?: number }) => void;
+}) {
+  const [typing, setTyping] = useState(false);
+  const known = rate !== null && RATES.some((each) => each.value === String(rate));
+  const value = rate === null ? INCOME : known && !typing ? String(rate) : OTHER;
+  return (
+    <>
+      <SelectField label={label} value={value} options={RATES}
+        onChange={(next) => { setTyping(next === OTHER); onChange({ tax_rate: next === INCOME ? null : next === OTHER ? (rate ?? 0.32) : Number(next) }); }}
+        hint={value === INCOME ? undefined : "By taxable income, with the 2% Medicare levy. If the loss takes someone into a lower band, the real saving is smaller."} />
+      {value === OTHER && <RateField label="Tax rate" value={rate ?? 0} onChange={(tax_rate) => onChange({ tax_rate })} max={60} />}
+      {value === INCOME && (
+        <NumberField label="Other taxable income" cents value={income_cents} onChange={(other_income_cents) => onChange({ other_income_cents })} max={100_000_000}
+          hint="A year, before this property. It handles a loss that crosses two bands." />
+      )}
+    </>
+  );
+}
+
 function Owners({ tax, onChange }: Omit<Props, "newBuild" | "tracked">) {
   const { owners } = tax;
-  const set = (next: Tax["owners"]) => onChange({ owners: next.length > 1 ? withLastShare(next) : [], other_income_cents: next[0]?.other_income_cents ?? tax.other_income_cents });
+  const set = (next: Tax["owners"]) => onChange({ owners: next.length > 1 ? withLastShare(next) : [], other_income_cents: next[0]?.other_income_cents ?? tax.other_income_cents, tax_rate: next.length ? (next[0].tax_rate ?? null) : tax.tax_rate });
   const spent = (index: number) => owners.slice(0, -1).reduce((sum, owner, i) => sum + (i === index ? 0 : owner.share), 0);
   return (
     <>
       <SelectField label="Who owns it" value={owners.length ? "more" : "me"} options={[{ value: "me", label: "Just me" }, { value: "more", label: "More than one person" }]}
-        onChange={(who) => set(who === "me" ? [] : [{ share: 0.5, other_income_cents: tax.other_income_cents }, { share: 0.5, other_income_cents: 0 }])} />
+        onChange={(who) => set(who === "me" ? [] : [{ share: 0.5, other_income_cents: tax.other_income_cents, tax_rate: tax.tax_rate }, { share: 0.5, other_income_cents: 0, tax_rate: tax.tax_rate }])} />
       {owners.length ? (
         <>
-          <EditableTable caption="Owners" head={["Share", "Other taxable income"]} rows={owners} max={4}
+          <EditableTable caption="Owners" head={["Owner", "Share"]} rows={owners} max={4}
             cells={(owner, index) => [
+              <span key="o">Owner {index + 1}</span>,
               index === owners.length - 1
                 ? <span key="s" className="px-2.5">{Math.round(owner.share * 1e4) / 100}%</span>
                 : <NumberBox key="s" label="Share" className="w-20" suffix="%" min={0.01} limit={Math.round((0.9999 - spent(index)) * 1e4) / 100} value={Math.round(owner.share * 1e4) / 100}
                     onChange={(share) => set(owners.map((o, i) => (i === index ? { ...o, share: share / 100 } : o)))} />,
-              <NumberBox key="i" label="Other taxable income" className="w-36" cents limit={100_000_000} value={owner.other_income_cents}
-                onChange={(other_income_cents) => set(owners.map((o, i) => (i === index ? { ...o, other_income_cents } : o)))} />,
             ]}
             onRemove={(index) => set(owners.filter((_, i) => i !== index))}
             addLabel="Add an owner"
-            onAdd={() => set([...owners.map((o) => ({ ...o, share: Math.floor(o.share * 0.75 * 1e4) / 1e4 })), { share: 0.25, other_income_cents: 0 }])} />
+            onAdd={() => set([...owners.map((o) => ({ ...o, share: Math.floor(o.share * 0.75 * 1e4) / 1e4 })), { share: 0.25, other_income_cents: 0, tax_rate: owners[0].tax_rate ?? null }])} />
+          {owners.map((owner, index) => (
+            <TaxRate key={index} label={`Owner ${index + 1}'s tax rate`} rate={owner.tax_rate ?? null} income_cents={owner.other_income_cents}
+              onChange={(change) => set(owners.map((o, i) => (i === index ? { ...o, ...change } : o)))} />
+          ))}
           <p className="hint">Each owner is taxed on their legal share. Land tax still uses the scale for one person.</p>
         </>
       ) : (
-        <NumberField label="Your other taxable income" cents value={tax.other_income_cents} onChange={(other_income_cents) => onChange({ other_income_cents })} max={100_000_000}
-          hint="A year, before this property. It sets your tax rate." />
+        <TaxRate label="Your tax rate" rate={tax.tax_rate} income_cents={tax.other_income_cents} onChange={onChange} />
       )}
     </>
   );

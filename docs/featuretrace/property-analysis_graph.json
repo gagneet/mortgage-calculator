@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 55,
+  "node_count": 60,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -41,6 +41,21 @@
       "data_flow": "analyse() -> amortise() -> summarise()",
       "related": [
         "backend/app/calculations/property.py, backend/app/calculations/tracker.py, backend/tests/test_loan.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/payoff.py",
+      "tag": "property-analysis",
+      "layer": "service",
+      "description": "what to pay to finish the loan in a chosen number of years",
+      "data_flow": "loan parts -> finish_in() -> AnalysisResult.finish_in",
+      "related": [
+        "backend/app/calculations/property.py, frontend/components/views/FinishIn.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -559,6 +574,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/views/FinishIn.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what to pay a month to finish the loan in a chosen number of years",
+      "data_flow": "Analysis.finish_in -> FinishIn -> WhatIfView",
+      "related": [
+        "backend/app/calculations/payoff.py, frontend/components/views/WhatIfView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/components/views/LoanView.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -604,6 +634,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/views/Standing.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the loan today, and what extra payments have done",
+      "data_flow": "Analysis.standing -> Standing -> LoanView",
+      "related": [
+        "backend/app/calculations/payoff.py, frontend/components/views/LoanView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/components/views/TaxView.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -626,6 +671,21 @@
       "data_flow": "statement rows -> reconcile() -> TrackView; rows -> onChange() -> AnalysisRequest.loans",
       "related": [
         "backend/app/calculations/tracker.py, frontend/lib/paste.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/WhatIfView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "try rates and payments without changing the saved property",
+      "data_flow": "AnalysisRequest + trial -> analyse() -> WhatIfView -> page",
+      "related": [
+        "frontend/components/views/FinishIn.tsx, frontend/lib/whatif.ts, frontend/app/page.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -827,6 +887,21 @@
       "tables": [],
       "tests": [],
       "line_no": 1
+    },
+    {
+      "file": "frontend/lib/whatif.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "a trial of rates and payments on top of a saved property",
+      "data_flow": "AnalysisRequest, Trial -> withTrial() -> analyse()",
+      "related": [
+        "frontend/components/views/WhatIfView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
     }
   ],
   "edges": [
@@ -845,6 +920,12 @@
     {
       "from": "backend/app/calculations/loan.py",
       "to": "backend/app/calculations/property.py, backend/app/calculations/tracker.py, backend/tests/test_loan.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/payoff.py",
+      "to": "backend/app/calculations/property.py, frontend/components/views/FinishIn.tsx",
       "type": "related",
       "label": ""
     },
@@ -1053,6 +1134,12 @@
       "label": ""
     },
     {
+      "from": "frontend/components/views/FinishIn.tsx",
+      "to": "backend/app/calculations/payoff.py, frontend/components/views/WhatIfView.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/components/views/LoanView.tsx",
       "to": "frontend/lib/columns.ts, frontend/components/Charts.tsx",
       "type": "related",
@@ -1071,6 +1158,12 @@
       "label": ""
     },
     {
+      "from": "frontend/components/views/Standing.tsx",
+      "to": "backend/app/calculations/payoff.py, frontend/components/views/LoanView.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/components/views/TaxView.tsx",
       "to": "frontend/lib/columns.ts, backend/app/calculations/returns.py",
       "type": "related",
@@ -1079,6 +1172,12 @@
     {
       "from": "frontend/components/views/TrackView.tsx",
       "to": "backend/app/calculations/tracker.py, frontend/lib/paste.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/WhatIfView.tsx",
+      "to": "frontend/components/views/FinishIn.tsx, frontend/lib/whatif.ts, frontend/app/page.tsx",
       "type": "related",
       "label": ""
     },
@@ -1157,6 +1256,12 @@
     {
       "from": "frontend/lib/settlement.ts",
       "to": "frontend/components/SettlementInputs.tsx, frontend/lib/api.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/whatif.ts",
+      "to": "frontend/components/views/WhatIfView.tsx",
       "type": "related",
       "label": ""
     }

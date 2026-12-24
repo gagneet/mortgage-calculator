@@ -15,6 +15,7 @@ import numpy as np
 
 from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, interest_by_charge, rent_months, rented_share, spread_by, tax_year, total_by, weekly_rent, with_actuals
 from app.calculations.loan import amortise, due_dates, monthly_payment, rate_including_fees, summarise
+from app.calculations.payoff import finish_in, standing
 from app.calculations.tracker import known_months
 
 WEEKS_PER_YEAR = 52
@@ -127,14 +128,14 @@ def _loan_part(loan: Mapping, due: Sequence[date], funded: date) -> dict:
     base = {"interest_basis": "daily" if loan["daily"] else "monthly", "interest_only_months": loan["interest_only_months"], "funded": funded}
     paying = base | {
         "repayment_mode": loan["repayment_mode"], "repayment_cents": loan["repayment_cents"], "lump_sums": lumps,
-        "frequency": loan["frequency"], "accelerated": loan["accelerated"], "known": known, "minimums": loan["minimums"],
+        "frequency": loan["frequency"], "accelerated": loan["accelerated"], "known": known, "minimums": loan["minimums"], "pay_changes": loan["pay_changes"],
     }
     offset = {"offset_cents": loan["offset_cents"], "offset_monthly_cents": loan["offset_monthly_cents"]}
 
     scheduled = amortise(borrowed, rate, term, start, changes, **base)
     # Each extra run is skipped when it would give the same answer.
     plain = amortise(borrowed, rate, term, start, **base) if changes else scheduled
-    extra = bool(loan["extra_monthly_cents"] or loan["repayment_cents"] or loan["minimums"] or lumps or known or any(offset.values())
+    extra = bool(loan["extra_monthly_cents"] or loan["repayment_cents"] or loan["minimums"] or loan["pay_changes"] or lumps or known or any(offset.values())
                  or loan["frequency"] != "monthly" or (loan["repayment_mode"] == "hold" and changes))
     rows = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying, **offset) if extra else scheduled
     bare = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying) if any(offset.values()) else rows
@@ -325,20 +326,27 @@ def analyse(
             "balance_cents": int(closing[now]) if ends[0] < as_of else borrowed,
             "annual_rate": float(ledger.annual_rate[now]),
         },
-        "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), now),
+        "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), _column(parts, "rows", "chosen_cents", term), now, any(loan["interest_only_months"] > now for loan in loans)),
+        "standing": standing(loans, parts, now, ends[0] < as_of),
+        "finish_in": finish_in(loans, parts, ends, now, ends[0] < as_of),
         "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of),
         "years": years,
         "months": ledger.as_arrays(),
     }, ledger
 
 
-def _minimum_warning(ledger: Ledger, paying: np.ndarray, now: int) -> Optional[dict]:
-    """The first repayment in the next year where the lender's minimum passes what is paid today."""
-    enough = max(int(paying[now]), int(ledger.required[now])) + 100
+def _minimum_warning(ledger: Ledger, paying: np.ndarray, chosen: np.ndarray, now: int, interest_only: bool) -> Optional[dict]:
+    """The first repayment in the next year where the lender's minimum passes what is paid today.
+
+    A real month compares with what was really paid. A rate can rise before a repayment that the lender hasn't changed yet.
+    An interest-only payment moves with the days in the month and the offset, so it compares with the minimum too.
+    """
+    today = int(chosen[now] if ledger.actual[now] and chosen[now] else paying[now])
+    enough = (today if ledger.actual[now] and not interest_only else max(today, int(ledger.required[now]))) + 100
     for month in range(now + 1, min(now + 13, len(paying))):
         if ledger.required[month] > enough:
             return {"date": ledger.ends[month].isoformat(), "annual_rate": round(float(ledger.annual_rate[month]), 6),
-                    "required_cents": int(ledger.required[month]), "paying_cents": int(paying[now])}
+                    "required_cents": int(ledger.required[month]), "paying_cents": today}
     return None
 
 

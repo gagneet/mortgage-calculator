@@ -107,6 +107,8 @@ def known_months(opening_cents: int, opened: date, rows: Iterable[Mapping], due:
         months[month] = {
             "interest_cents": total("interest"), "payment_cents": total("repayment") - total("dishonour"),
             "closing_cents": max(0, balance), "instalments": sum(r["type"] == "repayment" for r in here),
+            # A direct debit falls on the due day. Anything else that month is an extra, unless nothing was paid that day.
+            "regular_cents": total("repayment", among=[r for r in here if _counts_from(r, due) == due[month - 1]]) or total("repayment"),
             "charged": [(r["date"], r["amount_cents"]) for r in here if r["type"] == "interest"],
             "by_june_cents": -sum(_change(r) for r in here if r["type"] != "interest" and _counts_from(r, due) <= june_before(due[month - 1])),
         }

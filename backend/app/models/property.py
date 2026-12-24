@@ -15,6 +15,7 @@ from app.calculations.loan import due_dates, month_before, month_of
 Cents = Annotated[int, Field(ge=0, le=100_000_000_000)]  # up to $1 billion
 Adjustment = Annotated[int, Field(ge=-100_000_000, le=100_000_000_000)]  # negative when it is in the buyer's favour
 Rate = Annotated[float, Field(ge=0, lt=1, allow_inf_nan=False)]
+TaxRate = Annotated[float, Field(ge=0, le=0.6, allow_inf_nan=False)]
 Growth = Annotated[float, Field(ge=-0.2, le=0.2, allow_inf_nan=False)]
 Forecast = Literal["actual", "planned", "actual_unfinished"]  # what later years follow: the latest whole year, the plan, or any latest year
 
@@ -57,6 +58,13 @@ class Minimum(Strict):
 
     date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
     amount_cents: Annotated[Cents, Field(gt=0)]
+
+
+class PayChange(Strict):
+    """What the owner chooses to pay each month from a day. The minimum is paid when that is more."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    amount_cents: Cents
 
 
 class StatementRow(Strict):
@@ -145,6 +153,7 @@ class Loan(Strict):
     rate_changes: list[RateChange] = Field(default_factory=list, max_length=50)
     lump_sums: list[LumpSum] = Field(default_factory=list, max_length=100)
     minimums: list[Minimum] = Field(default_factory=list, max_length=50, description="The lender's own minimums, used in place of the estimate")
+    pay_changes: list[PayChange] = Field(default_factory=list, max_length=50, description="What is paid each month from a date")
     statement: Optional[Statement] = None
     bank_interest: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the interest on the bank's yearly summary")
 
@@ -327,6 +336,7 @@ class Owner(Strict):
 
     share: float = Field(gt=0, le=1, allow_inf_nan=False)
     other_income_cents: Cents = 0
+    tax_rate: Optional[TaxRate] = Field(None, description="Used in place of the income: tax on the next dollar, with Medicare")
     schedule: list[DepreciationYear] = Field(default_factory=list, max_length=60, description="The owner's own report, at their share")
 
     @model_validator(mode="after")
@@ -341,6 +351,7 @@ class Tax(Strict):
     """The owners' other income, and what a quantity surveyor's report says can be depreciated."""
 
     other_income_cents: Cents = Field(0, description="Taxable income before this property")
+    tax_rate: Optional[TaxRate] = Field(None, description="Used in place of the income: tax on the next dollar, with Medicare")
     construction_cost_cents: Cents = Field(0, description="Original building cost, claimed at 2.5% a year for 40 years")
     building_age_years: int = Field(0, ge=0, le=200)
     fixtures_cents: Cents = Field(0, description="New fixtures in the price. Ignored unless it is a new build")

@@ -127,18 +127,21 @@ interface Props {
   priceCents: number;
   settled: string;
   requiredCents?: number;
+  /** Today's rate, when the loan has started. */
+  rateNow?: number;
   onChange: (change: Partial<Loan>) => void;
 }
 
 /** Amount, rate and repayments first. Everything else is under "More loan options". */
-export default function LoanInputs({ loan, options, priceCents, settled, requiredCents, onChange }: Props) {
+export default function LoanInputs({ loan, options, priceCents, settled, requiredCents, rateNow, onChange }: Props) {
   const terms = [...new Set([...TERMS.map((years) => years * 12), loan.term_months])].sort((a, b) => a - b);
   const falls = loan.rate_changes.length > 0 || loan.repayment_mode === "hold";
   return (
     <div className="space-y-5">
       <NumberField label="Loan amount" cents value={loan.amount_cents} onChange={(amount_cents) => onChange({ amount_cents })} max={100_000_000}
         hint={`${percent(loan.amount_cents / priceCents, 0)} of the price. Leave out insurance the lender adds.`} />
-      <RateField label="Interest rate" value={loan.annual_rate} onChange={(annual_rate) => onChange({ annual_rate })} max={12} limit={30} step={0.05} slider />
+      <RateField label="Interest rate" value={loan.annual_rate} onChange={(annual_rate) => onChange({ annual_rate })} max={12} limit={30} step={0.05} slider
+        hint={rateNow !== undefined && Math.abs(rateNow - loan.annual_rate) > 1e-6 ? `The rate at the start. It's ${percent(rateNow)} now, from your rate changes and bank statement.` : undefined} />
       <SelectField label="Loan term" value={loan.term_months} options={terms.map((months) => ({ value: months, label: months % 12 ? `${months} months` : `${months / 12} years` }))}
         onChange={(term_months) => onChange({ term_months, interest_only_months: Math.min(loan.interest_only_months, term_months - 12) })} />
       <SelectField label="Interest-only period" value={loan.interest_only_months}

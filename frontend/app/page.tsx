@@ -16,19 +16,20 @@ import Overview from "@/components/views/Overview";
 import SellingView from "@/components/views/SellingView";
 import TaxView from "@/components/views/TaxView";
 import TrackView from "@/components/views/TrackView";
+import WhatIfView from "@/components/views/WhatIfView";
 import { analyse, ApiError, exportWorkbook, getOptions, type Analysis, type AnalysisRequest, type Options } from "@/lib/api";
-import { startingInputs } from "@/lib/defaults";
+import { newInputs, startingInputs } from "@/lib/defaults";
 import { download } from "@/lib/export";
 import { dollars } from "@/lib/format";
 import { load, newId, parse, save, store, stored, type Scenario } from "@/lib/scenarios";
 
-const VIEWS = { overview: "Overview", costs: "Costs", loan: "Loan", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
+const VIEWS = { overview: "Overview", costs: "Costs", loan: "Loan", "what-if": "What if", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
 type View = keyof typeof VIEWS;
 const LAST = "property-calculator.last";
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 const asError = (error: unknown) => (error instanceof ApiError ? error : new ApiError("Something went wrong. Reload the page."));
-const fresh = (options: Options, name: string): Scenario => ({ id: newId(), name, savedAt: new Date().toISOString(), version: 1, inputs: startingInputs(options) });
+const fresh = (options: Options, name: string): Scenario => ({ id: newId(), name, savedAt: new Date().toISOString(), version: 1, inputs: newInputs(options) });
 
 function Calculator() {
   const [options, setOptions] = useState<Options | null>(null);
@@ -176,7 +177,7 @@ function Calculator() {
               onDuplicate={() => add({ ...current, id: newId(), name: `${current.name} copy` })}
               onDelete={remove}
               onUndo={() => deleted && add(deleted)}
-              onReset={() => { edit({ inputs: startingInputs(options) }); setForm((n) => n + 1); }}
+              onReset={() => { edit({ inputs: newInputs(options) }); setForm((n) => n + 1); }}
               onImport={(text) => {
                 try {
                   add(parse(text, startingInputs(options)));
@@ -212,6 +213,7 @@ function Calculator() {
             {view === "overview" && <Overview analysis={analysis} inputs={inputs} year={ownedYear} onYear={setOwnedYear} />}
             {view === "costs" && <CostsView analysis={analysis} inputs={inputs} onChange={setInputs} year={reportYear} onYear={setTaxYear} />}
             {view === "loan" && <LoanView analysis={analysis} inputs={inputs} />}
+            {view === "what-if" && <WhatIfView key={currentId} analysis={analysis} inputs={inputs} />}
             {view === "tax" && <TaxView analysis={analysis} inputs={inputs} year={reportYear} onYear={setTaxYear} />}
             {view === "selling" && <SellingView analysis={analysis} year={saleYear} onYear={setSellYear} />}
             {view === "track" && <TrackView key={currentId} inputs={inputs} onChange={setInputs} />}

@@ -11,7 +11,9 @@ import numpy as np
 from pydantic import ValidationError
 
 from app.calculations.ledger import spread, spread_by
+from app.calculations.loan import monthly_payment
 from app.calculations.property import land_tax_cents
+from app.calculations.tax import gain_tax
 from app.calculations.value import value_path
 from app.models.property import AnalysisRequest
 from app.routes.property import analyse_property
@@ -199,8 +201,9 @@ def check_bills():
     assert {day[:7]: c for day, c, y in zip(months["start"], months["costs"]["strata_cents"], months["tax_year"]) if c and y == 2026} == {
         "2025-07": 160_000, "2025-10": 40_000, "2026-01": 40_000}
     assert strata(bills=[regular[0] | {"one_off": True}])[0] == [120_000, 280_000, 120_000, 120_000]
-    # In October 2025 the plan's November, February and May bills are still to come.
-    assert strata("2025-10-25", bills=regular[:2])[0] == [120_000, 290_000, 120_000, 120_000]
+    # October's bill is the plan's November one, a few days early. February's and May's are still to come.
+    assert strata("2025-10-25", bills=regular[:2])[0] == [120_000, 260_000, 120_000, 120_000]
+    assert strata("2025-08-25", bills=regular[:2])[0] == [120_000, 260_000, 120_000, 120_000]  # the same before it's due
     assert strata(changes=[{"date": "2026-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 120_000, 200_000, 200_000]
     # A new amount isn't scaled by the bills before it.
     assert strata(bills=regular, changes=[{"date": "2027-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 240_000, 240_000, 200_000]
@@ -275,6 +278,105 @@ def check_warning():
         "date": "2026-07-04", "annual_rate": 0.075, "required_cents": 337_696, "paying_cents": 320_000}
     assert run(loan=loan, as_of="2025-01-10")["minimum_warning"] is None  # $3,075 is less than what is paid
     assert run(loan=loan, as_of="2026-08-01")["minimum_warning"] is None  # it has already happened
+    # The rate rose before the last repayment, and the lender hasn't changed the direct debit yet.
+    rows = [{"date": "2024-07-04", "type": "interest", "amount_cents": 250_000}, {"date": "2024-07-04", "type": "repayment", "amount_cents": 310_000},
+            {"date": "2024-07-20", "type": "rate_change", "rate": 0.075},
+            {"date": "2024-08-04", "type": "interest", "amount_cents": 280_000}, {"date": "2024-08-04", "type": "repayment", "amount_cents": 310_000}]
+    behind = {"amount_cents": 50_000_000, "repayment_mode": "hold", "statement": {"opened": "2024-06-04", "opening_cents": 50_000_000, "rows": rows}}
+    warned = run(loan=behind, as_of="2024-08-20")
+    assert (warned["minimum_warning"]["date"], warned["minimum_warning"]["paying_cents"]) == ("2024-09-04", 310_000)
+    # With the lender's figure it's the month after, because that figure wouldn't clear the loan. What is paid stays put until then.
+    told = run(loan=behind | {"minimums": [{"date": "2024-09-04", "amount_cents": 305_000}]}, as_of="2024-08-20")
+    assert told["minimum_warning"]["date"] == "2024-10-04" and told["months"]["interest_cents"][2] + told["months"]["principal_cents"][2] == 310_000
+    assert told["loan"]["actual"]["highest_payment_cents"] < 355_000  # no large last repayment
+
+
+def check_finish_in():
+    """The payment for a chosen number of years clears the loan then, and matches the annuity formula without changes."""
+    loan = {"amount_cents": 50_000_000}
+    rows = {r["years"]: r for r in run(loan=loan, as_of="2024-01-01")["finish_in"]}
+    assert max(rows) == 29 and len(rows) == 29
+    for years, row in rows.items():
+        assert abs(row["monthly_cents"] - monthly_payment(50_000_000, 0.06, years * 12)) <= 1, years
+    assert abs(rows[10]["interest_cents"] + 50_000_000 - rows[10]["monthly_cents"] * 120) < 200
+    # Paying it through the ordinary engine finishes in that month, with a rate change on the way.
+    changes = loan | {"rate_changes": [{"month": 13, "rate": 0.07}]}
+    pay = next(r for r in run(loan=changes, as_of="2024-01-01")["finish_in"] if r["years"] == 8)
+    paid = run(loan=changes | {"repayment_mode": "hold", "repayment_cents": pay["monthly_cents"]}, as_of="2024-01-01")["loan"]
+    assert paid["paid_off"] == pay["date"] and abs(paid["actual"]["total_interest_cents"] - pay["interest_cents"]) < 100
+    # Part way through, it starts from what is owed today. Nothing is offered once the loan is gone.
+    later = run(loan=loan, as_of="2034-06-20")
+    assert later["finish_in"][0]["date"] == "2035-06-04"
+    assert run(loan=loan, as_of="2060-01-01")["finish_in"] == []
+    # The same rate after a chosen payment from a date gives the same finish as the row that asked for it.
+    today = run(loan=loan, as_of="2026-01-10")
+    ten = today["finish_in"][9]
+    chosen = run(loan=loan | {"pay_changes": [{"date": "2026-01-20", "amount_cents": ten["monthly_cents"]}]}, as_of="2026-01-10")
+    assert chosen["loan"]["paid_off"] == ten["date"] and chosen["months"]["closing_cents"][18] == today["months"]["closing_cents"][18]
+    halves = run(loans=[BASE["loan"] | {"amount_cents": 25_000_000}] * 2, as_of="2024-01-01")["finish_in"]
+    assert abs(halves[9]["monthly_cents"] - rows[10]["monthly_cents"]) <= 1
+
+
+def check_standing():
+    """The facts today: what this payment does at this rate, and what extras already did."""
+    loan = {"amount_cents": 50_000_000}
+    assert run(loan=loan, as_of="2024-06-10")["standing"] is None
+    plain = run(loan=loan, as_of="2026-07-10")["standing"]
+    assert plain["ahead_cents"] == 0 and plain["owed_at_end_cents"] < 1000 and plain["months_left"] == 335 and plain["needed_cents"] == 299_776
+    extra = run(loan=loan | {"lump_sums": [{"month": 6, "amount_cents": 1_000_000}]}, as_of="2026-07-10")["standing"]
+    assert extra["ahead_cents"] > 1_000_000 and extra["needed_cents"] < plain["needed_cents"] == extra["needed_without_cents"]
+    assert extra["months_sooner"] > 12 and extra["interest_saved_cents"] > 3_000_000
+
+
+def check_regular_payment():
+    """What is regularly paid isn't confused by an extra, a fortnightly loan, an offset or an interest-only period."""
+    def tracked(paid: list, **loan) -> dict:
+        rows = [{"date": f"2024-0{m}-04", "type": "interest", "amount_cents": 250_000} for m in (7, 8, 9)]
+        rows += [{"date": f"2024-0{m}-{day:02}", "type": "repayment", "amount_cents": cents} for m in (7, 8, 9) for day, cents in paid]
+        return run(loan=loan | {"amount_cents": 50_000_000, "statement": {"opened": "2024-06-04", "opening_cents": 50_000_000, "rows": rows}}, as_of="2024-09-25")
+    for paid in ([(4, 300_000), (3, 100_000)], [(4, 300_000), (1, 900_000)], [(2, 300_000)]):  # the last has no payment on the due day
+        result = tracked(paid)
+        assert result["standing"]["paying_cents"] == 300_000 and result["minimum_warning"] is None, paid
+    halves = tracked([(4, 151_000), (18, 151_000)], frequency="fortnightly")
+    assert halves["standing"]["paying_cents"] == 327_167 and halves["minimum_warning"] is None  # 26 halves a year
+    same = tracked([(4, 138_462), (18, 138_462)], frequency="fortnightly", accelerated=False)
+    assert same["standing"]["paying_cents"] == 300_001
+    # An offset lowers an interest-only payment. That isn't a minimum about to rise.
+    assert run(loan={"interest_only_months": 60, "offset_cents": 10_000_000}, as_of="2026-01-10")["minimum_warning"] is None
+    # The date agrees with the full projection when there's an offset, and to a few months for fortnightly payments.
+    often = run(loan={"frequency": "fortnightly"}, as_of="2026-07-10")
+    assert abs((date.fromisoformat(often["standing"]["finishes"]) - date.fromisoformat(often["loan"]["paid_off"])).days) < 100
+    for loan in ({"offset_cents": 10_000_000}, {"offset_cents": 10_000_000, "extra_monthly_cents": 50_000}):
+        result = run(loan=loan, as_of="2026-07-10")
+        assert result["standing"]["finishes"] == result["loan"]["paid_off"], loan
+    # A chosen payment is the whole payment: it replaces the extra, and it is paid during interest-only.
+    for loan in ({"extra_monthly_cents": 50_000}, {"interest_only_months": 60}, {"extra_monthly_cents": 50_000, "interest_only_months": 60}):
+        ten = run(loan=loan, as_of="2026-01-10")["finish_in"][9]
+        chosen = run(loan=loan | {"pay_changes": [{"date": "2026-01-20", "amount_cents": ten["monthly_cents"]}]}, as_of="2026-01-10")
+        assert chosen["loan"]["paid_off"] == ten["date"], loan
+
+
+def check_tax_rate():
+    """A tax rate can stand in for income, for one owner or for each."""
+    tax = {"other_income_cents": 0, "tax_rate": 0.32}
+    result = run(tax=tax)
+    for y in result["tax_years"][:3]:
+        assert abs(y["tax_cents"] - y["taxable_cents"] * 0.32) <= 1
+    owners = [{"share": 0.6, "tax_rate": 0.47}, {"share": 0.4, "tax_rate": 0.17}]
+    split = run(tax=tax | {"owners": owners})["tax_years"][1]
+    assert abs(split["tax_cents"] - split["taxable_cents"] * (0.6 * 0.47 + 0.4 * 0.17)) <= 2
+    # An income well inside the top bracket and its 47% agree, on the yearly tax and on the sale.
+    rich, rate = run(tax={"other_income_cents": 90_000_000})["tax_years"], run(tax={"tax_rate": 0.47})["tax_years"]
+    for a, b in zip(rich[:12], rate[:12], strict=True):
+        assert abs(a["tax_cents"] - b["tax_cents"]) <= 1 and abs(a["sale"]["tax_cents"] - b["sale"]["tax_cents"]) <= 5, a["tax_year"]
+    # On a low rate, growth after July 2027 is still taxed at 30% or more.
+    low = run(tax={"tax_rate": 0.17})["tax_years"][12]["sale"]
+    assert low["tax_cents"] > low["taxable_gain_cents"] * 0.17
+    # The minimum is income tax, so Medicare is added to it: 32 cents on a 17% rate. A 47% rate is already above it.
+    assert [round(gain_tax(0, 0, 100_000, 2030, rate=rate)["tax"]) for rate in (0.17, 0.32, 0.47)] == [32_000, 32_000, 47_000]
+    # Without a rate, the same rule: the minimum tops up income tax and Medicare is separate.
+    worked = gain_tax(4_000_000, 0, 100_000, 2030)["tax"]
+    assert abs(worked - 32_000) <= 1, worked
 
 
 def check_values():
@@ -373,6 +475,10 @@ if __name__ == "__main__":
     check_agents()
     check_owner_reports()
     check_warning()
+    check_finish_in()
+    check_standing()
+    check_regular_payment()
+    check_tax_rate()
     check_values()
     check_buying()
     check_tax()
