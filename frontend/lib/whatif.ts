@@ -11,6 +11,7 @@ export interface Trial {
   once_cents: number;
 }
 
+/** A trial that changes nothing. */
 export const NO_TRIAL: Trial = { rates: [], pay_cents: 0, once_cents: 0 };
 
 /** The saved property with the trial added. A split loan shares the payments by what was borrowed, and a new rate applies to every part. */

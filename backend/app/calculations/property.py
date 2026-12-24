@@ -326,7 +326,7 @@ def analyse(
             "balance_cents": int(closing[now]) if ends[0] < as_of else borrowed,
             "annual_rate": float(ledger.annual_rate[now]),
         },
-        "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), _column(parts, "rows", "chosen_cents", term), now),
+        "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), _column(parts, "rows", "chosen_cents", term), now, any(loan["interest_only_months"] > now for loan in loans)),
         "standing": standing(loans, parts, now, ends[0] < as_of),
         "finish_in": finish_in(loans, parts, ends, now, ends[0] < as_of),
         "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of),
@@ -335,13 +335,14 @@ def analyse(
     }, ledger
 
 
-def _minimum_warning(ledger: Ledger, paying: np.ndarray, chosen: np.ndarray, now: int) -> Optional[dict]:
+def _minimum_warning(ledger: Ledger, paying: np.ndarray, chosen: np.ndarray, now: int, interest_only: bool) -> Optional[dict]:
     """The first repayment in the next year where the lender's minimum passes what is paid today.
 
     A real month compares with what was really paid. A rate can rise before a repayment that the lender hasn't changed yet.
+    An interest-only payment moves with the days in the month and the offset, so it compares with the minimum too.
     """
     today = int(chosen[now] if ledger.actual[now] and chosen[now] else paying[now])
-    enough = today + 100
+    enough = (today if ledger.actual[now] and not interest_only else max(today, int(ledger.required[now]))) + 100
     for month in range(now + 1, min(now + 13, len(paying))):
         if ledger.required[month] > enough:
             return {"date": ledger.ends[month].isoformat(), "annual_rate": round(float(ledger.annual_rate[month]), 6),

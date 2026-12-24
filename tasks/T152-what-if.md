@@ -15,3 +15,10 @@ Trying a future rate meant changing the saved property, and nothing showed what 
 
 Tests: `check_standing()`, `check_finish_in()`, and "what if" in `lib/lib.test.ts`. `standing()` was also compared with a real lender's own
 estimate of the time left, and agreed to the month.
+
+Found in the audit and fixed, with tests in `check_regular_payment()`:
+
+- A regular payment and an extra in one month were averaged, as were fortnightly ones, so the view said the loan never clears.
+- "If nothing changes from today" ignored the offset. A weekly or fortnightly finish date is within a few months of the full projection.
+- A chosen payment was added to the monthly extra, and did nothing during an interest-only period. It is now the whole payment.
+- An offset on an interest-only or fortnightly loan warned that the minimum was about to rise.

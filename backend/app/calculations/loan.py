@@ -86,7 +86,7 @@ def amortise(
     owed then, as a lender does. Extras between changes don't alter it, so they shorten the loan.
     `minimums` are the lender's own figures, by date, and win over the worked out ones until the next change. One that
     is more than 1% too low to clear the loan on time lasts one repayment, because the lender has to raise it.
-    `pay_changes` are what the owner chooses to pay from a date, never less than the minimum.
+    `pay_changes` are what the owner chooses to pay in all from a date, never less than the minimum. They replace the monthly extra.
     "hold" keeps the repayment up when the required one falls. `known` holds months that have already happened,
     from the bank statement; they are used as they are and the projection carries on from their balance. A known
     month with only a closing balance is projected, then corrected to it.
@@ -122,7 +122,8 @@ def amortise(
     required = 0 if interest_only_months else monthly_payment(amount_cents, rate, term_months)
     planned = required  # what `scheduled` is paid down by: the repayment if nothing extra had been paid
     paying = max(required, repayment_cents)
-    chosen = paying  # what was really paid each time, in a month from the statement
+    chosen = paying  # what is regularly paid a month, from the statement's months
+    picked = 0  # the latest of `pay_changes`, which is also paid during interest-only
     short = False  # the lender's own figure is too low to finish on time, so it can't last
     previous, next_instalment = funded, funded
     rows: list[dict] = []
@@ -155,7 +156,8 @@ def amortise(
             paying = max(required, held, repayment_cents if month == interest_only_months + 1 else 0)
 
         if month in wanted:
-            repayment_cents, repayment_mode = wanted[month], "hold"  # what the owner chose, from now on
+            picked = repayment_cents = wanted[month]  # what the owner chose, from now on
+            repayment_mode, extra_monthly_cents = "hold", 0
             paying = max(required, repayment_cents)
 
         lump = paid = by_june = 0  # by_june: paid since the last repayment and on or before 30 June
@@ -165,7 +167,9 @@ def amortise(
             interest, paid, balance = fact["interest_cents"], fact["payment_cents"], fact["closing_cents"]
             lump = opening + interest - paid - balance  # whatever else moved the balance
             instalments = fact.get("instalments", 1)
-            chosen = paid // instalments if instalments and paid > 0 else chosen
+            if instalments and paid > 0:
+                each = paid / instalments
+                chosen = fact.get("regular_cents", paid) if frequency == "monthly" else round(each * share if accelerated else each * a_year / 12)
             by_june = fact.get("by_june_cents", 0)
             while next_instalment < today:
                 next_instalment += timedelta(days=364 // a_year)
@@ -212,7 +216,7 @@ def amortise(
                 interest = round(max(0, balance - offset) * rate / 12)
                 balance += interest
             if not split:
-                due_now = (interest if interest_only else paying) + extra_monthly_cents
+                due_now = (max(interest, picked) if interest_only else paying) + extra_monthly_cents
                 paid, instalments = min(due_now, balance), 1
                 balance -= paid
             if month == term_months and balance > 0:  # daily interest never lands on zero by itself
@@ -243,8 +247,8 @@ def amortise(
             "lump_sum_cents": lump,
             "by_june_cents": by_june if june >= previous else 0,
             "required_cents": round(opening * rate / 12) if interest_only else required,
-            "paying_cents": (interest if interest_only else paying) + extra_monthly_cents,
-            "chosen_cents": chosen if fact else (interest if interest_only else paying) + extra_monthly_cents,
+            "paying_cents": (max(interest, picked) if interest_only else paying) + extra_monthly_cents,
+            "chosen_cents": chosen if fact else (max(interest, picked) if interest_only else paying) + extra_monthly_cents,
             "closing_cents": balance,
             "offset_cents": offset,
             "instalments": instalments,

@@ -3,10 +3,11 @@
 # Data flow: loan parts -> finish_in() -> AnalysisResult.finish_in
 # Related: backend/app/calculations/property.py, frontend/components/views/FinishIn.tsx
 """The level monthly payment that clears what is owed today by a chosen date."""
+import math
 from datetime import date
 from typing import Iterable, Mapping, Optional, Sequence
 
-from app.calculations.loan import due_dates, monthly_payment
+from app.calculations.loan import INSTALMENTS, due_dates, monthly_payment
 
 LONGEST = 1200  # months; a payment that takes longer than this never clears the loan
 
@@ -25,6 +26,11 @@ def _interest_left(balance: float, pay: float, months: Iterable[tuple[float, flo
 
 def _level_payment(balance: int, months: list[tuple[float, float, float]]) -> int:
     """The smallest whole-cent payment that leaves nothing owing after `months`."""
+    # What is left falls in a straight line as the payment rises, unless the offset covers the loan before the end.
+    nothing = _interest_left(balance, 0, months)[1]
+    guess = math.ceil(nothing / (nothing - _interest_left(balance, 1, months)[1]))
+    if guess > 0 and _interest_left(balance, guess, months)[1] <= 0 < _interest_left(balance, guess - 1, months)[1]:
+        return guess
     low, high = 0, balance + round(balance * max(rate for rate, _, _ in months)) + 1
     while low < high:
         middle = (low + high) // 2
@@ -73,13 +79,13 @@ def finish_in(loans: Sequence[Mapping], parts: Sequence[Mapping], ends: Sequence
     return out
 
 
-def _run_down(balance: float, pay: float, rate: float) -> Optional[tuple[int, float]]:
+def _run_down(balance: float, pay: float, rate: float, offset: float = 0) -> Optional[tuple[int, float]]:
     """Months until a level payment clears the balance and the interest on the way, or None if it never does."""
-    if pay <= balance * rate / 12:
+    if pay <= max(0, balance - offset) * rate / 12:
         return None
     months, total = 0, 0.0
     while balance > 0 and months < LONGEST:
-        interest = balance * rate / 12
+        interest = max(0, balance - offset) * rate / 12
         total, balance, months = total + interest, balance + interest - pay, months + 1
     return (months, total) if balance <= 0 else None
 
@@ -87,6 +93,7 @@ def _run_down(balance: float, pay: float, rate: float) -> Optional[tuple[int, fl
 def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, started: bool) -> Optional[dict]:
     """The facts today, with no guess about later rates: what today's payment does at today's rate, and what extras have done.
 
+    An offset account counts at today's balance. The payment needed ignores it, as a lender's minimum does.
     None before the first repayment, for a split loan, and during an interest-only period.
     """
     if not started or len(loans) != 1 or len(parts[0]["rows"]) <= now + 1:
@@ -97,13 +104,18 @@ def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, start
         return None
     balance, rate = row["closing_cents"], row["annual_rate"]
     pay = (row["chosen_cents"] if row["actual"] else row["paying_cents"]) or row["paying_cents"]
+    share, a_year = INSTALMENTS[loan["frequency"]]
+    if loan["accelerated"]:
+        pay = round(pay * a_year / (12 * share))  # half a month each fortnight is 13 months' worth a year
+    early = pay * (1 - 1 / share) / 2  # what weekly and fortnightly payments take off the balance during a month, on average
+    offset = row["offset_cents"] + early
     scheduled = parts[0]["scheduled"]
     planned = scheduled[now]["closing_cents"] if now < len(scheduled) else 0  # rounding clears a tiny loan early
     end = due_dates(loan["start_date"], LONGEST)
-    lasts, before = _run_down(balance, pay, rate), _run_down(planned, pay, rate)
+    lasts, before = _run_down(balance, pay, rate, offset), _run_down(planned, pay, rate, early)
     owed = float(balance)
     for _ in range(left):
-        owed = max(0.0, owed * (1 + rate / 12) - pay)
+        owed = max(0.0, owed + max(0.0, owed - offset) * rate / 12 - pay)
     ahead = max(0, planned - balance)
     return {
         "balance_cents": balance, "annual_rate": rate, "paying_cents": pay,

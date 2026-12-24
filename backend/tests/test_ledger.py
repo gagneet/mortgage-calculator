@@ -328,6 +328,34 @@ def check_standing():
     assert extra["months_sooner"] > 12 and extra["interest_saved_cents"] > 3_000_000
 
 
+def check_regular_payment():
+    """What is regularly paid isn't confused by an extra, a fortnightly loan, an offset or an interest-only period."""
+    def tracked(paid: list, **loan) -> dict:
+        rows = [{"date": f"2024-0{m}-04", "type": "interest", "amount_cents": 250_000} for m in (7, 8, 9)]
+        rows += [{"date": f"2024-0{m}-{day:02}", "type": "repayment", "amount_cents": cents} for m in (7, 8, 9) for day, cents in paid]
+        return run(loan=loan | {"amount_cents": 50_000_000, "statement": {"opened": "2024-06-04", "opening_cents": 50_000_000, "rows": rows}}, as_of="2024-09-25")
+    for paid in ([(4, 300_000), (3, 100_000)], [(4, 300_000), (1, 900_000)], [(2, 300_000)]):  # the last has no payment on the due day
+        result = tracked(paid)
+        assert result["standing"]["paying_cents"] == 300_000 and result["minimum_warning"] is None, paid
+    halves = tracked([(4, 151_000), (18, 151_000)], frequency="fortnightly")
+    assert halves["standing"]["paying_cents"] == 327_167 and halves["minimum_warning"] is None  # 26 halves a year
+    same = tracked([(4, 138_462), (18, 138_462)], frequency="fortnightly", accelerated=False)
+    assert same["standing"]["paying_cents"] == 300_001
+    # An offset lowers an interest-only payment. That isn't a minimum about to rise.
+    assert run(loan={"interest_only_months": 60, "offset_cents": 10_000_000}, as_of="2026-01-10")["minimum_warning"] is None
+    # The date agrees with the full projection when there's an offset, and to a few months for fortnightly payments.
+    often = run(loan={"frequency": "fortnightly"}, as_of="2026-07-10")
+    assert abs((date.fromisoformat(often["standing"]["finishes"]) - date.fromisoformat(often["loan"]["paid_off"])).days) < 100
+    for loan in ({"offset_cents": 10_000_000}, {"offset_cents": 10_000_000, "extra_monthly_cents": 50_000}):
+        result = run(loan=loan, as_of="2026-07-10")
+        assert result["standing"]["finishes"] == result["loan"]["paid_off"], loan
+    # A chosen payment is the whole payment: it replaces the extra, and it is paid during interest-only.
+    for loan in ({"extra_monthly_cents": 50_000}, {"interest_only_months": 60}, {"extra_monthly_cents": 50_000, "interest_only_months": 60}):
+        ten = run(loan=loan, as_of="2026-01-10")["finish_in"][9]
+        chosen = run(loan=loan | {"pay_changes": [{"date": "2026-01-20", "amount_cents": ten["monthly_cents"]}]}, as_of="2026-01-10")
+        assert chosen["loan"]["paid_off"] == ten["date"], loan
+
+
 def check_tax_rate():
     """A tax rate can stand in for income, for one owner or for each."""
     tax = {"other_income_cents": 0, "tax_rate": 0.32}
@@ -449,6 +477,7 @@ if __name__ == "__main__":
     check_warning()
     check_finish_in()
     check_standing()
+    check_regular_payment()
     check_tax_rate()
     check_values()
     check_buying()

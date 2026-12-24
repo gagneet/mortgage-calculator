@@ -22,7 +22,7 @@ export default function Standing({ standing: s }: { standing: Facts }) {
         <Figure label="At what you pay now">{s.finishes ? monthName(s.finishes) : "Never clears"}</Figure>
       </dl>
       <div className="mt-6 max-w-[62ch] space-y-2">
-        {short > 100 ? (
+        {short > 100 && (late === null || late > 0) ? (
           <p>
             {dollars(s.paying_cents)} a month at {percent(s.annual_rate)}{" "}
             {late === null ? "doesn't cover the interest" : `takes ${duration(s.months_at_this!)}, ${duration(late)} longer than the ${duration(s.months_left)} left`}.
@@ -36,7 +36,7 @@ export default function Standing({ standing: s }: { standing: Facts }) {
         )}
         {s.ahead_cents > 0 && (
           <p>
-            Your extra payments have taken about <strong>{dollars(s.ahead_cents)}</strong> off what you owe.
+            Your extra payments and any offset have taken about <strong>{dollars(s.ahead_cents)}</strong> off what you owe.
             {s.months_sooner !== null && s.months_sooner > 0 && ` At the same payment that's ${duration(s.months_sooner)} sooner and ${dollars(s.interest_saved_cents!)} less interest than without them.`}
             {cut > 100 && (late === null || late >= 0) && ` Your lender counts them by lowering the minimum, by about ${dollars(cut)} a month, not by shortening the loan. Keep paying ${dollars(s.needed_without_cents)} to turn them into time.`}
           </p>
