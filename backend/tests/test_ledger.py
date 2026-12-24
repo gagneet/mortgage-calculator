@@ -101,6 +101,7 @@ def check_today():
 def check_land_tax():
     """An ACT unit's variable charge comes from the whole block."""
     assert land_tax_cents("ACT", 500_000_000, 0.01) == 238_700 and land_tax_cents("ACT", 5_000_000) == 204_800
+    assert land_tax_cents("ACT", 0) == 0 < 177_800 < land_tax_cents("ACT", 100_000)  # no land, so no fixed charge either
     unit = {"block_value_cents": 500_000_000, "unit_entitlement": 0.01}
     assert run(property=unit)["land_tax_estimate_cents"] == 238_700
     assert "both the block value" in refused(property={"block_value_cents": 1})

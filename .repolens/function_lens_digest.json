@@ -52,7 +52,7 @@
   "frontend/lib/format.ts::dollarsAndCents",
   "frontend/lib/format.ts::shortDollars"
  ],
- "content_sha256": "4c477f0458d752deca59c408562b64abb2a363da4b45db959efef80455932950",
+ "content_sha256": "b01a127d717da202ba9db31e59532f2c48373d3dc0699f0c128c2fe05b1a99a0",
  "counts": {
   "ambiguous_edges": 85,
   "duplicate_stable_ids": 0,
@@ -63,7 +63,7 @@
   "stable_ids": 0,
   "tests_name_ambiguous": 85,
   "total": 918,
-  "untested_upper_bound": 833
+  "untested_upper_bound": 832
  },
  "javascript_parser": "tree-sitter",
  "limits": [
