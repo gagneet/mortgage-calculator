@@ -82,8 +82,7 @@ function Summaries({ years, given, onChange }: { years: Reconciled["interest_yea
           const apart = row.bank_cents === null ? 0 : row.charged_cents - row.bank_cents;
           if (Math.abs(apart) <= 100) return null;
           return `Your rows are ${dollarsAndCents(Math.abs(apart))} ${apart < 0 ? "less" : "more"} than the bank says. ${apart < 0 ? "An interest row may be missing." : "An interest row may be there twice or have the wrong date."}`;
-        }}
-        onRemove={(index) => onChange(drop(years[index].tax_year))} />
+        }} />
     </div>
   );
 }

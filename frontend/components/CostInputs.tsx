@@ -38,15 +38,17 @@ function Bills({ line, settled, onChange }: { line: CostLine; settled: string; o
   const early = read.rows.filter((bill) => bill.date < settled).length;
   return (
     <div className="space-y-2">
-      <EditableTable caption="Bills" head={["Due", "Amount", "Note", "One-off"]} rows={bills} max={300}
+      <EditableTable caption="Bills" head={["Due", "Amount"]} rows={bills} max={300}
         cells={(bill, index) => [
           <DateBox key="d" label="Bill due" className="w-36" min={settled} value={bill.date} onChange={(date) => set(index, { date })} />,
           <NumberBox key="a" label="Bill amount" className="w-24" cents limit={10_000_000} value={bill.amount_cents} onChange={(amount_cents) => set(index, { amount_cents })} />,
-          <input key="n" aria-label="Note" className="field-box w-24" maxLength={80} value={bill.note} onChange={(event) => set(index, { note: event.target.value })} />,
-          <label key="o" className="flex min-h-11 min-w-11 items-center justify-center">
-            <input type="checkbox" className="size-5 accent-wattle" aria-label="One-off" checked={bill.one_off} onChange={(event) => set(index, { one_off: event.target.checked })} />
-          </label>,
         ]}
+        note={(bill, index) => (
+          <span className="flex items-center gap-3">
+            <input aria-label="Note" placeholder="Note" className="field-box w-36" maxLength={80} value={bill.note} onChange={(event) => set(index, { note: event.target.value })} />
+            <CheckField label="One-off" checked={bill.one_off} onChange={(one_off) => set(index, { one_off })} />
+          </span>
+        )}
         problem={(bill) => (clash(bill) ? `${taxYearName(taxYearOf(bill.date))} already has a yearly amount on the Costs view. Remove one of them.` : null)}
         onRemove={(index) => onChange(bills.filter((_, i) => i !== index))}
         addLabel="Add a bill"
@@ -76,15 +78,12 @@ function CostChanges({ line, settled, onChange }: { line: CostLine; settled: str
   const { changes } = line;
   const set = (index: number, change: Partial<CostChange>) => onChange(changes.map((each, i) => (i === index ? { ...each, ...change } : each)));
   return (
-    <EditableTable caption="New amounts from a date" head={["From", "A year", "Paid"]} rows={changes} max={30}
+    <EditableTable caption="New amounts from a date" head={["From", "A year"]} rows={changes} max={30}
       cells={(change, index) => [
         <DateBox key="d" label="New amount from" className="w-36" min={settled} value={change.date} onChange={(date) => set(index, { date })} />,
         <NumberBox key="a" label="New amount a year" className="w-24" cents limit={10_000_000} value={change.amount_cents} onChange={(amount_cents) => set(index, { amount_cents })} />,
-        <select key="t" aria-label="How often it is paid" className="field-box" value={change.times_a_year}
-          onChange={(event) => set(index, { times_a_year: Number(event.target.value) as CostChange["times_a_year"] })}>
-          {TIMES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </select>,
       ]}
+      note={(change, index) => <SelectField label="Paid" value={change.times_a_year} options={[...TIMES]} onChange={(times_a_year) => set(index, { times_a_year })} />}
       problem={(change, index) => (changes.some((each, i) => i !== index && each.date === change.date) ? "Two new amounts start on this date. Change one of them." : null)}
       onRemove={(index) => onChange(changes.filter((_, i) => i !== index))}
       addLabel="Add a new amount from a date"

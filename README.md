@@ -3,7 +3,8 @@
 What an Australian investment property costs or pays you each week. It covers the loan, strata, council rates, water
 and sewerage, land tax, insurance and upkeep for a house, townhouse, villa, apartment or unit, then projects cash flow
 and equity over the loan term. It also tracks a real loan against the bank's statement, compares properties and loans,
-and works out the result of selling in any year. Properties are saved in the browser only.
+and works out the result of selling in any year. Real bills, rent changes, agent fees, land tax notices and owners' depreciation
+reports can replace the estimates. Properties are saved in the browser only.
 
 - `backend/`: FastAPI and numpy-financial. Every amount is an integer number of cents.
 - `frontend/`: Next.js, Tailwind CSS and Recharts. Dollars exist only on screen.
