@@ -7,6 +7,9 @@ app = FastAPI(
     title="Property Investment Calculator API",
     description="Loan, holding cost and cash flow analysis. Money is integer cents.",
     version="2.0.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 # No CORS: the page calls /api on its own origin, through nginx or the Next.js rewrite.
 app.include_router(property.router)
