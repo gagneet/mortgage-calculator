@@ -1,0 +1,115 @@
+# @featuretrace:property-analysis — what to pay to finish the loan in a chosen number of years
+# Layer: service
+# Data flow: loan parts -> finish_in() -> AnalysisResult.finish_in
+# Related: backend/app/calculations/property.py, frontend/components/views/FinishIn.tsx
+"""The level monthly payment that clears what is owed today by a chosen date."""
+from datetime import date
+from typing import Iterable, Mapping, Optional, Sequence
+
+from app.calculations.loan import due_dates, monthly_payment
+
+LONGEST = 1200  # months; a payment that takes longer than this never clears the loan
+
+
+def _interest_left(balance: float, pay: float, months: Iterable[tuple[float, float, float]]) -> tuple[float, float]:
+    """Pay the same each month. Returns the interest, and what is still owed after the last month (negative when overpaid)."""
+    total = 0.0
+    for rate, offset, lump in months:
+        if balance > offset:
+            interest = (balance - offset) * rate
+            total += interest
+            balance += interest
+        balance -= pay + lump
+    return total, balance
+
+
+def _level_payment(balance: int, months: list[tuple[float, float, float]]) -> int:
+    """The smallest whole-cent payment that leaves nothing owing after `months`."""
+    low, high = 0, balance + round(balance * max(rate for rate, _, _ in months)) + 1
+    while low < high:
+        middle = (low + high) // 2
+        if _interest_left(balance, middle, months)[1] <= 0:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+def finish_in(loans: Sequence[Mapping], parts: Sequence[Mapping], ends: Sequence[date], now: int, started: bool) -> list[dict]:
+    """One row for each whole number of years that is sooner than the time left, counted from the next repayment.
+
+    Uses the balance after the last repayment, the rate changes already entered, planned lump sums and the offset. The
+    payment replaces the whole monthly repayment. Every part of a split loan is cleared by the same date.
+    """
+    first = now + 1 if started else 0
+    live = []
+    for loan, part in zip(loans, parts, strict=True):
+        rows = part["rows"]
+        if len(rows) <= first:
+            continue
+        months = []
+        for k in range(first, len(rows)):
+            row = rows[k]
+            rate = row["annual_rate"] * (ends[k] - ends[k - 1]).days / 365 if loan["daily"] and k else row["annual_rate"] / 12
+            months.append((rate, row["offset_cents"], row["lump_sum_cents"]))
+        live.append((rows[first]["opening_cents"], months, sum(row["interest_cents"] for row in rows[first:]), rows[first]["paying_cents"]))
+    if not live:
+        return []
+    planned = sum(interest for _, _, interest, _ in live)
+    paying = sum(each for _, _, _, each in live)
+    out = []
+    for years in range(1, (max(len(months) for _, months, _, _ in live) - 1) // 12 + 1):
+        pay = interest = 0
+        for balance, months, unchanged, usual in live:
+            if len(months) <= years * 12:  # this part is finished by then anyway
+                pay, interest = pay + usual, interest + unchanged
+                continue
+            each = _level_payment(balance, months[:years * 12])
+            pay, interest = pay + each, interest + round(_interest_left(balance, each, months[:years * 12])[0])
+        out.append({
+            "years": years, "date": ends[first + years * 12 - 1].isoformat(), "monthly_cents": pay,
+            "extra_cents": pay - paying, "interest_cents": interest, "interest_saved_cents": planned - interest,
+        })
+    return out
+
+
+def _run_down(balance: float, pay: float, rate: float) -> Optional[tuple[int, float]]:
+    """Months until a level payment clears the balance and the interest on the way, or None if it never does."""
+    if pay <= balance * rate / 12:
+        return None
+    months, total = 0, 0.0
+    while balance > 0 and months < LONGEST:
+        interest = balance * rate / 12
+        total, balance, months = total + interest, balance + interest - pay, months + 1
+    return (months, total) if balance <= 0 else None
+
+
+def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, started: bool) -> Optional[dict]:
+    """The facts today, with no guess about later rates: what today's payment does at today's rate, and what extras have done.
+
+    None before the first repayment, for a split loan, and during an interest-only period.
+    """
+    if not started or len(loans) != 1 or len(parts[0]["rows"]) <= now + 1:
+        return None
+    loan, row = loans[0], parts[0]["rows"][now]
+    left = loan["term_months"] - now - 1
+    if loan["interest_only_months"] > now or left < 1:
+        return None
+    balance, rate = row["closing_cents"], row["annual_rate"]
+    pay = (row["chosen_cents"] if row["actual"] else row["paying_cents"]) or row["paying_cents"]
+    planned = parts[0]["scheduled"][now]["closing_cents"]
+    end = due_dates(loan["start_date"], LONGEST)
+    lasts, before = _run_down(balance, pay, rate), _run_down(planned, pay, rate)
+    owed = float(balance)
+    for _ in range(left):
+        owed = max(0.0, owed * (1 + rate / 12) - pay)
+    ahead = max(0, planned - balance)
+    return {
+        "balance_cents": balance, "annual_rate": rate, "paying_cents": pay,
+        "needed_cents": monthly_payment(balance, rate, left), "months_left": left, "term_ends": end[loan["term_months"] - 1].isoformat(),
+        "months_at_this": lasts and lasts[0], "finishes": lasts and end[min(now + lasts[0], LONGEST - 1)].isoformat(),
+        "owed_at_end_cents": round(owed),
+        "ahead_cents": ahead, "needed_without_cents": monthly_payment(planned, rate, left),
+        "months_sooner": before[0] - lasts[0] if ahead and before and lasts else None,
+        "interest_saved_cents": round(before[1] - lasts[1]) if ahead and before and lasts else None,
+    }

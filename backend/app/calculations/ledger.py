@@ -132,7 +132,8 @@ def with_actuals(
 
     A year carries on only when it says something about the next one: twelve months owned, over by the tax year `now`,
     and not $0. "actual_unfinished" also uses a year that hasn't ended, and "planned" never carries on. `bills` holds
-    a year's bills by month instead of its total; a year that isn't over keeps its plan after the month `today`. A
+    a year's bills by month instead of its total; a year that isn't over keeps its plan after the month `today`, less the
+    instalment due the month after the last bill, which that bill has already paid. A
     month in `resets` has a new planned amount, so nothing carries on past it.
     """
     out = planned.copy()
@@ -143,7 +144,11 @@ def with_actuals(
             continue
         before = int(out[here].sum())
         if year in bills:
-            covered = here if year < now else here & (months <= max(today, *bills[year]))
+            last = max(bills[year])
+            reach = max(today, last)
+            if reach == last and last + 1 < len(out) and not planned[last] and planned[last + 1] and here[last + 1]:
+                reach = max(reach, last + 1)  # the plan's bill for next month is this one, due a few days early
+            covered = here if year < now else here & (months <= reach)
             out[covered] = 0
             for month, cents in bills[year].items():
                 out[month] = cents

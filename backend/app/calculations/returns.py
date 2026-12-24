@@ -46,13 +46,18 @@ def _depreciate(cost: float, life_years: float, diminishing: bool, months: list[
     return claims
 
 
-def _rental_tax(income: float, name: int, net: float, waiting: float, quarantined: bool) -> tuple[float, float, float]:
-    """Income one owner's share adds, the tax on it (negative is a saving), and that owner's losses still waiting."""
+def _rental_tax(income: float, name: int, net: float, waiting: float, quarantined: bool, rate: Optional[float] = None) -> tuple[float, float, float]:
+    """Income one owner's share adds, the tax on it (negative is a saving), and that owner's losses still waiting.
+
+    With a `rate`, every dollar is taxed at it and the income isn't used.
+    """
     if net > 0:
         used = min(net, waiting)
         net, waiting = net - used, waiting - used
     elif quarantined:
         net, waiting = 0.0, waiting - net
+    if rate is not None:
+        return net, net * rate, waiting
     return net, total_tax(income + net, name) - total_tax(income, name), waiting
 
 
@@ -175,7 +180,8 @@ def after_tax(
 
     # The savings comparison taxes interest at each owner's own rate, weighted by share.
     marginal = sum(
-        o["share"] * (total_tax(o["other_income_cents"] + 10_000, REFORM_YEAR) - total_tax(o["other_income_cents"], REFORM_YEAR)) / 10_000
+        o["share"] * (o["tax_rate"] if o["tax_rate"] is not None else
+                      (total_tax(o["other_income_cents"] + 10_000, REFORM_YEAR) - total_tax(o["other_income_cents"], REFORM_YEAR)) / 10_000)
         for o in owners)
     savings = savings_rate * (1 - marginal)
 
@@ -203,7 +209,7 @@ def after_tax(
         net = rent[index] - sum(deductions.values())
         quarantined = losses_are_quarantined(name, contract_date, new_build)
         waiting_before = waiting
-        taxed = [_rental_tax(o["other_income_cents"], name, net * o["share"] - more, w, quarantined)
+        taxed = [_rental_tax(o["other_income_cents"], name, net * o["share"] - more, w, quarantined, o["tax_rate"])
                  for o, w, more in zip(owners, waiting_before, extra[index], strict=True)]
         tax = sum(each[1] for each in taxed)
         waiting = [each[2] for each in taxed]
@@ -245,9 +251,9 @@ def after_tax(
         taxable_gain = 0.0
         for owner, held, more in zip(owners, waiting_before, extra[index], strict=True):
             share, income = owner["share"], owner["other_income_cents"]
-            added, sale_year_tax, losses = _rental_tax(income, name, (net - unclaimed) * share - more, held, quarantined)
+            added, sale_year_tax, losses = _rental_tax(income, name, (net - unclaimed) * share - more, held, quarantined, owner["tax_rate"])
             sale = min(
-                (gain_tax(income + added, old * share, new * share, name, rental_losses=losses, discount=discount) for old, new in gains),
+                (gain_tax(income + added, old * share, new * share, name, rental_losses=losses, discount=discount, rate=owner["tax_rate"]) for old, new in gains),
                 key=lambda option: option["tax"])
             sale_tax += sale["tax"] + sale_year_tax
             taxable_gain += sale["taxable_gain"]
