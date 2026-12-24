@@ -2,16 +2,19 @@
 // Layer: test
 // Data flow: test cases -> lib/*
 // Related: frontend/lib/scenarios.ts, frontend/lib/paste.ts, frontend/lib/export.ts, frontend/lib/savings.ts
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { fieldError, type Months, type Options } from "./api";
+import { looksOneOff, plannedCents } from "./actuals";
+import { fieldError, requestBody, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
-import { addMonths, repaymentDate, taxYearOf } from "./dates";
+import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQuarter } from "./dates";
 import { startingInputs } from "./defaults";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
-import { parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
+import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
 import { savingsPlan } from "./savings";
 import { load, migrate, parse, save } from "./scenarios";
+import { balanceDue, buyingCosts, newSettlement } from "./settlement";
 
 const options = { dwellings: [{ id: "apartment", annual_costs: { strata_cents: 400_000 } }] } as unknown as Options;
 const defaults = startingInputs(options, "2026-12-24");
@@ -48,6 +51,26 @@ describe("scenarios", () => {
   });
 });
 
+describe("settlement", () => {
+  const statement = {
+    ...newSettlement(60_000_000), deposits: [{ date: "2024-01-10", amount_cents: 1_000_000 }, { date: "2024-03-10", amount_cents: 2_000_000 }],
+    rates_cents: 70_000, water_cents: -10_000, strata_cents: 30_000, certificate_cents: 20_000, platform_cents: 10_000, changes_cents: 1_000_000, allowance_cents: 1_500_000,
+  };
+  it("adds up, and fills each cost once", () => {
+    expect(balanceDue(statement)).toBe(56_620_000);
+    expect(buyingCosts(statement)).toEqual({ searches_cents: 30_000, adjustments_cents: 90_000, building_work_cents: 1_000_000, rebate_cents: 1_500_000 });
+    const real = JSON.parse(readFileSync("../backend/tests/fixtures/real_life.json", "utf8")).settlement;
+    expect(balanceDue(real)).toBe(real.balance_due_cents);
+  });
+  it("is saved with the property and never sent", () => {
+    const own = { ...scenario, inputs: { ...defaults, settlement: statement } };
+    expect(parse(JSON.stringify(own), defaults).inputs.settlement).toEqual(statement);
+    const sent = JSON.parse(requestBody(own.inputs));
+    expect("settlement" in sent).toBe(false);
+    expect(sent.purchase.settlement_date).toBe(defaults.purchase.settlement_date);
+  });
+});
+
 describe("pasting", () => {
   it("reads amounts and dates", () => {
     expect([parseNumber("$500,000.50"), parseNumber("6.25%"), parseNumber("1.234"), parseNumber("0.0123", 4), parseNumber("x")]).toEqual([500000.5, 6.25, null, 0.0123, null]);
@@ -73,11 +96,63 @@ describe("pasting", () => {
   });
 });
 
+const real = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/real_life.json", import.meta.url), "utf8"));
+
+describe("bills", () => {
+  it("reads a date, an amount and a note", () => {
+    const { rows, problems } = parseBills("Due\tAmount\tNote\n20/10/2025\t400\tLevy\n16/07/2025\t$1,600\tSpecial levy\nsoon\t5");
+    expect(rows).toEqual([
+      { date: "2025-07-16", amount_cents: 160_000, note: "Special levy", one_off: true },
+      { date: "2025-10-20", amount_cents: 40_000, note: "Levy", one_off: false },
+    ]);
+    expect(problems).toEqual(["soon 5"]);
+  });
+});
+
+describe("the bank's own file", () => {
+  const file = (...lines: string[]) => parseStatement(['"Transaction Date","Description","Amount","Balance"', ...lines].join("\n"));
+  it("reads rates in the text, drops balances that are all zero, and puts interest first", () => {
+    const { rows, notes, problems } = file('"05/07/2026","Repayment/payment","3200","0"', '"05/07/2026","Interest Charged","-2500","0"',
+      '"20/06/2026","We Confirm Changes to Your New Minimum Required Repayment Amount","0","0"',
+      '"15/06/2026","Change in Interest Rate on 13/06/26 to 6.250% Per Annum","0","0"');
+    expect(rows).toEqual([
+      { date: "2026-06-13", type: "rate_change", amount_cents: 0, rate: 0.0625, balance_cents: null },
+      { date: "2026-07-05", type: "interest", amount_cents: 250_000, rate: null, balance_cents: null },
+      { date: "2026-07-05", type: "repayment", amount_cents: 320_000, rate: null, balance_cents: null },
+    ]);
+    expect(problems).toEqual([]);
+    expect(notes).toEqual(["This file has no balances, so check the last one yourself.", "20/06/2026 We Confirm Changes to Your New Minimum Required Repayment Amount"]);
+  });
+  it("keeps real balances, even a last one of $0", () => {
+    const { rows, notes } = file('"05/07/2026","Repayment/payment","3200","0"', '"05/06/2026","Repayment/payment","3200","3200"');
+    expect(rows.map((r) => r.balance_cents)).toEqual([320_000, 0]);
+    expect(notes).toEqual([]);
+  });
+  it("reads a whole made-up file, newest first", () => {
+    const rows = real.request.loan.statement.rows.map((r: object) => ({ rate: null, balance_cents: null, ...r }));
+    expect(parseStatement(real.csv).rows).toEqual(rows);
+  });
+});
+
+describe("real amounts", () => {
+  it("spots an amount far over the plan", () => {
+    const planned = plannedCents(defaults, "strata", 2027);
+    expect(planned).toBe(400_000);
+    expect([looksOneOff(620_000, planned), looksOneOff(590_000, planned), looksOneOff(5, 0)]).toEqual([true, false, false]);
+    expect(plannedCents(defaults, "rent", 2027)).toBe(55_000 * 50);
+  });
+});
+
 describe("dates and errors", () => {
   it("counts months like the engine", () => {
     expect([addMonths("2024-01-31", 1), addMonths("2024-12-15", 1), addMonths("2024-07-04", 0)]).toEqual(["2024-02-29", "2025-01-15", "2024-07-04"]);
     expect([repaymentDate("2024-07-04", "2025-06-10"), repaymentDate("2024-07-04", "2025-07-04"), repaymentDate("2024-07-04", "2020-01-01")]).toEqual(["2025-07-04", "2025-07-04", "2024-07-04"]);
     expect([taxYearOf("2027-06-30"), taxYearOf("2027-07-01")]).toEqual([2027, 2028]);
+  });
+  it("splits a year's land tax into quarters", () => {
+    expect(quarters(2027).map((q) => q.days)).toEqual([92, 92, 90, 91]);
+    expect(quarters(2028)[2].days).toBe(91);
+    expect([quarterCents(238_700, 92), yearFromQuarter(60_165, 92)]).toEqual([60_165, 238_698]);
   });
   it("names the field that was refused", () => {
     const error = fieldError({ detail: [{ loc: ["body", "loans", 0], msg: "Value error, Two rate changes fall in July 2025" }] });

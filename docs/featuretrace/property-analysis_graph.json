@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 51,
+  "node_count": 55,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -259,6 +259,21 @@
       "line_no": 1
     },
     {
+      "file": "backend/tests/test_real_life.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "a made-up property with the awkward parts of a real one",
+      "data_flow": "real_life fixture -> analyse_property(), reconcile_statement(), export_workbook()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/calculations/tracker.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "backend/tests/test_reports.py",
       "tag": "property-analysis",
       "layer": "test",
@@ -439,6 +454,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/SettlementInputs.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the settlement statement, entered once and checked",
+      "data_flow": "form fields -> balanceDue(), buyingCosts() -> onChange() -> AnalysisRequest",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/lib/settlement.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/components/Table.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -596,6 +626,21 @@
       "data_flow": "statement rows -> reconcile() -> TrackView; rows -> onChange() -> AnalysisRequest.loans",
       "related": [
         "backend/app/calculations/tracker.py, frontend/lib/paste.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/actuals.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what a real amount says about later years",
+      "data_flow": "a cost line or rent -> plannedCents(), looksOneOff() -> CostsView",
+      "related": [
+        "frontend/components/views/CostsView.tsx, backend/app/calculations/ledger.py"
       ],
       "toggle": null,
       "collections": [],
@@ -767,6 +812,21 @@
       "tables": [],
       "tests": [],
       "line_no": 1
+    },
+    {
+      "file": "frontend/lib/settlement.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "whether a settlement statement adds up, and the buying costs it gives",
+      "data_flow": "SettlementInputs -> balanceDue(), buyingCosts() -> AnalysisRequest.purchase",
+      "related": [
+        "frontend/components/SettlementInputs.tsx, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
     }
   ],
   "edges": [
@@ -873,6 +933,12 @@
       "label": ""
     },
     {
+      "from": "backend/tests/test_real_life.py",
+      "to": "backend/app/calculations/loan.py, backend/app/calculations/tracker.py",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "backend/tests/test_reports.py",
       "to": "backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py",
       "type": "related",
@@ -945,6 +1011,12 @@
       "label": ""
     },
     {
+      "from": "frontend/components/SettlementInputs.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/lib/settlement.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/components/Table.tsx",
       "to": "frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx",
       "type": "related",
@@ -1011,6 +1083,12 @@
       "label": ""
     },
     {
+      "from": "frontend/lib/actuals.ts",
+      "to": "frontend/components/views/CostsView.tsx, backend/app/calculations/ledger.py",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/lib/api.ts",
       "to": "frontend/app/page.tsx, backend/app/routes/property.py",
       "type": "related",
@@ -1073,6 +1151,12 @@
     {
       "from": "frontend/lib/scenarios.ts",
       "to": "frontend/app/page.tsx, frontend/components/ScenarioBar.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/settlement.ts",
+      "to": "frontend/components/SettlementInputs.tsx, frontend/lib/api.ts",
       "type": "related",
       "label": ""
     }

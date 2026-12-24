@@ -51,6 +51,9 @@ def check_land_tax():
         ("TAS", 124_999, 0), ("TAS", 500_000, 1737.5), ("NT", 5_000_000, 0),
         ("ACT", 150_000, 2588), ("ACT", 275_000, 3388), ("ACT", 1_000_000, 12_378), ("ACT", 2_000_000, 24_878),
     ]
+    for year, fixed in ((2024, 1612), (2025, 1612), (2026, 1693), (2027, 1778)):  # 2023-24 uses the oldest charge there is
+        assert land_tax_cents("ACT", 500_000_000, 0.01, year) == (fixed + 609) * 100
+    assert land_tax_cents("ACT", 500_000_000, 0.01, 2029, 0.05) == round((1778 * 1.05**2 + 609) * 100)
     for state, land, expected in cases:
         got = land_tax_cents(state, land * 100) / 100
         assert abs(got - expected) <= 0.011, (state, land, got, expected)
@@ -69,7 +72,8 @@ def check_analysis():
         assert y["cash_flow_cents"] == (
             y["rent_cents"] - sum(y["costs"].values()) - y["interest_cents"] - y["principal_cents"])
     assert result["years"][0]["costs"]["strata_cents"] == 400_000
-    assert result["years"][0]["costs"]["land_tax_cents"] == result["land_tax_estimate_cents"] > 177_800
+    # The estimate is for the tax year it is now. The first year of ownership can cross into the next one.
+    assert abs(result["months"]["costs"]["land_tax_cents"][0] * 12 - result["land_tax_estimate_cents"]) <= 12 and result["land_tax_estimate_cents"] > 177_800
     # The first stress row is today's rate, so it must agree with year one apart from rounding.
     assert abs(result["stress"][0]["annual_cash_flow_cents"] - result["years"][0]["cash_flow_cents"]) <= 1
 

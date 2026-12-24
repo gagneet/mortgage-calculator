@@ -4,7 +4,7 @@
 // Related: frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx
 import type { Analysis, AnalysisRequest } from "@/lib/api";
 import { costsUsed, repaymentColumns, yearColumns } from "@/lib/columns";
-import { dollars, percent } from "@/lib/format";
+import { dollars, monthName, percent } from "@/lib/format";
 import { rowsOf } from "@/lib/months";
 import { CashChart, EquityChart, InterestAgainstGrowth } from "../Charts";
 import RentLedger from "../RentLedger";
@@ -41,7 +41,7 @@ interface Props {
 
 /** The first view: the weekly answer for one year of ownership, then the whole term. */
 export default function Overview({ analysis, inputs, year, onYear }: Props) {
-  const { years, tax_years: rows, as_of: now, upfront, loan, yields, months } = analysis;
+  const { years, tax_years: rows, as_of: now, upfront, loan, yields, months, minimum_warning: warning } = analysis;
   const chosen = Math.min(year ?? now.loan_year, years.length);
   const costs = costsUsed(months, inputs.cost_lines);
   const repayments = rowsOf(months);
@@ -52,6 +52,13 @@ export default function Overview({ analysis, inputs, year, onYear }: Props) {
         <YearPicker label="Year of owning it" value={chosen} onChange={onYear}
           years={years.map(({ year: n }) => ({ value: n, label: `Year ${n}${now.started && n === now.loan_year ? " (now)" : ""}` }))} />
       </div>
+
+      {warning && (
+        <p role="status" className="max-w-[62ch] border-l-4 border-manor bg-white px-4 py-3">
+          At {percent(warning.annual_rate)} the minimum is about {dollars(warning.required_cents)} a month. You pay {dollars(warning.paying_cents)}. The change shows from the repayment
+          in {monthName(warning.date)}, and your lender confirms the amount and the date.
+        </p>
+      )}
 
       <section aria-labelledby="buy-heading">
         <h2 id="buy-heading">{dollars(analysis.cash_needed_cents)} cash to buy</h2>

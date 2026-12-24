@@ -16,7 +16,8 @@ export const USUAL_LABELS: Record<(typeof USUAL_COSTS)[number], string> = {
 
 /** A cost line with nothing entered yet. */
 export const costLine = (id: string, label: string, amount_cents = 0): CostLine => ({
-  id, label, amount_cents, times_a_year: 12, due_month: 7, growth_rate: null, grows_from_year: 2, actuals: {},
+  id, label, amount_cents, times_a_year: 12, due_month: 7, growth_rate: null, grows_from_year: 2, actuals: {}, forecast: "actual",
+  bills: [], changes: [], end_date: null,
 });
 
 /** The typical yearly amount of a usual cost for a dwelling type. Undefined for a cost the user added. */
@@ -44,7 +45,9 @@ export const newLoan = (amount_cents: number, start_date: string): Loan => ({
   offset_monthly_cents: 0,
   rate_changes: [],
   lump_sums: [],
+  minimums: [],
   statement: null,
+  bank_interest: {},
 });
 
 /** A typical ACT apartment bought today. */
@@ -59,12 +62,14 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       { ...newLoan(46_000_000, addMonths(now, 1)), fees_cents: 18_400, bank_fee_monthly_cents: 1_000 },
     ],
     income: {
-      weekly_rent_cents: 55_000, actuals: {}, other_rents: [], paid: "monthly", vacancy_weeks: 2, management_rate: 0.07,
+      weekly_rent_cents: 55_000, actuals: {}, forecast: "actual", other_rents: [], paid: "monthly", rent_changes: [], first_payment_date: null, vacancy_weeks: 2, management_rate: 0.07,
+      management_changes: [], management_actuals: {}, management_forecast: "actual", renewal_fee_weeks: 0,
       letting_fee_weeks: 0, new_tenant_every_years: 2, growth_rate: 0.03,
     },
     cost_lines: USUAL_COSTS.map((id) => costLine(id, USUAL_LABELS[id], typicalCost(options, "apartment", id))),
-    land_tax: { applies: true, annual_cents: null },
+    land_tax: { applies: true, annual_cents: null, actuals: {}, forecast: "actual" },
     cost_growth_rate: 0.03,
+    settlement: null,
     purchase: {
       stamp_duty_cents: null,
       legal_cents: 180_000,
@@ -74,6 +79,8 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       adjustments_cents: 0,
       building_work_cents: 0,
       removable_items_cents: 0,
+      building_work_in_report: false,
+      removable_items_in_report: false,
       furnishings_cents: 0,
       rebate_cents: 0,
       contract_date: now,
@@ -83,7 +90,7 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
     },
     tax: {
       other_income_cents: 10_000_000, owners: [], construction_cost_cents: 0, building_age_years: 0, fixtures_cents: 0,
-      asset_life_years: 10, diminishing: true, schedule: [],
+      asset_life_years: 10, diminishing: true, schedule: [], interest_method: null,
     },
     sale: { selling_rate: 0.025, selling_fixed_cents: 300_000, inflation_rate: 0.025, savings_rate: 0.04 },
   };

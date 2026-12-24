@@ -54,11 +54,11 @@ export function yearColumns(costs: { id: string; label: string }[]): Column<TaxY
     year,
     cents("rent", "Rent", "Main", (r) => r.rent_cents),
     cents("costs", "Costs", "Main", (r) => -r.total_costs_cents, { help: "Every holding cost. Loan interest is separate." }),
-    cents("interest", "Interest", "Main", (r) => -r.interest_cents),
+    cents("interest", "Interest", "Main", (r) => -r.interest_cents, { help: "For the months of ownership that start in the year, so the last charge can be in July." }),
     cents("principal", "Principal", "Main", (r) => -r.principal_cents),
     cents("tax", "Tax", "Main", (r) => -r.tax_cents, { signed: true, help: "A plus is tax you save." }),
     cents("cash", "Cash after tax", "Main", (r) => r.after_tax_cents, { signed: true, primary: true }),
-    cents("balance", "Loan balance", "Main", (r) => r.loan_balance_cents, { total: "last", primary: true }),
+    cents("balance", "Owed at 30 June", "Main", (r) => r.loan_balance_cents, { total: "last", primary: true, help: "After the last repayment and any extra paid by that day. Interest since then isn't included." }),
     ...costs.map(({ id, label }) => cents(`cost_${id}`, label, "Each cost", (r) => -(r.costs[`${id}_cents`] ?? 0))),
     { id: "rate", label: "Rate at year end", group: "Loan", kind: "rate", value: (r) => (r.loan_balance_cents ? r.annual_rate : null) },
     cents("lump", "Lump sums", "Loan", (r) => -r.lump_sum_cents),
@@ -94,7 +94,7 @@ export const TAX_COLUMNS: Column<TaxYear>[] = [
 export const SELLING_COLUMNS: Column<TaxYear>[] = [
   { ...year, label: "Sold in", kind: "year", value: (r) => r.tax_year },
   { id: "price", label: "Sale price", group: "Main", kind: "cents", value: (r) => r.sale.price_cents },
-  { id: "loan", label: "Loan repaid", group: "Main", kind: "cents", value: (r) => r.sale.loan_repaid_cents },
+  { id: "loan", label: "Loan repaid", group: "Main", kind: "cents", help: "The balance on 30 June and the interest since the last repayment.", value: (r) => r.sale.loan_repaid_cents },
   { id: "tax", label: "Tax", group: "Main", kind: "cents", value: (r) => r.sale.tax_cents },
   { id: "in_hand", label: "Cash in hand", group: "Main", kind: "cents", value: (r) => r.sale.in_hand_cents },
   { id: "profit", label: "Profit", group: "Main", kind: "cents", signed: true, primary: true, value: (r) => r.sale.profit_cents },
@@ -137,7 +137,7 @@ export const LOAN_COLUMNS: Column<LoanYear>[] = [
   { id: "principal", label: "Principal", group: "Main", kind: "cents", total: "sum", value: added("principal_cents") },
   { id: "payment", label: "Repayments", group: "Main", kind: "cents", total: "sum", primary: true, value: added("payment_cents") },
   { id: "lump", label: "Lump sums", group: "Main", kind: "cents", total: "sum", value: added("lump_sum_cents") },
-  { id: "closing", label: "Closing", group: "Main", kind: "cents", total: "last", primary: true, value: (y) => lastRow(y).closing_cents },
+  { id: "closing", label: "Closing", group: "Main", kind: "cents", total: "last", primary: true, help: "After the last repayment in the row, which can be in July.", value: (y) => lastRow(y).closing_cents },
 ];
 
 /** Every repayment, to the cent. */
@@ -156,7 +156,7 @@ export const repaymentColumns = (daily: boolean): Column<MonthRow>[] => [
 ];
 
 const WORKED_OUT: Record<string, string> = {
-  rent: "Rent", management: "Property manager", letting: "Letting fees", land_tax: "Land tax", bank_fees: "Bank fees",
+  rent: "Rent", management: "Property manager", letting: "Letting and renewals", land_tax: "Land tax", bank_fees: "Bank fees",
   interest: "Loan interest", principal: "Loan principal", lump_sum: "Lump sums", net: "Net",
 };
 

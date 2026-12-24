@@ -29,30 +29,28 @@ def rate_on(day):
     return [RATE, *(r for d, r in RATES if d <= day)][-1]
 
 
-balance = planned = LOAN
+balance = LOAN
 paying = pmt(RATE, TERM, LOAN)
-years, clears, current = {}, None, RATE
+years, clears = {}, None
 for k in range(TERM):
     start, end = month(k), month(k + 1)
-    year = years.setdefault(start.year + (start.month >= 7), dict.fromkeys(["interest", "principal", "lump_sum", "rent", *COSTS, "management"], 0.0))
+    year = years.setdefault(start.year + (start.month >= 7), dict.fromkeys(["interest", "principal", "lump_sum", "rent", *COSTS, "management", "balance"], 0.0))
     for d, r in RATES:
         if start < d <= end:
-            current = r
-            paying = max(paying, pmt(r, TERM - k, planned))
+            paying = max(paying, pmt(r, TERM - k, balance))  # from what is owed, as a lender does
     interest = lump = 0.0
     day = start
     while day < end and balance > 0:
         extra = sum(min(a, balance) for d, a in LUMPS if d == day)
         balance, lump = balance - extra, lump + extra
+        if (day.month, day.day) == (6, 30):
+            years[day.year]["balance"] = balance  # what a statement shows that day
         interest += balance * rate_on(day) / 365
         day += timedelta(days=1)
     paid = min(paying, balance + interest)
     if balance > 0 and paid == balance + interest:
         clears = end.isoformat()
     balance += interest - paid
-    # The plan pays only what is required, so a held repayment doesn't change it.
-    required = pmt(current, TERM - k, planned) if planned > 0 else 0
-    planned += planned * current / 12 - required
     grown = k // 12
     rent = RENT * (52 - VACANCY) * (1 + RENT_GROWTH) ** grown / 12
     year["interest"] += interest
@@ -62,7 +60,6 @@ for k in range(TERM):
     year["management"] += rent * FEE
     for name, (amount, dearer) in COSTS.items():
         year[name] += amount * (1 + COST_GROWTH) ** max(0, grown + 2 - dearer) / 12
-    year["balance"] = balance
 
 request = {
     "property": {"dwelling": "townhouse", "state": "ACT", "price_cents": 65_000_000},

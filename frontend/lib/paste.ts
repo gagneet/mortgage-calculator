@@ -2,7 +2,7 @@
 // Layer: frontend
 // Data flow: pasted text or CSV -> parseStatement(), parseDepreciation() -> preview
 // Related: frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx
-import type { DepreciationYear, RowType, StatementRow } from "./api";
+import type { Bill, DepreciationYear, RowType, StatementRow } from "./api";
 
 /** A typed number without its dollar sign, separators or percent sign. Null when it isn't one. */
 export function parseNumber(text: string, decimals = 2): number | null {
@@ -77,6 +77,8 @@ export function parseTaxYear(text: string): number | null {
 export interface Parsed<Row> {
   rows: Row[];
   problems: string[];
+  /** Lines that were read but aren't rows, and anything the user should check. */
+  notes?: string[];
 }
 
 /** A surveyor's schedule: year, diminishing value, prime cost and, if there is one, the building part. */
@@ -98,6 +100,23 @@ export function parseDepreciation(text: string): Parsed<DepreciationYear> {
     rows.push({ tax_year: year, diminishing_cents: diminishing, prime_cents: prime, building_cents: building });
   }
   return { rows: rows.sort((a, b) => a.tax_year - b.tax_year), problems };
+}
+
+/** Bills, one a line: the date, the amount and a note. "One-off" or "special" in the note marks it as one. */
+export function parseBills(text: string): Parsed<Bill> {
+  const rows: Bill[] = [];
+  const problems: string[] = [];
+  for (const [index, row] of cells(text).entries()) {
+    const date = parseDate(row[0]);
+    const cents = parseCents(row[1] ?? "");
+    if (!date || cents === null || cents < 0) {
+      if (index > 0 || date) problems.push(row.join(" ")); // the first line may be headings
+      continue;
+    }
+    const note = row.slice(2).filter(Boolean).join(" ").slice(0, 80);
+    rows.push({ date, amount_cents: cents, note, one_off: /one.?off|special/i.test(note) });
+  }
+  return { rows: rows.sort((a, b) => a.date.localeCompare(b.date)), problems };
 }
 
 const KINDS: [RegExp, RowType][] = [
@@ -130,7 +149,18 @@ export function parseStatement(text: string): Parsed<StatementRow> {
   }
   const rows: StatementRow[] = [];
   const problems: string[] = [];
+  const notes: string[] = [];
+  const days = lines.map((line) => parseDate(line[at.date] ?? "")).filter((day) => day !== null);
+  if (days.length > 1 && days[0] > days[days.length - 1]) lines.reverse(); // newest first
   for (const line of lines) {
+    const words = at.words < 0 ? "" : (line[at.words] ?? "");
+    // The bank lists a new rate as a line of text. The day in the text is the one that counts.
+    const told = /interest rate on (\S+) to ([\d.]+)%/i.exec(words);
+    const from = told && parseDate(told[1]);
+    if (told && from) {
+      rows.push({ date: from, type: "rate_change", amount_cents: 0, rate: Math.round(Number(told[2]) * 1e4) / 1e6, balance_cents: null });
+      continue;
+    }
     const date = parseDate(line[at.date] ?? "");
     const cents = (column: number) => (column < 0 || !line[column] ? 0 : parseCents(line[column].replace(/\s*(DR|CR)$/i, "")));
     const [debit, credit, amount] = [cents(at.debit), cents(at.credit), cents(at.amount)];
@@ -140,12 +170,20 @@ export function parseStatement(text: string): Parsed<StatementRow> {
     }
     // On a loan account money out (a debit, or a negative amount) raises what is owed.
     const change = at.debit >= 0 || at.credit >= 0 ? Math.abs(debit) - Math.abs(credit) : -amount;
-    if (!change) continue;
+    if (!change) {
+      notes.push(`${line[at.date]} ${words || "No amount"}`);
+      continue;
+    }
     const balance = cents(at.balance);
     rows.push({
-      date, type: rowType(at.words < 0 ? "" : line[at.words], change > 0), amount_cents: Math.abs(change), rate: null,
+      date, type: rowType(words, change > 0), amount_cents: Math.abs(change), rate: null,
       balance_cents: at.balance < 0 || balance === null || !line[at.balance] ? null : Math.abs(balance),
     });
   }
-  return { rows: rows.sort((a, b) => a.date.localeCompare(b.date)), problems };
+  if (at.balance >= 0 && rows.length > 0 && rows.every((row) => !row.balance_cents)) {
+    for (const row of rows) row.balance_cents = null;
+    notes.unshift("This file has no balances, so check the last one yourself.");
+  }
+  const first = (row: StatementRow) => (row.type === "interest" ? 0 : row.type === "repayment" ? 1 : 2);
+  return { rows: rows.sort((a, b) => a.date.localeCompare(b.date) || first(a) - first(b)), problems, notes };
 }

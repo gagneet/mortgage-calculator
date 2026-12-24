@@ -5,7 +5,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Loan, LumpSum, Options, RateChange } from "@/lib/api";
+import type { Loan, LumpSum, Minimum, Options, RateChange } from "@/lib/api";
 import { addMonths, repaymentDate, today } from "@/lib/dates";
 import { dollars, dollarsAndCents, monthName, percent } from "@/lib/format";
 import { CheckField, DateBox, EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
@@ -103,6 +103,24 @@ function LumpSums({ loan, onChange }: { loan: Loan; onChange: (rows: LumpSum[]) 
   );
 }
 
+function Minimums({ loan, onChange }: { loan: Loan; onChange: (rows: Minimum[]) => void }) {
+  const rows = loan.minimums;
+  const set = (index: number, change: Partial<Minimum>) => onChange(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  return (
+    <div className="space-y-1.5">
+      <EditableTable caption="Minimums from your lender" head={["From", "A month"]} rows={rows}
+        cells={(row, index) => [
+          <DateBox key="d" label="Date the minimum starts" className="w-36" value={row.date} onChange={(date) => set(index, { date })} />,
+          <NumberBox key="a" label="Minimum a month" className="w-32" cents min={0.01} limit={1_000_000} value={row.amount_cents} onChange={(amount_cents) => set(index, { amount_cents })} />,
+        ]}
+        onRemove={(index) => onChange(rows.filter((_, i) => i !== index))}
+        addLabel="Add a minimum your lender gave you"
+        onAdd={() => onChange([...rows, { date: today() < loan.start_date ? loan.start_date : today(), amount_cents: 300_000 }])} />
+      <p className="hint">Used in place of the estimate from that date, until the next rate change.</p>
+    </div>
+  );
+}
+
 interface Props {
   loan: Loan;
   options: Options;
@@ -156,6 +174,7 @@ export default function LoanInputs({ loan, options, priceCents, settled, require
               onChange={(accelerated) => onChange({ accelerated })}
               hint={loan.accelerated ? "That is a month's extra repayment each year, which is where the saving comes from." : "The same money over a year as monthly repayments, so it saves very little."} />
           )}
+          <Minimums loan={loan} onChange={(minimums) => onChange({ minimums })} />
           <NumberField label="Offset account balance" cents value={loan.offset_cents} onChange={(offset_cents) => onChange({ offset_cents })} max={100_000_000}
             hint="You keep the money. It only reduces the interest." />
           <NumberField label="Added to the offset each month" cents value={loan.offset_monthly_cents} onChange={(offset_monthly_cents) => onChange({ offset_monthly_cents })} max={1_000_000} />

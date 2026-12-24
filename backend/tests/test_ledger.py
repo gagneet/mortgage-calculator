@@ -39,13 +39,14 @@ def run(**changes) -> dict:
     for name, values in months["costs"].items():
         assert sum(values) == sum(y["costs"][name] for y in result["years"]) == sum(y["costs"][name] for y in taxed), name
     owed = result["loan"]["borrowed_cents"]
+    closing = dict(zip(months["date"], months["closing_cents"], strict=True))
     for y in taxed:
-        assert y["loan_balance_cents"] + y["principal_cents"] + y["lump_sum_cents"] == owed
+        before = [day for day in closing if day <= y["date"]]
+        assert y["loan_balance_cents"] <= (closing[before[-1]] if before else owed)  # less when something was paid later in June
         assert y["total_costs_cents"] == sum(y["costs"].values())
         assert abs(y["after_tax_cents"] - (y["rent_cents"] - y["total_costs_cents"] - y["interest_cents"] - y["principal_cents"]
                                            - y["lump_sum_cents"] - y["tax_cents"])) <= 1
         assert abs(sum(o["tax_cents"] for o in y["owners"]) - y["tax_cents"]) <= 2
-        owed = y["loan_balance_cents"]
     return result
 
 
@@ -85,6 +86,33 @@ def check_dates():
     assert "rented before settlement" in refused(purchase={"first_rented_date": "2024-06-03"})
 
 
+def check_june():
+    """Balances are the ones on 30 June, and a sale that day leaves out July's repayment."""
+    plain = {"amount_cents": 50_000_000, "bank_fee_monthly_cents": 0, "fees_cents": 0}
+    result = run(loan=plain)
+    rows, months = result["tax_years"], result["months"]
+    assert [r["loan_balance_cents"] for r in rows[:2]] == [50_000_000, 49_385_985] and months["closing_cents"][12] == 49_333_139
+    assert [r["date"] for r in (rows[1], rows[-1])] == ["2025-06-30", "2054-06-04"] and rows[-1]["loan_balance_cents"] == 0
+    sale = rows[1]["sale"]
+    # 26 days of interest since 4 June, and the repayment of 4 July is taken back out.
+    assert sale["loan_repaid_cents"] == round(49_385_985 * (1 + 0.06 * 26 / 365)) and sale["not_paid_cents"] == 299_776
+    # A payment on 20 June is in the June balance, as on the bank's statement.
+    paid = run(loan=plain | {"lump_sums": [{"date": "2025-06-20", "amount_cents": 1_000_000}]})["tax_years"][1]
+    assert paid["loan_balance_cents"] == 48_385_985 and paid["sale"]["not_paid_cents"] == 299_776
+    later = run(loan=plain | {"lump_sums": [{"date": "2025-07-02", "amount_cents": 1_000_000}]})["tax_years"][1]
+    assert later["loan_balance_cents"] == 49_385_985 and later["sale"]["not_paid_cents"] == 1_299_776
+
+
+def check_interest_method():
+    """Interest counts when it is charged or as it builds up, and all of it counts once."""
+    daily = {"interest_basis": "daily"}
+    results = {method: run(loan=daily, tax={"interest_method": method}) for method in ("charged", "accrued")}
+    totals = [sum(y["deductions"]["interest_cents"] for y in r["tax_years"]) for r in results.values()]
+    assert totals[0] == totals[1] == sum(results["charged"]["months"]["interest_cents"])
+    assert results["charged"]["tax_years"][0]["deductions"]["interest_cents"] == 0  # the first charge is on 4 July
+    assert run(loan=daily)["tax_years"] == results["accrued"]["tax_years"]
+
+
 def check_today():
     """Figures for today use the rate, balance and months left today."""
     changes = {"rate_changes": [{"month": 13, "rate": 0.05}]}
@@ -93,6 +121,9 @@ def check_today():
     row = 24
     assert now["as_of"]["balance_cents"] == now["months"]["closing_cents"][row] and now["stress"][0]["annual_rate"] == 0.05
     assert abs(now["stress"][0]["monthly_payment_cents"] - now["months"]["required_cents"][row]) <= 1
+    # A lender starts from what is really owed, so rates that don't move leave the minimum where it is.
+    ahead = run(loan=changes | {"lump_sums": [{"month": 6, "amount_cents": 1_000_000}]}, as_of="2025-07-20")
+    assert ahead["as_of"]["month"] == 13 and abs(ahead["stress"][0]["monthly_payment_cents"] - ahead["months"]["required_cents"][12]) <= 1
     assert run(loan=changes)["as_of"]["loan_year"] == 1
     both = run(loan={"interest_only_months": 60})["stress"][0]
     assert both["interest_only_payment_cents"] == 240_000 < both["monthly_payment_cents"]
@@ -103,7 +134,12 @@ def check_land_tax():
     assert land_tax_cents("ACT", 500_000_000, 0.01) == 238_700 and land_tax_cents("ACT", 5_000_000) == 204_800
     assert land_tax_cents("ACT", 0) == 0 < 177_800 < land_tax_cents("ACT", 100_000)  # no land, so no fixed charge either
     unit = {"block_value_cents": 500_000_000, "unit_entitlement": 0.01}
-    assert run(property=unit)["land_tax_estimate_cents"] == 238_700
+    assert run(property=unit, as_of="2026-12-01")["land_tax_estimate_cents"] == 238_700
+    level = run(property=unit | {"growth_rate": 0}, as_of="2028-08-01")["tax_years"]
+    assert [y["costs"]["land_tax_cents"] for y in level[1:4]] == [222_100, 230_200, 238_700]
+    assert abs(level[4]["costs"]["land_tax_cents"] - (177_800 * 1.03 + 60_900)) <= 1
+    paid = run(property=unit | {"growth_rate": 0}, land_tax={"actuals": {2025: 200_000}}, as_of="2028-08-01")["tax_years"]
+    assert paid[1]["costs"]["land_tax_cents"] == 200_000 and abs(paid[2]["costs"]["land_tax_cents"] - 230_200 * 200_000 / 222_100) <= 6
     assert "both the block value" in refused(property={"block_value_cents": 1})
     assert "only for ACT units" in refused(property=unit | {"state": "NSW"})
     assert "only for ACT units" in refused(property=unit | {"dwelling": "house"})
@@ -116,7 +152,7 @@ def check_costs():
         {"id": "pest", "label": "Pest", "amount_cents": 30_000, "times_a_year": 1, "due_month": 3, "growth_rate": 0, "actuals": {2027: 50_000}},
         {"id": "pool", "label": "Pool", "amount_cents": 120_000, "grows_from_year": 5},
     ]
-    result = run(cost_lines=lines, income={"paid": "fortnightly", "vacancy_weeks": 0, "growth_rate": 0, "letting_fee_weeks": 1, "new_tenant_every_years": 2})
+    result = run(cost_lines=lines, income={"paid": "fortnightly", "vacancy_weeks": 0, "growth_rate": 0, "letting_fee_weeks": 1, "new_tenant_every_years": 2}, as_of="2027-08-01")
     months = result["months"]
     paid = [start[5:7] for start, cents in zip(months["start"], months["costs"]["strata_cents"]) if cents]
     assert set(paid) == {"08", "11", "02", "05"} and result["years"][0]["costs"]["strata_cents"] == 400_000
@@ -129,6 +165,116 @@ def check_costs():
     real = run(income={"actuals": {2025: 2_000_000}, "other_rents": [{"label": "Room", "weekly_cents": 10_000}]})
     assert real["tax_years"][1]["rent_cents"] == 2_000_000 + run(income={"weekly_rent_cents": 10_000})["tax_years"][1]["rent_cents"]
     assert "its own name" in refused(cost_lines=[lines[0], lines[0]]) and "its own name" in refused(cost_lines=[lines[0] | {"id": "management"}])
+
+
+def check_actuals():
+    """A real amount changes later years only when it says something about them."""
+    rent = {"weekly_rent_cents": 50_000, "vacancy_weeks": 0, "growth_rate": 0}
+    later = "2028-08-01"
+    got = [y["rent_cents"] for y in run(income=rent | {"actuals": {2025: 0}}, as_of=later)["tax_years"][:4]]
+    assert got == [216_667, 0, 2_600_000, 2_600_000], got
+
+    def water(as_of: str = later, **more) -> list[int]:
+        line = {"id": "water", "label": "Water", "amount_cents": 120_000, "growth_rate": 0, "actuals": {2025: 300_000}} | more
+        return [y["costs"]["water_cents"] for y in run(cost_lines=[line], as_of=as_of)["tax_years"][:4]]
+
+    assert water() == [10_000, 300_000, 300_000, 300_000]  # the default, as before
+    assert water(forecast="planned") == [10_000, 300_000, 120_000, 120_000]
+    assert water(actuals={2024: 90_000}) == [90_000, 120_000, 120_000, 120_000]  # one month of ownership
+    assert water(as_of="2025-05-01") == [10_000, 300_000, 120_000, 120_000]  # not over yet
+    assert water(as_of="2025-05-01", forecast="actual_unfinished") == [10_000, 300_000, 300_000, 300_000]
+
+
+def check_bills():
+    """Bills land in the month they are due, a line can change or stop, and one-offs stay out of the forecast."""
+    regular = [{"date": "2025-07-16", "amount_cents": 160_000}, {"date": "2025-10-20", "amount_cents": 40_000}, {"date": "2026-01-31", "amount_cents": 40_000}]
+    base = {"id": "strata", "label": "Strata", "amount_cents": 120_000, "times_a_year": 4, "due_month": 8, "growth_rate": 0}
+
+    def strata(as_of: str = "2028-08-01", **more) -> tuple[list[int], dict]:
+        result = run(cost_lines=[base | more], as_of=as_of)
+        return [y["costs"]["strata_cents"] for y in result["tax_years"][1:5]], result["months"]
+
+    years, months = strata(bills=regular)
+    assert years == [120_000, 240_000, 240_000, 240_000]
+    assert {day[:7]: c for day, c, y in zip(months["start"], months["costs"]["strata_cents"], months["tax_year"]) if c and y == 2026} == {
+        "2025-07": 160_000, "2025-10": 40_000, "2026-01": 40_000}
+    assert strata(bills=[regular[0] | {"one_off": True}])[0] == [120_000, 280_000, 120_000, 120_000]
+    # In October 2025 the plan's November, February and May bills are still to come.
+    assert strata("2025-10-25", bills=regular[:2])[0] == [120_000, 290_000, 120_000, 120_000]
+    assert strata(changes=[{"date": "2026-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 120_000, 200_000, 200_000]
+    # A new amount isn't scaled by the bills before it.
+    assert strata(bills=regular, changes=[{"date": "2027-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 240_000, 240_000, 200_000]
+    assert strata(end_date="2026-06-30")[0] == [120_000, 120_000, 0, 0]
+    # A bill due on 2 July is in the new tax year, though the month of ownership began in June.
+    assert strata(bills=[regular[0] | {"date": "2025-07-02"}])[0][:2] == [120_000, 160_000]
+    assert "both bills and a yearly amount for 2025-26" in refused(cost_lines=[base | {"bills": regular, "actuals": {2026: 1}}])
+    assert "before settlement" in refused(cost_lines=[base | {"bills": [regular[0] | {"date": "2024-06-01"}]}])
+
+
+def check_rent():
+    """Rent follows its payment dates and its dated changes."""
+    income = {"weekly_rent_cents": 50_000, "paid": "fortnightly", "vacancy_weeks": 2, "growth_rate": 0.1, "management_rate": 0.1,
+              "first_payment_date": "2025-07-02", "rent_changes": [{"date": "2025-09-10", "weekly_cents": 50_400}]}
+    bought = {"purchase": {"settlement_date": "2025-06-04", "first_rented_date": "2025-06-28"}, "loan": {"start_date": "2025-07-04"}, "as_of": "2025-06-04"}
+    years = run(income=income, **bought)["tax_years"]
+    assert [y["rent_cents"] for y in years[:2]] == [0, 2_616_800]
+    assert years[1]["costs"]["management_cents"] == 261_680
+    # A day earlier, the 27th payment lands on 30 June 2026.
+    early = income | {"first_payment_date": "2025-07-01", "rent_changes": [{"date": "2025-09-09", "weekly_cents": 50_400}]}
+    assert run(income=early, **bought)["tax_years"][1]["rent_cents"] == 2_616_800 + 100_800
+    # Growth waits for the anniversary, and empty weeks are for later years only.
+    assert years[2]["rent_cents"] == 6 * round(50_400 * 2 * 50 / 52) + 21 * round(55_440 * 2 * 50 / 52)
+    assert "same date" in refused(income={"rent_changes": income["rent_changes"] * 2})
+    monthly = run(income={"weekly_rent_cents": 52_000, "vacancy_weeks": 0, "growth_rate": 0, "first_payment_date": "2024-07-01"})["tax_years"]
+    assert [y["rent_cents"] for y in monthly[:2]] == [0, 12 * round(52_000 * 52 / 12)]
+
+
+def check_agents():
+    """The fee follows each agent's rate and can be replaced by what was paid."""
+    bought = {"purchase": {"settlement_date": "2025-07-01"}, "loan": {"start_date": "2025-08-01"}, "as_of": "2028-08-01"}
+    income = {"weekly_rent_cents": 100_000 * 12 // 52, "paid": "monthly", "vacancy_weeks": 0, "growth_rate": 0, "management_rate": 0.078,
+              "management_changes": [{"date": "2026-04-01", "rate": 0.077}], "actuals": {2026: 1_200_000}}
+
+    def fees(**more) -> list[int]:
+        return [y["costs"]["management_cents"] for y in run(income=income | more, **bought)["tax_years"][:4]]
+
+    assert fees()[:2] == [93_300, 92_400]  # 9 x $78 + 3 x $77
+    assert fees(management_actuals={2026: 93_000})[0] == 93_000
+    # A rate that starts later isn't scaled by what the last agent charged.
+    assert fees(management_actuals={2026: 50_000}, management_changes=[{"date": "2027-07-01", "rate": 0.077}])[2] == 92_400
+    assert "same date" in refused(income={"management_changes": income["management_changes"] * 2})
+    # A new tenant every two years, and a renewal in between.
+    letting = run(income={"weekly_rent_cents": 50_000, "growth_rate": 0, "letting_fee_weeks": 2, "renewal_fee_weeks": 0.5, "new_tenant_every_years": 2})
+    assert [y["costs"]["letting_cents"] for y in letting["years"][:4]] == [100_000, 25_000, 100_000, 25_000]
+
+
+def check_owner_reports():
+    """Each owner claims what their own report says, and the property claims the sum."""
+    def line(cents: int) -> list[dict]:
+        return [{"tax_year": 2025, "diminishing_cents": cents, "prime_cents": cents}]
+
+    share = [{"share": 0.99, "other_income_cents": 12_000_000}, {"share": 0.01, "other_income_cents": 12_000_000}]
+    own = run(tax={"owners": [share[0] | {"schedule": line(370_000)}, share[1] | {"schedule": line(38_000)}]})["tax_years"][1]
+    split = run(tax={"owners": share, "schedule": line(408_000)})["tax_years"][1]
+    assert own["deductions"] == split["deductions"] and own["deductions"]["building_cents"] == 408_000
+    assert [o["depreciation_cents"] for o in own["owners"]] == [370_000, 38_000]
+    # Both earn $120,000, so each dollar moved between them is taxed at 32%: 30% and the Medicare levy.
+    moved = 38_000 - 4_080
+    assert [round(a["tax_cents"] - b["tax_cents"]) for a, b in zip(own["owners"], split["owners"], strict=True)] == [round(moved * 0.32), -round(moved * 0.32)]
+    # An owner with no report keeps their share of the whole property's.
+    partly = run(tax={"owners": [share[0] | {"schedule": line(370_000)}, share[1]], "schedule": line(400_000)})["tax_years"][1]
+    assert partly["deductions"]["building_cents"] == 374_000
+    assert "same year twice" in refused(tax={"owners": [share[0] | {"schedule": line(1) * 2}, share[1]]})
+
+
+def check_warning():
+    """The page can say when the lender's minimum will pass what is paid today."""
+    loan = {"amount_cents": 50_000_000, "repayment_mode": "hold", "repayment_cents": 320_000, "lump_sums": [{"month": 6, "amount_cents": 1_000_000}],
+            "rate_changes": [{"month": 13, "rate": 0.065}, {"month": 25, "rate": 0.075}]}
+    assert run(loan=loan, as_of="2026-01-10")["minimum_warning"] == {
+        "date": "2026-07-04", "annual_rate": 0.075, "required_cents": 337_696, "paying_cents": 320_000}
+    assert run(loan=loan, as_of="2025-01-10")["minimum_warning"] is None  # $3,075 is less than what is paid
+    assert run(loan=loan, as_of="2026-08-01")["minimum_warning"] is None  # it has already happened
 
 
 def check_values():
@@ -165,6 +311,14 @@ def check_tax():
     assert (rows[0]["deductions"]["building_cents"], rows[0]["deductions"]["fixtures_cents"]) == (90_000, 0)
     assert (rows[1]["deductions"]["building_cents"], rows[1]["deductions"]["fixtures_cents"]) == (500_000, 200_000)
     assert rows[2]["deductions"]["building_cents"] == rows[2]["deductions"]["fixtures_cents"] == 0
+    # Work the surveyor has already counted isn't claimed again, but it was still paid for.
+    bought = {"building_work_cents": 2_000_000, "removable_items_cents": 300_000}
+    twice = run(tax={"schedule": schedule}, purchase=bought)
+    once = run(tax={"schedule": schedule}, purchase=bought | {"building_work_in_report": True, "removable_items_in_report": True})
+    assert [r["tax_years"][1]["deductions"]["building_cents"] for r in (twice, once)] == [550_000, 500_000]
+    assert once["tax_years"][1]["deductions"]["fixtures_cents"] == 200_000 < twice["tax_years"][1]["deductions"]["fixtures_cents"]
+    assert once["cash_needed_cents"] == twice["cash_needed_cents"]
+    assert run(purchase=bought | {"building_work_in_report": True})["tax_years"] == run(purchase=bought)["tax_years"]  # no report
     assert run(tax={"schedule": schedule, "diminishing": False})["tax_years"][1]["deductions"]["fixtures_cents"] == 100_000
     assert "same year twice" in refused(tax={"schedule": [schedule[0], schedule[0]]})
 
@@ -208,9 +362,17 @@ def check_loans():
 if __name__ == "__main__":
     check_months()
     check_dates()
+    check_june()
+    check_interest_method()
     check_today()
     check_land_tax()
     check_costs()
+    check_actuals()
+    check_bills()
+    check_rent()
+    check_agents()
+    check_owner_reports()
+    check_warning()
     check_values()
     check_buying()
     check_tax()

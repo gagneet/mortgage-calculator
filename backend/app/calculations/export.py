@@ -52,7 +52,7 @@ def workbook(inputs: dict, result: dict) -> bytes:
 
     years = result["tax_years"]
     main = ("tax_year", "months", "rent_cents", "total_costs_cents", "interest_cents", "principal_cents", "lump_sum_cents", "tax_cents",
-            "after_tax_cents", "cumulative_cents", "annual_rate", "loan_balance_cents", "property_value_cents")
+            "after_tax_cents", "cumulative_cents", "annual_rate", "loan_balance_cents", "property_value_cents", "date")
     table("Yearly", [{name: y[name] for name in main} | y["costs"] for y in years])
     table("Tax", [{"tax_year": y["tax_year"], "rent_cents": y["rent_cents"]} | y["deductions"] | {
         name: y[name] for name in ("taxable_cents", "tax_cents", "waiting_losses_cents")} for y in years])

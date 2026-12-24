@@ -62,6 +62,9 @@ export default function LoanView({ analysis, inputs }: { analysis: Analysis; inp
           )}
           {loan.offset_saves_cents > 0 && <p>The offset saves {dollars(loan.offset_saves_cents)} in interest.{extra && " That's part of the saving above."}</p>}
           {interestAdded !== 0 && <p>Your rate changes {interestAdded > 0 ? "add" : "save"} {dollars(Math.abs(interestAdded))} in interest over the full term.</p>}
+          {inputs.loans.some((each) => each.rate_changes.length > 0) && (
+            <p>At each rate change the required repayment is worked out again from what you owe that day, as lenders do. Paying extra between changes doesn&apos;t alter it.</p>
+          )}
           {often !== "monthly" && <p>{actual.payments} {often} repayments in all.</p>}
           {inputs.loans.some((each) => each.lump_sums.some((lump) => lump.amount_cents < 0)) && (
             <p>A redraw spent on something private makes part of the interest non-deductible. The tax figures here don&apos;t take that out, so ask a tax agent.</p>

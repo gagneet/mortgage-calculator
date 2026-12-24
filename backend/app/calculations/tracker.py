@@ -7,10 +7,11 @@ from bisect import bisect_right
 from datetime import date
 from typing import Iterable, Mapping, Sequence
 
-from app.calculations.loan import accrued_interest
+from app.calculations.loan import accrued_interest, june_before
 
 ADDS = {"interest", "fee", "redraw", "dishonour"}  # a dishonour reverses a repayment
 TOLERANCE_CENTS = 100
+LATE_DAYS = 3  # a charge due on a weekend is listed up to this many days later
 
 
 def _change(row: Mapping) -> int:
@@ -24,31 +25,41 @@ def _in_order(rows: Iterable[Mapping]) -> list[Mapping]:
     return sorted(rows, key=lambda row: (row["date"], row["type"] != "interest"))
 
 
-def reconcile(opening_cents: int, opened: date, annual_rate: float, rows: Iterable[Mapping]) -> dict:
+def _counts_from(row: Mapping, due: Sequence[date]) -> date:
+    """The day a line counts from: interest and repayments listed just after a due date belong to it."""
+    at = bisect_right(due, row["date"])
+    late = at and row["type"] in ("interest", "repayment") and (row["date"] - due[at - 1]).days <= LATE_DAYS
+    return due[at - 1] if late else row["date"]
+
+
+def reconcile(opening_cents: int, opened: date, annual_rate: float, rows: Iterable[Mapping], due: Sequence[date] = ()) -> dict:
     """Running balance, and each interest charge against daily interest since the last one."""
-    balance, rate, at = opening_cents, annual_rate, opened
-    accrued = interest_paid = 0
+    balance = opening_cents
     out = []
     for row in _in_order(rows):
-        accrued += accrued_interest(balance, rate, at, row["date"])
-        at = row["date"]
-        expected = difference = None
-        if row["type"] == "interest":
-            expected = round(accrued)
-            difference = row["amount_cents"] - expected
-            accrued = 0
-            interest_paid += row["amount_cents"]
-        elif row["type"] == "rate_change":
-            rate = row["rate"]
         balance += _change(row)
         stated = row.get("balance_cents")
         out.append({
-            **row, "running_cents": balance, "expected_cents": expected, "difference_cents": difference,
-            "interest_differs": difference is not None and abs(difference) > TOLERANCE_CENTS,
+            **row, "running_cents": balance, "expected_cents": None, "difference_cents": None, "interest_differs": False,
             "balance_differs": stated is not None and stated != balance,
         })
         if stated is not None:
             balance = stated  # carry on from the bank's figure, so one gap is reported once
+    # Interest builds up between the days that lines count from, which can differ from the order they are listed in.
+    owed, rate, at, accrued, interest_paid = opening_cents, annual_rate, opened, 0.0, 0
+    for row in sorted(out, key=lambda r: (_counts_from(r, due), r["type"] != "interest")):
+        day = max(at, _counts_from(row, due))
+        accrued += accrued_interest(owed, rate, at, day)
+        at = day
+        if row["type"] == "interest":
+            row["expected_cents"] = round(accrued)
+            row["difference_cents"] = row["amount_cents"] - row["expected_cents"]
+            row["interest_differs"] = abs(row["difference_cents"]) > TOLERANCE_CENTS
+            accrued = 0.0
+            interest_paid += row["amount_cents"]
+        elif row["type"] == "rate_change":
+            rate = row["rate"]
+        owed += _change(row) + (row["balance_cents"] - row["running_cents"] if row["balance_differs"] else 0)
     # Work out what each redraw should have cost, then see whether the bank's interest left it out.
     ignored = []
     for day in sorted({r["date"] for r in out if r["type"] == "redraw"}):
@@ -56,9 +67,10 @@ def reconcile(opening_cents: int, opened: date, annual_rate: float, rows: Iterab
         charges = [r for r in out if r["type"] == "interest" and r["date"] > day]
         last, matches = day, []
         for charge in charges:
-            lost = accrued_interest(amount, _rate_on(annual_rate, out, last), last, charge["date"])
+            until = max(last, _counts_from(charge, due))
+            lost = accrued_interest(amount, _rate_on(annual_rate, out, last), last, until)
             matches.append(charge["interest_differs"] and abs(charge["difference_cents"] + lost) <= TOLERANCE_CENTS)
-            last = charge["date"]
+            last = until
         if matches and all(matches):
             ignored.append(day)
     return {"rows": out, "balance_cents": balance, "principal_cents": opening_cents - balance, "interest_cents": interest_paid,
@@ -72,15 +84,19 @@ def _rate_on(annual_rate: float, rows: list[dict], day: date) -> float:
 
 def known_months(opening_cents: int, opened: date, rows: Iterable[Mapping], due: Sequence[date], amount_cents: int) -> tuple[dict, list[dict]]:
     """Statement rows as months for amortise(), and lump sums for anything after the last whole month."""
-    rows = _in_order(r for r in rows if r["type"] != "rate_change")
+    rows = sorted((r for r in rows if r["type"] != "rate_change"), key=lambda r: (_counts_from(r, due), r["type"] != "interest"))
+    days = [_counts_from(r, due) for r in rows]
     done = bisect_right(due, opened)  # repayments already made when the statement opens
-    last = max([opened, *(r["date"] for r in rows)])
+    last = max([opened, *days])
     balance, months, taken = opening_cents, {}, 0
     if done:
-        months[done] = {"closing_cents": opening_cents}
+        # Lines for the last repayment can be listed after the opening day.
+        taken = bisect_right(days, due[done - 1])
+        balance += sum(_change(r) for r in rows[:taken])
+        months[done] = {"closing_cents": balance}
     for month in range(done + 1, bisect_right(due, last) + 1):
         here = []
-        while taken < len(rows) and rows[taken]["date"] <= due[month - 1]:
+        while taken < len(rows) and days[taken] <= due[month - 1]:
             here.append(rows[taken])
             taken += 1
 
@@ -91,6 +107,8 @@ def known_months(opening_cents: int, opened: date, rows: Iterable[Mapping], due:
         months[month] = {
             "interest_cents": total("interest"), "payment_cents": total("repayment") - total("dishonour"),
             "closing_cents": max(0, balance), "instalments": sum(r["type"] == "repayment" for r in here),
+            "charged": [(r["date"], r["amount_cents"]) for r in here if r["type"] == "interest"],
+            "by_june_cents": -sum(_change(r) for r in here if r["type"] != "interest" and _counts_from(r, due) <= june_before(due[month - 1])),
         }
     left = sum(_change(r) for r in rows[taken:])
     lumps = [{"date": last, "amount_cents": -left}] if left else []

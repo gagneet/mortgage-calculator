@@ -115,7 +115,7 @@ def check_returns():
         sale = row["sale"]
         assert abs(sale["in_hand_cents"] - (
             sale["price_cents"] - sale["selling_costs_cents"] - sale["loan_repaid_cents"] - sale["tax_cents"])) <= 3
-        assert abs(sale["profit_cents"] - (sale["in_hand_cents"] + row["cumulative_cents"] - old_home["cash_needed_cents"])) <= 3
+        assert abs(sale["profit_cents"] - (sale["in_hand_cents"] + row["cumulative_cents"] + sale["not_paid_cents"] - old_home["cash_needed_cents"])) <= 3
         assert (sale["annual_return"] is None) or (sale["annual_return"] > 0) == (sale["profit_cents"] > 0)
     # ACT duty is claimed in the first year; elsewhere it is not.
     act = run(property={"state": "ACT"})

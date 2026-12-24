@@ -109,7 +109,8 @@ Frontend, `frontend/`:
 - `components/InputPanel.tsx` with `LoanInputs`, `CostInputs`, `TaxInputs`, built from the controls in `Fields.tsx`.
 - `components/views/`: one file a view. `ReportTable.tsx` draws every table from the columns in `lib/columns.ts`.
 - `lib/api.ts`: types and fetch. `lib/scenarios.ts`: browser storage and files. `lib/paste.ts`: reads pasted numbers,
-  statements and depreciation reports. `lib/format.ts`: cents to dollars.
+  bills, statements and depreciation reports. `lib/format.ts`: cents to dollars. `lib/settlement.ts`: checks a
+  settlement statement, which is saved with the property and never sent to the API.
 
 The page recalculates 150 ms after any change through `POST /api/property/analyse`. The browser calls `/api`
 on its own origin: nginx proxies it in production and the rewrite in `next.config.ts` covers everything else
@@ -120,11 +121,14 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 - **Money is integer cents** in the API and engine, in fields named `*_cents`. Dollars exist only in
   `lib/format.ts`, `lib/paste.ts`, `Fields.tsx` and exported files. Unknown field names are rejected, so an old dollar payload fails with 422.
 - Rates are decimals in the API (0.065) and percentages on screen. Months are 1-based.
-- The required repayment is set at the start and at each rate change, ignoring extras. Extras go on top, so they
-  shorten the loan. Never recalculate the repayment from the reduced balance each month.
+- The required repayment is set at the start and at each rate change, from the balance owed that day. Extras between
+  changes don't alter it, so they shorten the loan. Never recalculate it from the reduced balance each month.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
   only. `tests/test_engine.py` pins the band edges.
 - `years` in the API are years of ownership, before tax. `tax_years` run July to June and are after tax. Don't mix them.
+- A tax year's `loan_balance_cents`, value and sale are for 30 June. Its cash flow covers whole months of ownership, so the sale adds
+  back July's repayment as `not_paid_cents`.
+- Real amounts go through `with_actuals()`. Only a whole tax year that has ended changes later years.
 - A change to the shape of `AnalysisRequest` needs a default in `lib/defaults.ts`, or saved properties stop loading.
 - The checkout is public: test figures are made up. Never commit a real statement, address or the workbook.
 - Tax rules follow Act No. 49 of 2026. Established homes contracted after 12 May 2026 can't offset losses against wages from

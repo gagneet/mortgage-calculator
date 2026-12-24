@@ -11,7 +11,7 @@ export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 /** Choices for the form: dwellings with typical costs, and states with their tax sources. */
 export interface Options {
   dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: Record<string, number> }[];
-  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; duty_period: string; duty_source: string }[];
+  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; land_tax_first_year: number; duty_period: string; duty_source: string }[];
   reference: {
     cash_rate: { source: string; checked: string; rows: { date: string; rate: number }[] };
     inflation: { source: string; checked: string; to: string; averages: { years: number; rate: number }[] };
@@ -26,6 +26,11 @@ export interface RateChange {
 }
 /** A one-off payment on a date. Negative for a redraw. */
 export interface LumpSum {
+  date: string;
+  amount_cents: number;
+}
+/** The minimum repayment the lender has told the owner, from its first due date. */
+export interface Minimum {
   date: string;
   amount_cents: number;
 }
@@ -67,11 +72,46 @@ export interface Loan {
   offset_monthly_cents: number;
   rate_changes: RateChange[];
   lump_sums: LumpSum[];
+  minimums: Minimum[];
   statement: Statement | null;
+  /** Interest on the bank's yearly summary. */
+  bank_interest: Actuals;
 }
 
 /** Real amounts by the calendar year each tax year ends in. */
 export type Actuals = Record<string, number>;
+
+/** What later years follow: the latest whole year's real amount, the plan, or any latest real amount. */
+export type Forecast = "actual" | "planned" | "actual_unfinished";
+
+/** One real bill, on the day it is due. A one-off never changes the forecast. */
+export interface Bill {
+  date: string;
+  amount_cents: number;
+  note: string;
+  one_off: boolean;
+}
+/** A new yearly amount from a day. */
+export interface CostChange {
+  date: string;
+  amount_cents: number;
+  times_a_year: CostLine["times_a_year"];
+}
+
+/** The lines of a settlement statement. Kept with the property and never sent to the API. */
+export interface Settlement {
+  price_cents: number;
+  deposits: { date: string; amount_cents: number }[];
+  /** Adjustments are negative when they are in the buyer's favour. */
+  rates_cents: number;
+  water_cents: number;
+  strata_cents: number;
+  certificate_cents: number;
+  platform_cents: number;
+  changes_cents: number;
+  allowance_cents: number;
+  balance_due_cents: number;
+}
 
 /** A named cost. The amount is for a whole year, however many bills it is paid in. */
 export interface CostLine {
@@ -83,6 +123,10 @@ export interface CostLine {
   growth_rate: number | null;
   grows_from_year: number;
   actuals: Actuals;
+  forecast: Forecast;
+  bills: Bill[];
+  changes: CostChange[];
+  end_date: string | null;
 }
 
 /** One line of a quantity surveyor's report. */
@@ -111,17 +155,25 @@ export interface AnalysisRequest {
   income: {
     weekly_rent_cents: number;
     actuals: Actuals;
+    forecast: Forecast;
     other_rents: { label: string; weekly_cents: number; actuals: Actuals }[];
     paid: "weekly" | "fortnightly" | "monthly";
+    rent_changes: { date: string; weekly_cents: number }[];
+    first_payment_date: string | null;
     vacancy_weeks: number;
     management_rate: number;
+    management_changes: { date: string; rate: number }[];
+    management_actuals: Actuals;
+    management_forecast: Forecast;
+    renewal_fee_weeks: number;
     letting_fee_weeks: number;
     new_tenant_every_years: number;
     growth_rate: number;
   };
   cost_lines: CostLine[];
-  land_tax: { applies: boolean; annual_cents: number | null };
+  land_tax: { applies: boolean; annual_cents: number | null; actuals: Actuals; forecast: Forecast };
   cost_growth_rate: number;
+  settlement: Settlement | null;
   purchase: {
     stamp_duty_cents: number | null;
     legal_cents: number;
@@ -131,6 +183,8 @@ export interface AnalysisRequest {
     adjustments_cents: number;
     building_work_cents: number;
     removable_items_cents: number;
+    building_work_in_report: boolean;
+    removable_items_in_report: boolean;
     furnishings_cents: number;
     rebate_cents: number;
     contract_date: string;
@@ -140,13 +194,16 @@ export interface AnalysisRequest {
   };
   tax: {
     other_income_cents: number;
-    owners: { share: number; other_income_cents: number }[];
+    /** An owner's own report replaces their share of the property's. Properties saved before it existed have none. */
+    owners: { share: number; other_income_cents: number; schedule?: DepreciationYear[] }[];
     construction_cost_cents: number;
     building_age_years: number;
     fixtures_cents: number;
     asset_life_years: number;
     diminishing: boolean;
     schedule: DepreciationYear[];
+    /** Null lets a loan with a statement count interest when it is charged. */
+    interest_method: "charged" | "accrued" | null;
   };
   sale: { selling_rate: number; selling_fixed_cents: number; inflation_rate: number; savings_rate: number };
 }
@@ -200,6 +257,8 @@ export interface Months {
 /** One tax year (July to June), and the result of selling on its last day. Negative tax is a saving. */
 export interface TaxYear {
   tax_year: number;
+  /** The day the balance and value are for: 30 June, or the last day of ownership. */
+  date: string;
   months: number;
   rent_cents: number;
   costs: Record<string, number>;
@@ -214,7 +273,7 @@ export interface TaxYear {
   value_high_cents?: number;
   interest_so_far_cents: number;
   actual: boolean;
-  owners: { share: number; tax_cents: number; waiting_losses_cents: number }[];
+  owners: { share: number; tax_cents: number; waiting_losses_cents: number; depreciation_cents: number }[];
   deductions: {
     running_costs_cents: number;
     interest_cents: number;
@@ -233,6 +292,7 @@ export interface TaxYear {
     price_cents: number;
     selling_costs_cents: number;
     loan_repaid_cents: number;
+    not_paid_cents: number;
     offset_cents: number;
     taxable_gain_cents: number;
     tax_cents: number;
@@ -263,6 +323,8 @@ export interface Analysis {
   yields: { gross: number; net: number };
   break_even_tax_year: number | null;
   as_of: { date: string; started: boolean; loan_year: number; month: number; tax_year: number; balance_cents: number; annual_rate: number };
+  /** The first repayment in the next year where the lender's minimum passes what is paid today. */
+  minimum_warning: { date: string; annual_rate: number; required_cents: number; paying_cents: number } | null;
   stress: { annual_rate: number; monthly_payment_cents: number; interest_only_payment_cents: number | null; annual_cash_flow_cents: number }[];
   years: Year[];
   months: Months;
@@ -291,6 +353,7 @@ export interface Reconciled {
   interest_cents: number;
   annual_rate: number;
   ignored_redraws: string[];
+  interest_years: { tax_year: number; charged_cents: number; bank_cents: number | null }[];
   ahead_cents: number;
 }
 
@@ -356,8 +419,11 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
+/** What is sent. The settlement statement stays in the browser. */
+export const requestBody = (body: unknown) => JSON.stringify(body, (key, value) => (key === "settlement" ? undefined : value));
+
 const post = (path: string, body: unknown, signal?: AbortSignal) =>
-  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: requestBody(body), signal });
 
 /** Load the form choices. Rejects with an AbortError when cancelled. */
 export const getOptions = async (signal: AbortSignal): Promise<Options> => (await send("options", { signal })).json();

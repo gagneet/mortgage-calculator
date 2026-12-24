@@ -95,7 +95,7 @@
    "insurance": 125.0,
    "maintenance": 75.0,
    "management": 186.67,
-   "balance": 519375.61
+   "balance": 520000
   },
   {
    "tax_year": 2025,
@@ -108,7 +108,7 @@
    "insurance": 1503.12,
    "maintenance": 900.0,
    "management": 2245.6,
-   "balance": 511359.24
+   "balance": 512233.07
   },
   {
    "tax_year": 2026,
@@ -121,7 +121,7 @@
    "insurance": 1540.7,
    "maintenance": 900.0,
    "management": 2312.97,
-   "balance": 475003.67
+   "balance": 475946.72
   },
   {
    "tax_year": 2027,
@@ -134,7 +134,7 @@
    "insurance": 1579.22,
    "maintenance": 900.0,
    "management": 2382.36,
-   "balance": 463718.19
+   "balance": 464715.25
   },
   {
    "tax_year": 2028,
@@ -147,7 +147,7 @@
    "insurance": 1618.7,
    "maintenance": 901.88,
    "management": 2453.83,
-   "balance": 434020.43
+   "balance": 435373.28
   },
   {
    "tax_year": 2029,
@@ -160,7 +160,7 @@
    "insurance": 1659.17,
    "maintenance": 924.42,
    "management": 2527.44,
-   "balance": 417641.89
+   "balance": 419065.11
   },
   {
    "tax_year": 2030,
@@ -173,7 +173,7 @@
    "insurance": 1700.65,
    "maintenance": 947.53,
    "management": 2603.27,
-   "balance": 400382.48
+   "balance": 401879.86
   },
   {
    "tax_year": 2031,
@@ -186,7 +186,7 @@
    "insurance": 1743.16,
    "maintenance": 971.22,
    "management": 2681.36,
-   "balance": 382194.83
+   "balance": 383770.35
   },
   {
    "tax_year": 2032,
@@ -199,7 +199,7 @@
    "insurance": 1786.74,
    "maintenance": 995.5,
    "management": 2761.8,
-   "balance": 363083.36
+   "balance": 364740.99
   },
   {
    "tax_year": 2033,
@@ -212,7 +212,7 @@
    "insurance": 1831.41,
    "maintenance": 1020.39,
    "management": 2844.66,
-   "balance": 342889.7
+   "balance": 344634.09
   },
   {
    "tax_year": 2034,
@@ -225,7 +225,7 @@
    "insurance": 1877.2,
    "maintenance": 1045.9,
    "management": 2930.0,
-   "balance": 321609.99
+   "balance": 323445.81
   },
   {
    "tax_year": 2035,
@@ -238,7 +238,7 @@
    "insurance": 1924.13,
    "maintenance": 1072.05,
    "management": 3017.9,
-   "balance": 299185.81
+   "balance": 301117.98
   },
   {
    "tax_year": 2036,
@@ -251,7 +251,7 @@
    "insurance": 1972.23,
    "maintenance": 1098.85,
    "management": 3108.44,
-   "balance": 275597.43
+   "balance": 277630.95
   },
   {
    "tax_year": 2037,
@@ -264,7 +264,7 @@
    "insurance": 2021.54,
    "maintenance": 1126.32,
    "management": 3201.69,
-   "balance": 250698.62
+   "balance": 252839.12
   },
   {
    "tax_year": 2038,
@@ -277,7 +277,7 @@
    "insurance": 2072.07,
    "maintenance": 1154.48,
    "management": 3297.74,
-   "balance": 224460.71
+   "balance": 226713.93
   },
   {
    "tax_year": 2039,
@@ -290,7 +290,7 @@
    "insurance": 2123.88,
    "maintenance": 1183.34,
    "management": 3396.67,
-   "balance": 196811.67
+   "balance": 199183.69
   },
   {
    "tax_year": 2040,
@@ -303,7 +303,7 @@
    "insurance": 2176.97,
    "maintenance": 1212.92,
    "management": 3498.57,
-   "balance": 167701.97
+   "balance": 170199.07
   },
   {
    "tax_year": 2041,
@@ -316,7 +316,7 @@
    "insurance": 2231.4,
    "maintenance": 1243.24,
    "management": 3603.53,
-   "balance": 137000.35
+   "balance": 139629.35
   },
   {
    "tax_year": 2042,
@@ -329,7 +329,7 @@
    "insurance": 2287.18,
    "maintenance": 1274.33,
    "management": 3711.63,
-   "balance": 104647.54
+   "balance": 107415.55
   },
   {
    "tax_year": 2043,
@@ -342,7 +342,7 @@
    "insurance": 2344.36,
    "maintenance": 1306.18,
    "management": 3822.98,
-   "balance": 70554.74
+   "balance": 73469.22
   },
   {
    "tax_year": 2044,
@@ -355,7 +355,7 @@
    "insurance": 2402.97,
    "maintenance": 1338.84,
    "management": 3937.67,
-   "balance": 34635.66
+   "balance": 37704.47
   },
   {
    "tax_year": 2045,
@@ -368,7 +368,7 @@
    "insurance": 2463.05,
    "maintenance": 1372.31,
    "management": 4055.8,
-   "balance": 0.0
+   "balance": 8.96
   },
   {
    "tax_year": 2046,

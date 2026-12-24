@@ -241,7 +241,8 @@ interface EditableTableProps<Row> {
   /** Something wrong with a row, shown under it. */
   problem?: (row: Row, index: number) => string | null;
   note?: (row: Row, index: number) => ReactNode;
-  onRemove: (index: number) => void;
+  /** Left out when the rows are fixed. */
+  onRemove?: (index: number) => void;
   onAdd?: () => void;
   addLabel?: string;
   max?: number;
@@ -271,16 +272,15 @@ export function EditableTable<Row>({
                   <tr>
                     {cells(row, index).map((cell, column) => <td key={column} className="py-0.5 pr-1.5">{cell}</td>)}
                     <td className="text-right">
-                      <button type="button" className="icon-button" aria-label={`Remove row ${index + 1} of ${caption.toLowerCase()}`} onClick={() => onRemove(index)}>
-                        ×
-                      </button>
+                      {onRemove && (
+                        <button type="button" className="icon-button" aria-label={`Remove row ${index + 1} of ${caption.toLowerCase()}`} onClick={() => onRemove(index)}>
+                          ×
+                        </button>
+                      )}
                     </td>
                   </tr>
-                  {(wrong || extra) && (
-                    <tr>
-                      <td colSpan={head.length + 1} className="hint pb-1.5" role={wrong ? "alert" : undefined}>{wrong ?? extra}</td>
-                    </tr>
-                  )}
+                  {extra && <tr><td colSpan={head.length + 1} className="hint pb-1.5">{extra}</td></tr>}
+                  {wrong && <tr><td colSpan={head.length + 1} className="hint pb-1.5" role="alert">{wrong}</td></tr>}
                 </tbody>
               );
             })}

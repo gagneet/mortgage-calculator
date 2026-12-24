@@ -14,6 +14,8 @@ type Tax = AnalysisRequest["tax"];
 interface Props {
   tax: Tax;
   newBuild: boolean;
+  /** Whether any loan has a bank statement. */
+  tracked: boolean;
   onChange: (change: Partial<Tax>) => void;
 }
 
@@ -23,7 +25,7 @@ function withLastShare(owners: Tax["owners"]): Tax["owners"] {
   return owners.map((owner, i) => (i === owners.length - 1 ? { ...owner, share: Math.max(0.0001, Math.round((1 - others) * 1e4) / 1e4) } : owner));
 }
 
-function Owners({ tax, onChange }: Omit<Props, "newBuild">) {
+function Owners({ tax, onChange }: Omit<Props, "newBuild" | "tracked">) {
   const { owners } = tax;
   const set = (next: Tax["owners"]) => onChange({ owners: next.length > 1 ? withLastShare(next) : [], other_income_cents: next[0]?.other_income_cents ?? tax.other_income_cents });
   const spent = (index: number) => owners.slice(0, -1).reduce((sum, owner, i) => sum + (i === index ? 0 : owner.share), 0);
@@ -97,16 +99,38 @@ function Report({ schedule, diminishing, onChange }: { schedule: DepreciationYea
 }
 
 /** Owners, their income, and depreciation from an estimate or a surveyor's report. */
-export default function TaxInputs({ tax, newBuild, onChange }: Props) {
-  const [wanted, setWanted] = useState(tax.schedule.length > 0);
-  const report = wanted || tax.schedule.length > 0;
+export default function TaxInputs({ tax, newBuild, tracked, onChange }: Props) {
+  const { owners } = tax;
+  const own = owners.some((owner) => owner.schedule?.length);
+  const [wanted, setWanted] = useState(false);
+  const report = wanted || own || tax.schedule.length > 0;
+  // Whose report is open: an owner, or -1 for one that covers the whole property.
+  const [picked, setPicked] = useState(own ? 0 : -1);
+  const who = picked < owners.length ? picked : -1;
+  const missing = owners.flatMap((owner, i) => (owner.schedule?.length ? [] : [`owner ${i + 1}`]));
   return (
     <>
       <Owners tax={tax} onChange={onChange} />
       <SelectField label="Depreciation" value={report ? "report" : "estimate"} options={[{ value: "estimate", label: "Estimate" }, { value: "report", label: "From my report" }]}
-        onChange={(kind) => { setWanted(kind === "report"); if (kind === "estimate") onChange({ schedule: [] }); }} />
+        onChange={(kind) => { setWanted(kind === "report"); if (kind === "estimate") onChange({ schedule: [], owners: owners.map((owner) => ({ ...owner, schedule: [] })) }); }} />
       {report ? (
-        <Report schedule={tax.schedule} diminishing={tax.diminishing} onChange={(schedule) => onChange({ schedule })} />
+        <>
+          {owners.length > 0 && (
+            <>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Whose report">
+                {[-1, ...owners.keys()].map((i) => (
+                  <button key={i} type="button" className="action" aria-pressed={i === who} onClick={() => setPicked(i)}>{i < 0 ? "Whole property" : `Owner ${i + 1}`}</button>
+                ))}
+              </div>
+              <p className="hint">Surveyors can give each owner a report, because small items are written off sooner on a small share. Enter each owner&apos;s own figures. They&apos;re used as they are, not split again.</p>
+              {own && missing.length > 0 && (
+                <p role="status" className="border-l-4 border-[#ff9c8c] bg-white/10 px-3 py-2">Add the report for {missing.join(" and ")}. Until then they claim their share of the whole property&apos;s.</p>
+              )}
+            </>
+          )}
+          <Report key={who} schedule={who < 0 ? tax.schedule : (owners[who].schedule ?? [])} diminishing={tax.diminishing}
+            onChange={(schedule) => onChange(who < 0 ? { schedule } : { owners: owners.map((owner, i) => (i === who ? { ...owner, schedule } : owner)) })} />
+        </>
       ) : (
         <>
           <NumberField label="Original building cost" cents value={tax.construction_cost_cents} onChange={(construction_cost_cents) => onChange({ construction_cost_cents })} max={100_000_000}
@@ -120,6 +144,10 @@ export default function TaxInputs({ tax, newBuild, onChange }: Props) {
       )}
       <SelectField label="Depreciation method" value={tax.diminishing ? "diminishing" : "prime"} options={[{ value: "diminishing", label: "Diminishing value" }, { value: "prime", label: "Prime cost" }]}
         onChange={(method) => onChange({ diminishing: method === "diminishing" })} hint="Diminishing value claims more in the early years. You can't change method part-way." />
+      <SelectField label="Count loan interest" value={tax.interest_method ?? "auto"}
+        options={[{ value: "auto", label: tracked ? "As charged (statement entered)" : "The usual way" }, { value: "charged", label: "As charged by the bank" }, { value: "accrued", label: "As it builds up" }]}
+        onChange={(method) => onChange({ interest_method: method === "auto" ? null : method })}
+        hint="Banks' yearly summaries count interest on the day it's charged. Counting it as it builds up splits the charge that crosses 30 June. Ask your accountant which to use." />
       <NumberField label="Average life of fixtures and furnishings" value={tax.asset_life_years} onChange={(asset_life_years) => onChange({ asset_life_years })} min={1} max={40} suffix="yrs" />
     </>
   );

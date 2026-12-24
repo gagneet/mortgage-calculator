@@ -27,6 +27,7 @@ export default function TaxView({ analysis, inputs, year, onYear }: Props) {
   const row = rows.find((each) => each.tax_year === year) ?? rows[0];
   const name = taxYearName(row.tax_year);
   const weekly = dollars((Math.abs(row.after_tax_cents) / row.months) * (12 / 52));
+  const reports = inputs.tax.owners.some((owner) => owner.schedule?.length);
   return (
     <div className="space-y-12">
       <header className="space-y-5">
@@ -55,8 +56,14 @@ export default function TaxView({ analysis, inputs, year, onYear }: Props) {
           <Lines caption="Tax for each owner" total={["Tax for everyone", row.tax_cents]} rows={row.owners.map((owner, i): [string, number] => [`Owner ${i + 1}, ${percent(owner.share, 1)}`, owner.tax_cents])} />
         )}
         <h3 className="mt-8 text-lg font-semibold">Depreciation</h3>
+        {reports && (
+          <Lines caption="Depreciation for each owner" total={["Claimed by everyone", row.owners.reduce((sum, owner) => sum + owner.depreciation_cents, 0)]}
+            rows={row.owners.map((owner, i): [string, number] => [`Owner ${i + 1}, ${percent(owner.share, 1)}`, owner.depreciation_cents])} />
+        )}
         <p className="max-w-[62ch]">
-          {inputs.tax.schedule.length
+          {reports
+            ? "From each owner's own report. An owner without one claims their share of the whole property's."
+            : inputs.tax.schedule.length
             ? "From your quantity surveyor's report. Years outside the report claim nothing."
             : inputs.tax.construction_cost_cents
               ? "Estimated at 2.5% a year of the building cost. A quantity surveyor's report gives the exact claim: paste it under Tax."

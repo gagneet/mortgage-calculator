@@ -42,6 +42,12 @@ def month_before(day: date) -> date:
     return date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
 
 
+def june_before(day: date) -> date:
+    """The last 30 June before a day."""
+    june = date(day.year, 6, 30)
+    return june if june < day else date(day.year - 1, 6, 30)
+
+
 def month_of(event: Mapping, due: Sequence[date]) -> int:
     """The loan month an event belongs to. One past the last month when it falls after the loan ends."""
     return event["month"] if event.get("month") else bisect_left(due, event["date"]) + 1
@@ -70,12 +76,14 @@ def amortise(
     frequency: str = "monthly",
     accelerated: bool = True,
     funded: Optional[date] = None,
+    minimums: Iterable[Mapping] = (),
     known: Optional[Mapping[int, Mapping]] = None,
 ) -> list[dict]:
     """Month-by-month schedule from the first repayment on `start`; the loan is drawn on `funded`.
 
-    The required repayment is set at the start, at each rate change and when interest-only ends, as if nothing
-    extra had been paid. Extras come on top, so they shorten the loan instead of shrinking the repayment.
+    The required repayment is set at the start, at each rate change and when interest-only ends, from the balance
+    owed then, as a lender does. Extras between changes don't alter it, so they shorten the loan.
+    `minimums` are the lender's own figures, by date, and win over the worked out ones until the next change.
     "hold" keeps the repayment up when the required one falls. `known` holds months that have already happened,
     from the bank statement; they are used as they are and the projection carries on from their balance. A known
     month with only a closing balance is projected, then corrected to it.
@@ -89,6 +97,7 @@ def amortise(
     # An event after the last repayment has nothing to change.
     changes = [c for c in rate_changes if month_of(c, due) <= term_months]
     rates = {month_of(c, due): c["rate"] for c in sorted(changes, key=lambda c: c.get("date") or date.min)}
+    told = {month_of(m, due): m["amount_cents"] for m in sorted(minimums, key=lambda m: m["date"])}
     steps = sorted((c["date"] if c.get("date") else (due[c["month"] - 2] if c["month"] > 1 else funded), c["rate"]) for c in changes)
     step_days = [day for day, _ in steps]
 
@@ -107,6 +116,7 @@ def amortise(
     rate, balance, offset = annual_rate, amount_cents, offset_cents
     scheduled = amount_cents  # the balance if only the required repayments were ever made
     required = 0 if interest_only_months else monthly_payment(amount_cents, rate, term_months)
+    planned = required  # what `scheduled` is paid down by: the repayment if nothing extra had been paid
     paying = max(required, repayment_cents)
     previous, next_instalment = funded, funded
     rows: list[dict] = []
@@ -122,17 +132,22 @@ def amortise(
         interest_only = month <= interest_only_months
         if month in rates:
             rate = rates[month]
-        if not interest_only and (month in rates or month == interest_only_months + 1 > 1):
-            required = monthly_payment(scheduled, rate, term_months - month + 1)
+        if not interest_only and (month in rates or month in told or month == interest_only_months + 1 > 1):
+            left = term_months - month + 1
+            if month in rates or month == interest_only_months + 1 > 1:
+                required, planned = monthly_payment(balance, rate, left), monthly_payment(scheduled, rate, left)
+            required = told.get(month, required)
             held = paying if repayment_mode == "hold" else 0
             paying = max(required, held, repayment_cents if month == interest_only_months + 1 else 0)
 
-        lump = paid = 0
+        lump = paid = by_june = 0  # by_june: paid since the last repayment and on or before 30 June
+        june = june_before(today)
         fact = known.get(month)
         if fact and "interest_cents" in fact:
             interest, paid, balance = fact["interest_cents"], fact["payment_cents"], fact["closing_cents"]
             lump = opening + interest - paid - balance  # whatever else moved the balance
             instalments = fact.get("instalments", 1)
+            by_june = fact.get("by_june_cents", 0)
             while next_instalment < today:
                 next_instalment += timedelta(days=364 // a_year)
         else:
@@ -157,21 +172,24 @@ def amortise(
                         part = max(0, min(each, balance + round(accrued)))
                         if part:
                             balance, paid, instalments = balance - part, paid + part, instalments + 1
+                            by_june += part if day <= june else 0
                     if day == today:
                         break
                     for when, amount in paid_now:
                         if when == day:
                             amount = capped(amount)
                             balance, lump = balance - amount, lump + amount
+                            by_june += amount if day <= june else 0
                     at = bisect_right(step_days, day)
                     accrued += accrued_interest(balance - offset, steps[at - 1][1] if at else annual_rate, day, days[index + 1])
                 interest = round(accrued)  # charged once a month, so rounded once a month
                 balance += interest
             else:
                 split = False
-                for _, amount in paid_now:
+                for when, amount in paid_now:
                     amount = capped(amount)
                     balance, lump = balance - amount, lump + amount
+                    by_june += amount if when <= june else 0
                 interest = round(max(0, balance - offset) * rate / 12)
                 balance += interest
             if not split:
@@ -182,17 +200,17 @@ def amortise(
                 paid, balance = paid + balance, 0
 
         scheduled_interest = round(scheduled * rate / 12)
-        scheduled = max(0, scheduled + scheduled_interest - (scheduled_interest if interest_only else required))
+        scheduled = max(0, scheduled + scheduled_interest - (scheduled_interest if interest_only else planned))
         if month in with_repayment and not fact:
             amount = capped(with_repayment[month])
             balance, lump = balance - amount, lump + amount
         if fact and "interest_cents" not in fact:
             balance, lump = fact["closing_cents"], lump + balance - fact["closing_cents"]
-        if fact and month + 1 not in known and balance > scheduled + required / 4:
+        if fact and month + 1 not in known and balance > scheduled + planned / 4:
             # Behind by more than daily interest explains, so the rest has to be repaid in the months that are left.
             scheduled = balance
             if not interest_only and month < term_months:
-                required = monthly_payment(balance, rate, term_months - month)
+                required = planned = monthly_payment(balance, rate, term_months - month)
                 paying = max(paying, required)
         offset += offset_monthly_cents
         rows.append({
@@ -204,7 +222,9 @@ def amortise(
             "principal_cents": paid - interest,
             "payment_cents": paid,
             "lump_sum_cents": lump,
-            "required_cents": scheduled_interest if interest_only else required,
+            "by_june_cents": by_june if june >= previous else 0,
+            "required_cents": round(opening * rate / 12) if interest_only else required,
+            "paying_cents": (interest if interest_only else paying) + extra_monthly_cents,
             "closing_cents": balance,
             "offset_cents": offset,
             "instalments": instalments,
