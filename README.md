@@ -3,8 +3,11 @@
 What an Australian investment property costs or pays you each week. It covers the loan, strata, council rates, water
 and sewerage, land tax, insurance and upkeep for a house, townhouse, villa, apartment or unit, then projects cash flow
 and equity over the loan term. It also tracks a real loan against the bank's statement, compares properties and loans,
-and works out the result of selling in any year. Real bills, rent changes, agent fees, land tax notices and owners' depreciation
+and works out the result of selling in any year. A separate What if view tries other rates, payments and finish dates
+without touching the saved property. Real bills, rent changes, agent fees, land tax notices and owners' depreciation
 reports can replace the estimates. Properties are saved in the browser only.
+
+**[User guide](docs/USER_GUIDE.md)**: what each view shows, where to enter things, and how to read the answers.
 
 - `backend/`: FastAPI and numpy-financial. Every amount is an integer number of cents.
 - `frontend/`: Next.js, Tailwind CSS and Recharts. Dollars exist only on screen.
@@ -32,7 +35,7 @@ documentation pages are switched off because the site is public.
 | Path | What it does |
 |---|---|
 | `GET /options` | Dwelling types, typical costs, states, cash rate and inflation history |
-| `POST /analyse` | The whole analysis: years, tax years, months, loans, stress |
+| `POST /analyse` | The whole analysis: years, tax years, months, loans, stress, the loan as it stands, and what to pay to finish in each number of years |
 | `POST /reconcile` | Checks a loan's statement against daily interest |
 | `POST /compare-loans` | The current loan against up to four offers |
 | `POST /export` | The analysis as an Excel file |
@@ -102,13 +105,16 @@ builds and restarts both services.
 After-tax figures are for one to four Australian residents, each taxed on their share. Land tax uses the scale for one
 owner. Companies, trusts, super funds, foreign
 buyers and people on income support have different rules. Other income and tax brackets stay at today's level, and tax is
-counted in the year it relates to. This is general information, not tax advice.
+counted in the year it relates to. A chosen tax rate applies to every dollar, so a loss that crosses into a lower band saves less than shown.
+The stamp duty estimate is on the whole price. For a house and land package enter the real duty, which is often on the land alone. Building
+loans paid out in stages aren't covered. This is general information, not tax advice.
 
 These hold rules or figures that change, and need checking every July:
 
 - `backend/app/calculations/tax.py`: income tax, stamp duty by state, and the negative gearing and capital gains rules
   that start on 1 July 2027. The capital gains tests use the worked examples in the
   [government's explainer](https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearing-capital-gains-tax.pdf).
+- `frontend/components/TaxInputs.tsx`: the tax rates offered by income band.
 - `backend/app/calculations/property.py`: land tax by state, for a person with no other taxable land there.
 - `backend/app/data/`: cash rate and inflation history from the Reserve Bank. `tests/test_reports.py` fails when a file
   was last checked more than 13 months ago.

@@ -1,12 +1,18 @@
 # Tasks
 
-Nothing is open. T101 to T148 are done, and their files are in [archive/](archive/).
+T149 to T153 are built on `feat/finish-in-years` and waiting to be merged. T101 to T148 are done, and their files are in [archive/](archive/).
+
+- [T149](T149-finish-in-years.md): what to pay to finish the loan in X years.
+- [T150](T150-between-rate-rise-and-new-minimum.md): the weeks between a rate rise and the new minimum.
+- [T151](T151-early-bills.md): a bill due a few days early is counted twice.
+- [T152](T152-what-if.md): facts on one side, guesses on the other.
+- [T153](T153-tax-rate.md): a tax rate instead of an income.
 
 - **T1xx files**: what was wrong, the tests, how it was built and, where it differs from the plan, "As built".
 - [archive/DESIGN.md](archive/DESIGN.md): the screens, and where every workbook table and column went.
 - [archive/ENGINE.md](archive/ENGINE.md): the reference code the loan changes started from. `backend/app/calculations/loan.py` is what runs.
 
-Put a new task in this folder as `T149-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
+Put a new task in this folder as `T154-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
 
 ## Every new input
 
