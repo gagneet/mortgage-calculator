@@ -13,6 +13,7 @@ import { NO_TRIAL, withTrial } from "./whatif";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
 import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
+import { asBuyer, asOwner, depositOf, isDetailed, owningOf, withPrice } from "./quick";
 import { savingsPlan } from "./savings";
 import { load, migrate, parse, save } from "./scenarios";
 import { balanceDue, buyingCosts, newSettlement } from "./settlement";
@@ -225,5 +226,34 @@ describe("what if", () => {
   it("starts a new property on a tax rate and keeps a saved one on its income", () => {
     expect(newInputs(options).tax.tax_rate).toBe(0.32);
     expect(defaults.tax.tax_rate).toBeNull();
+  });
+});
+
+describe("the sentence", () => {
+  const answers = { bought: "2022-03-15", owed_cents: 52_000_000, rate: 0.066, pay_cents: 400_000 };
+
+  it("keeps the deposit when the price changes", () => {
+    const deposit = depositOf(defaults);
+    expect(depositOf(withPrice(defaults, 80_000_000, deposit))).toBe(deposit);
+    expect(withPrice(defaults, 5_000_000, 6_000_000).loans[0].amount_cents).toBe(0);
+  });
+
+  it("turns an owner's four answers into a loan and reads them back", () => {
+    for (const day of ["2026-12-24", "2027-01-14", "2027-03-31", "2028-02-29"]) {
+      const owned = asOwner(defaults, answers, day);
+      expect(owningOf(owned)).toEqual(answers);
+      expect(owned.loans[0].statement).toEqual({ opened: day, opening_cents: 52_000_000, rows: [] });
+      expect(owned.loans[0].start_date > answers.bought).toBe(true);
+      expect(owned.loans[0].amount_cents).toBeGreaterThan(52_000_000);
+      expect(isDetailed(owned)).toBe(false);
+    }
+  });
+
+  it("manages a property bought last week or long ago, and goes back to buying", () => {
+    expect(asOwner(defaults, { ...answers, bought: "2026-12-20" }, "2026-12-24").loans[0].statement).toBeNull();
+    expect(asOwner(defaults, { ...answers, bought: "1985-01-01" }, "2026-12-24").loans[0].start_date > "1985-01-01").toBe(true);
+    const back = asBuyer(asOwner(defaults, answers, "2026-12-24"), "2026-12-24");
+    expect(back.loans[0].statement).toBeNull();
+    expect(depositOf(back)).toBe(defaults.property.price_cents * 0.2);
   });
 });

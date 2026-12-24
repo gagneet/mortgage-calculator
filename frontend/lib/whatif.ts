@@ -36,6 +36,10 @@ export function withTrial(inputs: AnalysisRequest, trial: Trial, from: string): 
 export const interestFromNow = ({ months, as_of }: Analysis): number =>
   months.interest_cents.slice(as_of.started ? as_of.month : 0).reduce((sum, cents) => sum + cents, 0);
 
+/** Repayments still to make before the loan is gone. */
+export const monthsFromNow = ({ months, as_of }: Analysis): number =>
+  months.interest_cents.slice(as_of.started ? as_of.month : 0).filter((cents, k, all) => cents > 0 || months.principal_cents[months.principal_cents.length - all.length + k] > 0).length;
+
 /** The share of a dollar of this year's result that tax takes or gives back. Zero when losses have to wait. */
 export function taxShare({ tax_years, as_of }: Analysis): number {
   const row = tax_years.find((each) => each.tax_year === as_of.tax_year) ?? tax_years[0];

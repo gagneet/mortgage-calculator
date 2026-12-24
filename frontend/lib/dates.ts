@@ -20,6 +20,13 @@ export function addMonths(date: string, months: number): string {
   return iso(y, m, Math.min(day, new Date(Date.UTC(y, m, 0)).getUTCDate()));
 }
 
+/** The day some days earlier, moved back to the 28th so that every month has it. */
+export function daysBefore(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const at = new Date(Date.UTC(year, month - 1, day - days));
+  return iso(at.getUTCFullYear(), at.getUTCMonth() + 1, Math.min(28, at.getUTCDate()));
+}
+
 /** Whole days between two ISO dates. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 

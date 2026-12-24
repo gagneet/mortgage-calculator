@@ -7,7 +7,7 @@ import type { Standing as Facts } from "@/lib/api";
 import { dollars, duration, monthName, percent } from "@/lib/format";
 import { Figure } from "../Table";
 
-/** Facts only: today's balance, rate and payment. Guesses about later rates belong on the What if view. */
+/** Facts only: today's balance, rate and payment. Guesses about later rates belong on "Pay it off sooner". */
 export default function Standing({ standing: s }: { standing: Facts }) {
   const short = s.needed_cents - s.paying_cents;
   const late = s.months_at_this === null ? null : s.months_at_this - s.months_left;
