@@ -9,6 +9,7 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from app.calculations.loan import amortise, summarise
+from app.calculations.refinance import compare
 from app.models.property import AnalysisRequest, CompareRequest
 from app.routes.property import compare_loans, export_workbook, options
 
@@ -28,6 +29,9 @@ def check_compare():
     assert longer["monthly_cents"] < now["monthly_cents"] and longer["cost_full_cents"] > now["cost_full_cents"]
     assert longer["longer_term"] and longer["pays_for_itself_month"] is None
     assert fixed["highest_payment_cents"] > fixed["monthly_cents"] and cheaper["fortnightly_cents"] == round(cheaper["monthly_cents"] * 12 / 26)
+    # It works in whole months, so the day it starts can't change a figure.
+    a, b = (compare(48_000_000, 300, asked["current"], asked["offers"], 0, day) for day in (date(2024, 2, 29), date(2031, 7, 1)))
+    assert a == b
 
 
 def check_export():
