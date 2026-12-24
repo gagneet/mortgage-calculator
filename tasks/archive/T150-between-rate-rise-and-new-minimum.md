@@ -1,6 +1,6 @@
 # T150: The weeks between a rate rise and the lender's new minimum
 
-**Status:** in-progress · **Priority:** P1 · **Type:** Bug
+**Status:** done · **Priority:** P1 · **Type:** Bug
 
 A lender can take one to three months to change the minimum after a rate rise. When a repayment falls in between:
 

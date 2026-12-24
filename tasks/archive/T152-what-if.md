@@ -1,6 +1,6 @@
 # T152: Facts on one side, guesses on the other
 
-**Status:** in-progress · **Priority:** P1 · **Type:** Missing
+**Status:** done · **Priority:** P1 · **Type:** Missing
 
 Trying a future rate meant changing the saved property, and nothing showed what extra payments had already done.
 

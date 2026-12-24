@@ -1,12 +1,6 @@
 # Tasks
 
-T149 to T153 are built on `feat/finish-in-years` and waiting to be merged. T101 to T148 are done, and their files are in [archive/](archive/).
-
-- [T149](T149-finish-in-years.md): what to pay to finish the loan in X years.
-- [T150](T150-between-rate-rise-and-new-minimum.md): the weeks between a rate rise and the new minimum.
-- [T151](T151-early-bills.md): a bill due a few days early is counted twice.
-- [T152](T152-what-if.md): facts on one side, guesses on the other.
-- [T153](T153-tax-rate.md): a tax rate instead of an income.
+Nothing is open. T101 to T153 are done, and their files are in [archive/](archive/).
 
 - **T1xx files**: what was wrong, the tests, how it was built and, where it differs from the plan, "As built".
 - [archive/DESIGN.md](archive/DESIGN.md): the screens, and where every workbook table and column went.
@@ -25,7 +19,7 @@ Work in a copy: the server's checkout is production.
 
 ## Done
 
-T101 to T134 were written at commit `a61a465` by comparing an investment property workbook with the code. T135 to T148 were written at `341794c` (version 2.0.0), after entering a real property's statements, agent summaries and notices.
+T101 to T134 were written at commit `a61a465` by comparing an investment property workbook with the code. T135 to T148 were written at `341794c` (version 2.0.0), after entering a real property's statements, agent summaries and notices. T149 to T153 came from using version 2.1.0 with a real loan.
 
 | ID | Priority | Type | Title |
 |----|----------|------|-------|
@@ -77,3 +71,8 @@ T101 to T134 were written at commit `a61a465` by comparing an investment propert
 | [T146](archive/T146-settlement-statement.md) | P2 | UX | Enter the settlement statement once and prove it adds up |
 | [T147](archive/T147-minimum-warning.md) | P1 | Missing | Warn when the bank's minimum passes what you pay |
 | [T148](archive/T148-real-life-fixture.md) | P0 | Test | A made-up loan that behaves like a real one |
+| [T149](archive/T149-finish-in-years.md) | P1 | Missing | What to pay to finish the loan in X years |
+| [T150](archive/T150-between-rate-rise-and-new-minimum.md) | P1 | Bug | The weeks between a rate rise and the lender's new minimum |
+| [T151](archive/T151-early-bills.md) | P2 | Bug | A bill due a few days early is counted twice |
+| [T152](archive/T152-what-if.md) | P1 | Missing | Facts on one side, guesses on the other |
+| [T153](archive/T153-tax-rate.md) | P1 | Missing | A tax rate instead of an income |

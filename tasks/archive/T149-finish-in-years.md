@@ -1,6 +1,6 @@
 # T149: What to pay to finish the loan in X years
 
-**Status:** in-progress · **Priority:** P1 · **Type:** Missing
+**Status:** done · **Priority:** P1 · **Type:** Missing
 
 The Loan view said when the loan finishes, but not what it takes to finish by a chosen time.
 

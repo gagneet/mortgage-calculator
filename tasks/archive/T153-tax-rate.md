@@ -1,6 +1,6 @@
 # T153: A tax rate instead of an income
 
-**Status:** in-progress · **Priority:** P1 · **Type:** Missing
+**Status:** done · **Priority:** P1 · **Type:** Missing
 
 The Tax section asked for taxable income. `tax_rate` on `Tax` and `Owner` now stands in for it, chosen by income band or typed.
 
