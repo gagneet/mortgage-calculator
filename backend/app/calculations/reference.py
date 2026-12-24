@@ -14,6 +14,12 @@ DATA = Path(__file__).parent.parent / "data"
 
 
 @cache
+def rules() -> dict:
+    """Each state's rent increase rule, the lenders' test, and the published rates the reality check uses. UPDATE EVERY QUARTER."""
+    return json.loads((DATA / "rules.json").read_text())
+
+
+@cache
 def reference_data() -> dict:
     """The cash rate history, and average inflation over 10, 20 and 30 years."""
     cash, cpi = (json.loads((DATA / name).read_text()) for name in ("cash_rate.json", "cpi.json"))
@@ -24,5 +30,6 @@ def reference_data() -> dict:
             "source": cpi["source"], "checked": cpi["checked"], "to": cpi["rows"][-1]["date"],
             "averages": [{"years": n, "rate": round((index[-1] / index[-1 - 4 * n]) ** (1 / n) - 1, 4)} for n in (10, 20, 30)],
         },
+        "rules": rules(),
         "act_rent_limit_source": "https://www.act.gov.au/housing-planning-and-property/renting/during-a-tenancy",
     }

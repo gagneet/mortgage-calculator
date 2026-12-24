@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app.calculations.ledger import spread, spread_by
 from app.calculations.loan import monthly_payment
 from app.calculations.property import land_tax_cents
+from app.calculations.reference import rules
 from app.calculations.tax import gain_tax
 from app.calculations.value import value_path
 from app.models.property import AnalysisRequest
@@ -356,6 +357,47 @@ def check_regular_payment():
         assert chosen["loan"]["paid_off"] == ten["date"], loan
 
 
+def check_reality():
+    """One ordinary year at today's figures: checked by hand, by state, and with nothing growing."""
+    loan = {"amount_cents": 48_000_000, "statement": {"opened": "2026-07-10", "opening_cents": 46_000_000, "rows": []}, "repayment_mode": "hold", "repayment_cents": 300_000}
+    owned = {"loan": loan, "as_of": "2026-07-20", "tax": {"tax_rate": 0.32}, "income": {"weekly_rent_cents": 55_000, "rent_changes": [{"date": "2025-09-01", "weekly_cents": 60_000}]}}
+    now = run(**owned)["reality"]
+    assert (now["weekly_rent_cents"], now["rent_cents"], now["balance_cents"], now["interest_cents"]) == (60_000, 3_120_000, 46_000_000, 2_760_000)
+    assert now["repayment_cents"] == 300_000 and now["principal_cents"] == 3_600_000 - 2_760_000
+    assert now["total_costs_cents"] == sum(c["cents"] for c in now["costs"]) and now["cash_cents"] == 3_120_000 - now["total_costs_cents"] - 3_600_000
+    assert now["taxable_cents"] == 3_120_000 - now["total_costs_cents"] - 2_760_000 and now["tax_cents"] == round(now["taxable_cents"] * 0.32)
+    assert now["needed_cents"] == monthly_payment(46_000_000, 0.06, now["months_left"]) and now["tested_rate"] == 0.09
+    # The rent that breaks even really does, after the manager's share.
+    even = run(**owned | {"income": {"weekly_rent_cents": now["rent_to_break_even_cents"]}})["reality"]
+    assert abs(even["cash_cents"]) < 100
+    # No growth setting moves any of it.
+    grown = run(**owned | {"cost_growth_rate": 0.1, "sale": {"inflation_rate": 0.09}, "income": owned["income"] | {"growth_rate": 0.1}})["reality"]
+    assert grown == now
+    # The ACT limit is 110% of the index, a year after the last rise, with eight weeks' notice.
+    index = rules()["canberra_rents"]["yearly_change"]
+    rise = now["rent_rise"]
+    assert (rise["since"], rise["allowed_from"], rise["cap_rate"]) == ("2025-09-01", "2026-09-14", round(index * 1.1, 5))  # notice given today
+    assert rise["most_cents"] == round(60_000 * rise["cap_rate"])
+    later = run(**owned | {"income": {"weekly_rent_cents": 55_000, "rent_changes": [{"date": "2026-06-01", "weekly_cents": 60_000}]}})["reality"]["rent_rise"]
+    assert (later["allowed_from"], later["notice_by"]) == ("2027-06-01", "2027-04-06")
+    territory = run(**owned | {"property": {"state": "NT"}, "income": {"weekly_rent_cents": 55_000, "rent_changes": [{"date": "2026-06-01", "weekly_cents": 60_000}]}})["reality"]["rent_rise"]
+    assert (territory["allowed_from"], territory["cap_rate"]) == ("2026-12-01", None)
+    # Someone buying now: an established home's loss waits, and a new one's doesn't.
+    buying = {"purchase": {"settlement_date": "2026-12-24", "contract_date": "2026-12-24"}, "loan": {"start_date": "2027-01-24"}, "as_of": "2026-12-24", "tax": {"tax_rate": 0.32}}
+    old, new = run(**buying)["reality"], run(**buying | {"purchase": buying["purchase"] | {"new_build": True}})["reality"]
+    assert old["losses_wait"] and old["tax_cents"] == 0 and old["rent_rise"]["allowed_from"] is None
+    assert not new["losses_wait"] and new["tax_cents"] < 0 and old["cash_cents"] == new["cash_cents"]
+    # The latest real amount is used for a cost, and a once-only bill isn't.
+    line = {"id": "strata", "label": "Strata", "amount_cents": 100_000, "times_a_year": 4}
+    def strata(**more) -> int:
+        return next(c["cents"] for c in run(**owned | {"cost_lines": [line | more]})["reality"]["costs"] if c["id"] == "strata")
+    assert strata() == 100_000 and strata(actuals={2025: 110_000, 2026: 120_000}) == 120_000
+    assert strata(changes=[{"date": "2026-07-01", "amount_cents": 500_000, "times_a_year": 4}, {"date": "2027-07-01", "amount_cents": 900_000}]) == 500_000
+    bills = [{"date": day, "amount_cents": 30_000} for day in ("2025-07-01", "2025-10-01", "2026-01-01", "2026-04-01", "2026-07-01")]
+    assert strata(bills=[*bills, {"date": "2026-05-01", "amount_cents": 99_000, "one_off": True}]) == 120_000
+    assert run(loan={"amount_cents": 0}, as_of="2026-07-20")["reality"]["repayment_cents"] == 0
+
+
 def check_tax_rate():
     """A tax rate can stand in for income, for one owner or for each."""
     tax = {"other_income_cents": 0, "tax_rate": 0.32}
@@ -478,6 +520,7 @@ if __name__ == "__main__":
     check_finish_in()
     check_standing()
     check_regular_payment()
+    check_reality()
     check_tax_rate()
     check_values()
     check_buying()
