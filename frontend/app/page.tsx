@@ -6,7 +6,8 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
+import DataControls from "@/components/DataControls";
 import InputPanel from "@/components/InputPanel";
 import ScenarioBar from "@/components/ScenarioBar";
 import CompareView from "@/components/views/CompareView";
@@ -22,7 +23,7 @@ import { analyse, ApiError, exportWorkbook, getOptions, type Analysis, type Anal
 import { newInputs, startingInputs } from "@/lib/defaults";
 import { download } from "@/lib/export";
 import { dollars } from "@/lib/format";
-import { load, newId, parse, save, store, stored, type Scenario } from "@/lib/scenarios";
+import { clearAll, load, newId, parseFile, restoreAll, save, store, stored, type Scenario } from "@/lib/scenarios";
 
 const VIEWS = { reality: "Reality check", "what-if": "Pay it off sooner", overview: "Overview", costs: "Costs", loan: "Loan", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
 type View = keyof typeof VIEWS;
@@ -50,6 +51,10 @@ function Calculator() {
   const [details, setDetails] = useState(false);
   // A new number rebuilds the input panel, so half-typed text from another property can't stay behind.
   const [form, setForm] = useState(0);
+  const [refreshed, setRefreshed] = useState(0);
+  // What the last reset removed, and the example that took its place.
+  const [removed, setRemoved] = useState<{ scenarios: Scenario[]; currentId: string; kept: Record<string, string>; example: Scenario } | null>(null);
+  const [resets, setResets] = useState(0);
 
   const asked = useSearchParams().get("view");
   const view: View = asked && asked in VIEWS ? (asked as View) : "reality";
@@ -95,7 +100,7 @@ function Calculator() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [inputs]);
+  }, [inputs, refreshed]);
 
   // Save half a second after the last change, and at once when the page is left.
   useEffect(() => {
@@ -137,10 +142,32 @@ function Calculator() {
     setTaxYear(null);
     setSellYear(null);
   };
-  const add = (scenario: Scenario) => {
+  const add = (...more: Scenario[]) => {
     setDeleted(null);
-    setScenarios((list) => [...list, scenario]);
-    open(scenario.id);
+    setScenarios((list) => [...list, ...more]);
+    open(more[0].id);
+  };
+  const refresh = async () => {
+    setOptions(await getOptions());
+    setRefreshed((n) => n + 1);
+  };
+  const reset = () => {
+    if (!options) return;
+    const example = fresh(options, "My property");
+    setRemoved({ scenarios, currentId, kept: clearAll(), example });
+    setDeleted(null);
+    setScenarios([example]);
+    open(example.id);
+    setResets((n) => n + 1);
+  };
+  const undoReset = () => {
+    if (!removed) return;
+    restoreAll(removed.kept);
+    // Anything entered since the reset stays. The untouched example goes.
+    setScenarios([...removed.scenarios, ...scenarios.filter((each) => each.id !== removed.example.id || each.savedAt !== removed.example.savedAt)]);
+    open(removed.currentId);
+    setRemoved(null);
+    setResets((n) => n + 1);
   };
   const remove = () => {
     if (!current || !options) return;
@@ -188,7 +215,7 @@ function Calculator() {
               onReset={() => { edit({ inputs: newInputs(options) }); setForm((n) => n + 1); }}
               onImport={(text) => {
                 try {
-                  add(parse(text, startingInputs(options)));
+                  add(...parseFile(text, startingInputs(options)));
                   return null;
                 } catch (reason) {
                   return reason instanceof Error ? reason.message : "This file can't be read.";
@@ -236,7 +263,7 @@ function Calculator() {
         </nav>
         {error && <p role="alert" className="mb-8 border-l-4 border-manor bg-white px-4 py-3">{error.message}{analysis && " The figures below are from before that change."}</p>}
         {analysis && inputs && reportYear !== undefined && saleYear !== undefined && (
-          <>
+          <Fragment key={resets}>
             {view === "reality" && options && <RealityView key={currentId} options={options} analysis={analysis} inputs={inputs} onChange={setInputs} onDetails={openDetails} />}
             {view === "overview" && <Overview analysis={analysis} inputs={inputs} year={ownedYear} onYear={setOwnedYear} />}
             {view === "costs" && <CostsView analysis={analysis} inputs={inputs} onChange={setInputs} year={reportYear} onYear={setTaxYear} />}
@@ -246,8 +273,9 @@ function Calculator() {
             {view === "selling" && <SellingView analysis={analysis} year={saleYear} onYear={setSellYear} />}
             {view === "track" && <TrackView key={currentId} inputs={inputs} onChange={setInputs} />}
             {view === "compare" && <CompareView key={currentId} scenarios={scenarios} analysis={analysis} inputs={inputs} onDuplicateDeposit={copyWithDeposit} />}
-          </>
+          </Fragment>
         )}
+        {options && scenarios.length > 0 && <DataControls scenarios={scenarios} onRefresh={refresh} onReset={reset} onUndo={removed && undoReset} />}
       </main>
 
       <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 bg-wattle px-5 py-2 text-ink lg:hidden">

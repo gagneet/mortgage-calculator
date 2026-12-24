@@ -13,7 +13,8 @@ export interface Scenario {
   inputs: AnalysisRequest;
 }
 
-const KEY = "property-calculator.v1";
+const PREFIX = "property-calculator.";
+const KEY = `${PREFIX}v1`;
 const MAX_FILE = 5_000_000;
 
 /** Read a stored value. Gives the fallback when storage is empty, blocked or corrupt. */
@@ -91,6 +92,38 @@ export function load(defaults: AnalysisRequest): Scenario[] {
 
 /** Save every property. False when storage is blocked or full. */
 export const save = (list: Scenario[]): boolean => store(KEY, list);
+
+/** Remove everything this page keeps in the browser: properties, refinance offers, the deposit plan and column choices. Returns it for an undo. */
+export function clearAll(): Record<string, string> {
+  try {
+    const kept = Object.fromEntries(Object.keys(localStorage).filter((key) => key.startsWith(PREFIX)).map((key) => [key, localStorage.getItem(key)!]));
+    for (const key of Object.keys(kept)) localStorage.removeItem(key);
+    return kept;
+  } catch {
+    return {};
+  }
+}
+
+/** Put back what clearAll() removed. */
+export function restoreAll(kept: Record<string, string>): void {
+  try {
+    for (const [key, text] of Object.entries(kept)) localStorage.setItem(key, text);
+  } catch {
+    // Storage is blocked, so there was nothing to bring back.
+  }
+}
+
+/** Read an exported property, or a backup with several. All of them have to be readable. */
+export function parseFile(text: string, defaults: AnalysisRequest): Scenario[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    raw = null;
+  }
+  if (!Array.isArray(raw) || !raw.length) return [parse(text, defaults)];
+  return raw.map((each) => parse(JSON.stringify(each), defaults));
+}
 
 /** Read an exported file. Throws a message to show the user. */
 export function parse(text: string, defaults: AnalysisRequest): Scenario {

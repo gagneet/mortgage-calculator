@@ -110,7 +110,7 @@ Backend, `backend/app/`:
 Frontend, `frontend/`:
 
 - `app/page.tsx`: saved properties, recalculation and the views, chosen by `?view=`. No amounts go in the address.
-- `components/InputPanel.tsx` with `LoanInputs`, `CostInputs`, `TaxInputs`, built from the controls in `Fields.tsx`.
+- `components/DataControls.tsx`: refresh and reset, at the foot of every view. `components/InputPanel.tsx` with `LoanInputs`, `CostInputs`, `TaxInputs`, built from the controls in `Fields.tsx`.
 - `components/views/`: one file a view. `ReportTable.tsx` draws every table from the columns in `lib/columns.ts`.
 - `lib/api.ts`: types and fetch. `lib/scenarios.ts`: browser storage and files. `lib/paste.ts`: reads pasted numbers,
   bills, statements and depreciation reports. `lib/format.ts`: cents to dollars. `lib/settlement.ts`: checks a

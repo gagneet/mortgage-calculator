@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { analyse, ApiError, type Analysis, type AnalysisRequest } from "@/lib/api";
 import { addMonths, today } from "@/lib/dates";
 import { dollars, duration, monthName, percent } from "@/lib/format";
-import { interestFromNow, monthsFromNow, NO_TRIAL, taxShare, withTrial, type Trial } from "@/lib/whatif";
+import { againstNow, interestFromNow, monthsFromNow, NO_TRIAL, taxShare, withTrial, type Trial } from "@/lib/whatif";
 import { DateBox, EditableTable, NumberBox, NumberField, RateField } from "../Fields";
 import FinishIn from "./FinishIn";
 
@@ -31,31 +31,35 @@ export default function WhatIfView({ analysis, inputs }: { analysis: Analysis; i
   const [extra, setExtra] = useState(50_000);
   const [shift, setShift] = useState(0);
   const [trial, setTrial] = useState<Trial>(NO_TRIAL);
-  const [tried, setTried] = useState<{ of: AnalysisRequest; result: Analysis } | null>(null);
+  const [tried, setTried] = useState<{ of: AnalysisRequest; result: Analysis; unchanged: Analysis | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [homeRate, setHomeRate] = useState(0);
   const { as_of: now, loan, reality } = analysis;
   const paying = reality.repayment_cents;
 
-  const request = useMemo(() => withTrial(inputs, {
-    ...trial,
-    rates: [...(shift ? [{ date: today(), rate: Math.max(0, Math.round((now.annual_rate + shift) * 1e6) / 1e6) }] : []), ...trial.rates],
-    pay_cents: goal === "extra" ? paying + extra : 0,
-  }, today()), [inputs, trial, shift, goal, extra, paying, now.annual_rate]);
-  const changed = goal === "extra" || shift !== 0 || trial.rates.length > 0 || trial.once_cents > 0;
+  const newRate = shift !== 0 || trial.rates.length > 0;
+  // The plan, and the same rates with nothing else changed. A saving is the difference between the two.
+  const [request, alone] = useMemo(() => {
+    const rates = [...(shift ? [{ date: today(), rate: Math.max(0, Math.round((now.annual_rate + shift) * 1e6) / 1e6) }] : []), ...trial.rates];
+    return [
+      withTrial(inputs, { ...trial, rates, pay_cents: goal === "extra" ? paying + extra : 0 }, today()),
+      rates.length ? withTrial(inputs, { ...NO_TRIAL, rates }, today()) : null,
+    ];
+  }, [inputs, trial, shift, goal, extra, paying, now.annual_rate]);
+  const changed = goal === "extra" || newRate || trial.once_cents > 0;
 
   useEffect(() => {
     if (!changed) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      analyse(request, controller.signal)
-        .then((result) => { setTried({ of: request, result }); setProblem(null); })
+      Promise.all([analyse(request, controller.signal), alone && analyse(alone, controller.signal)])
+        .then(([result, unchanged]) => { setTried({ of: request, result, unchanged }); setProblem(null); })
         .catch((reason) => {
           if (!(reason instanceof DOMException && reason.name === "AbortError")) setProblem(reason instanceof ApiError ? reason.message : "Something went wrong. Try again.");
         });
     }, 120);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [request, changed]);
+  }, [request, alone, changed]);
 
   if (!loan.paid_off || !analysis.finish_in.length) {
     return (
@@ -68,17 +72,19 @@ export default function WhatIfView({ analysis, inputs }: { analysis: Analysis; i
 
   const shown = changed && tried ? tried.result : analysis;
   const waiting = changed && tried?.of !== request;
-  const rows = shown.finish_in.length ? shown.finish_in : analysis.finish_in;
+  const unchanged = (changed && tried?.unchanged) || analysis;
+  const rows = againstNow(shown.finish_in.length ? shown.finish_in : analysis.finish_in, paying, interestFromNow(unchanged));
   const row = rows.find((each) => each.years === years) ?? rows[rows.length - 1];
   const pays = goal === "date" ? row.monthly_cents : paying + extra;
   const ends = goal === "date" ? row.date : shown.loan.paid_off!;
   const months = goal === "date" ? row.years * 12 : monthsFromNow(shown);
   const interest = goal === "date" ? row.interest_cents : interestFromNow(shown);
-  const usual = monthsFromNow(analysis);
-  const saved = interestFromNow(analysis) - interest;
+  const usual = monthsFromNow(unchanged);
+  const saved = interestFromNow(unchanged) - interest;
   const share = taxShare(analysis);
   const rented = inputs.income.weekly_rent_cents > 0;
   const more = pays - paying;
+  const low = goal === "extra" && !shown.reality.interest_only && shown.reality.needed_cents > pays;
   const here = now.annual_rate * 100_000;
   const setRate = (index: number, change: Partial<Trial["rates"][number]>) => setTrial({ ...trial, rates: trial.rates.map((each, i) => (i === index ? { ...each, ...change } : each)) });
 
@@ -109,13 +115,13 @@ export default function WhatIfView({ analysis, inputs }: { analysis: Analysis; i
           <p className="mt-4 max-w-[60ch] text-lg">
             {goal === "date"
               ? more > 0 ? <>That&apos;s <strong>{upTo(more)} more</strong> than {now.started ? `the ${dollars(paying)} you pay now` : `the minimum of ${dollars(paying)}`}, or {upTo((more * 12) / 52)} a week.</> : <>{now.started ? "You already pay" : "The minimum is"} {dollars(paying)}, which is enough.</>
-              : <>You&apos;d pay {dollars(pays)} a month.</>}
-            {saved > 0 && <> You&apos;d save <strong>{dollars(saved)}</strong> in interest{rented && share > 0 && `, or about ${dollars(saved * (1 - share))} after losing the tax deduction at ${percent(share, 0)}`}.</>}
-            {saved < 0 && <> You&apos;d still pay {dollars(-saved)} more interest than today&apos;s plan, because of the rate you chose.</>}
+              : low ? <>You&apos;d start on {dollars(pays)} a month, but the loan needs about {dollars(shown.reality.needed_cents)}, so expect the minimum to go up.</> : <>You&apos;d pay {dollars(pays)} a month.</>}
+            {saved > 0 && <> You&apos;d save <strong>{dollars(saved)}</strong> in interest{newRate && " compared with changing nothing at the same rate"}{rented && share > 0 && `, or about ${dollars(saved * (1 - share))} after losing the tax deduction at ${percent(share, 0)}`}.</>}
+            {saved < 0 && <> You&apos;d still pay {dollars(-saved)} more interest than if you change nothing.</>}
           </p>
           <div className="mt-8 max-w-3xl space-y-4">
             <Line label="Your plan" months={months} longest={Math.max(months, usual)} date={monthName(ends)} strong />
-            <Line label={now.started ? "If you change nothing" : "Paying the minimum"} months={usual} longest={Math.max(months, usual)} date={monthName(loan.paid_off)} />
+            <Line label={now.started ? "If you change nothing" : "Paying the minimum"} months={usual} longest={Math.max(months, usual)} date={monthName(unchanged.loan.paid_off ?? loan.paid_off)} />
           </div>
         </div>
         {problem && <p role="alert" className="max-w-[62ch] border-l-4 border-manor bg-white px-4 py-3">{problem}</p>}
