@@ -97,7 +97,8 @@ def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, start
         return None
     balance, rate = row["closing_cents"], row["annual_rate"]
     pay = (row["chosen_cents"] if row["actual"] else row["paying_cents"]) or row["paying_cents"]
-    planned = parts[0]["scheduled"][now]["closing_cents"]
+    scheduled = parts[0]["scheduled"]
+    planned = scheduled[now]["closing_cents"] if now < len(scheduled) else 0  # rounding clears a tiny loan early
     end = due_dates(loan["start_date"], LONGEST)
     lasts, before = _run_down(balance, pay, rate), _run_down(planned, pay, rate)
     owed = float(balance)

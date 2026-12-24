@@ -244,7 +244,7 @@ def amortise(
             "by_june_cents": by_june if june >= previous else 0,
             "required_cents": round(opening * rate / 12) if interest_only else required,
             "paying_cents": (interest if interest_only else paying) + extra_monthly_cents,
-            "chosen_cents": chosen + extra_monthly_cents if not fact else chosen,
+            "chosen_cents": chosen if fact else (interest if interest_only else paying) + extra_monthly_cents,
             "closing_cents": balance,
             "offset_cents": offset,
             "instalments": instalments,

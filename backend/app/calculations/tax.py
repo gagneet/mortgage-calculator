@@ -116,7 +116,8 @@ def gain_tax(
 
     `discount_gain` is the gain before the 50% discount. `indexed_gain` is the gain from 1 July 2027 after
     indexation, which is taxed at 30% or more. A capital loss in one part reduces the other.
-    With a `rate`, the whole gain is taxed at it, or at the minimum when that is more.
+    With a `rate`, the whole gain is taxed at it. The 30% minimum is income tax, so Medicare comes on top of it, as it does
+    when tax is worked out from income.
     """
     if indexed_gain < 0 or discount_gain < 0:
         both = discount_gain + indexed_gain

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from app.calculations.ledger import spread, spread_by
 from app.calculations.loan import monthly_payment
 from app.calculations.property import land_tax_cents
+from app.calculations.tax import gain_tax
 from app.calculations.value import value_path
 from app.models.property import AnalysisRequest
 from app.routes.property import analyse_property
@@ -343,6 +344,11 @@ def check_tax_rate():
     # On a low rate, growth after July 2027 is still taxed at 30% or more.
     low = run(tax={"tax_rate": 0.17})["tax_years"][12]["sale"]
     assert low["tax_cents"] > low["taxable_gain_cents"] * 0.17
+    # The minimum is income tax, so Medicare is added to it: 32 cents on a 17% rate. A 47% rate is already above it.
+    assert [round(gain_tax(0, 0, 100_000, 2030, rate=rate)["tax"]) for rate in (0.17, 0.32, 0.47)] == [32_000, 32_000, 47_000]
+    # Without a rate, the same rule: the minimum tops up income tax and Medicare is separate.
+    worked = gain_tax(4_000_000, 0, 100_000, 2030)["tax"]
+    assert abs(worked - 32_000) <= 1, worked
 
 
 def check_values():
