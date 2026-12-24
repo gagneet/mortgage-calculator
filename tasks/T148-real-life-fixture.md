@@ -18,4 +18,5 @@ One made-up property in `fixtures/`, never real data, with:
 
 ## Implementation
 1. Generate the rows with a small script in the fixture folder so the figures are reproducible. Use round, obviously invented amounts.
-2. Mark the checks that depend on T136 to T145 as expected failures now, and remove the marks as each task lands.
+2. These must pass when T135 merges, and may never be marked as expected failures: the minimum at each rate change, the closing balances, and projected interest against the statement.
+3. Mark only the checks that need a later task, and name it in the mark: a $0 year (T136), weekend dates and importing the file (T137), work included in the report (T138), changing levies (T140), rent by date (T141), two agents (T144) and owners' schedules (T145). A mark whose check starts to pass should fail the run, so none is left behind.
