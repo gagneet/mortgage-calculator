@@ -8,7 +8,6 @@ All money is integer cents. The dwelling defaults are indicative starting points
 overrides with their own notices; the land tax scales are the published ones (see LAND_TAX).
 """
 from bisect import bisect_left
-from bisect import bisect_left
 from datetime import date
 from typing import Callable, Mapping, Optional, Sequence
 
