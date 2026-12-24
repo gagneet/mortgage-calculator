@@ -7,6 +7,7 @@ A tested sketch for T101, T102, T106, T108, T114 and T115, which all change `amo
 | Same rows as today's `amortise`, 300 random loans using today's inputs | No differences |
 | `tests.test_engine` and `tests.test_tax` with this version swapped in | Pass |
 | Every reference figure in those tasks | Match |
+| Rate changes and lump sums set after the loan ends | Ignored, as today |
 | A 28-year workbook loan with daily interest, rate changes by date and lump sums | Same final month. Yearly interest and principal within $5, balance within $66 |
 
 Known gaps: dated redraws aren't capped (T102), the offset can't grow (T115), and a daily loan that runs its full term needs a check that it ends at zero (T106).
@@ -15,7 +16,6 @@ Known gaps: dated redraws aren't capped (T102), the offset can't grow (T115), an
 """Reference loan engine. Money is integer cents, rates are decimals."""
 import math
 from bisect import bisect_right
-from datetime import date
 
 import numpy_financial as npf
 from dateutil.relativedelta import relativedelta
@@ -40,13 +40,14 @@ def amortise(amount_cents, annual_rate, term_months, start, rate_changes=(), ext
     def month_of(event):  # a dated event belongs to the first repayment on or after it
         return event["month"] if event.get("month") else sum(d < event["date"] for d in due) + 1
 
-    def day_of(event):
-        return event["date"] if event.get("date") else due[event["month"] - 1]
+    # An event after the last repayment has nothing to change.
+    rate_changes = [c for c in rate_changes if month_of(c) <= term_months]
+    lump_sums = [x for x in lump_sums if month_of(x) <= term_months]
 
     rates = {month_of(c): c["rate"] for c in rate_changes}
-    if len(rates) != len(list(rate_changes)) and interest_basis == "monthly":
+    if len(rates) != len(rate_changes) and interest_basis == "monthly":
         raise ValueError("Two rate changes fall in the same month")
-    steps = sorted((day_of(c) if c.get("date") else due[c["month"] - 2] if c["month"] > 1 else funded, c["rate"])
+    steps = sorted((c["date"] if c.get("date") else due[c["month"] - 2] if c["month"] > 1 else funded, c["rate"])
                    for c in rate_changes)
     step_days = [d for d, _ in steps]
 
@@ -64,7 +65,6 @@ def amortise(amount_cents, annual_rate, term_months, start, rate_changes=(), ext
     dated.sort()
 
     rate, balance, scheduled = annual_rate, amount_cents, amount_cents  # `scheduled`: the balance on required repayments only
-    amortising = term_months - interest_only_months
     required = monthly_payment(amount_cents, rate, term_months) if not interest_only_months else 0
     paying = max(required, repayment_cents)
     previous, rows = funded, []
