@@ -3,22 +3,54 @@
 The calculator works out what an Australian investment property costs or pays you, and what happens to its loan. It's at
 [mortgage.gagneet.com](https://mortgage.gagneet.com). The figures in this guide are made up.
 
-- [Start here](#start-here)
+- [Start here: the reality check](#start-here-the-reality-check)
+- [Pay it off sooner](#pay-it-off-sooner)
 - [Enter a loan you already have](#enter-a-loan-you-already-have)
 - [Your tax rate](#your-tax-rate)
-- [The views](#the-views)
-- [Try something with What if](#try-something-with-what-if)
+- [The full reports](#the-full-reports)
 - [Common questions](#common-questions)
 - [Save, share and export](#save-share-and-export)
 - [What it doesn't cover](#what-it-doesnt-cover)
 
-## Start here
+## Start here: the reality check
 
-1. Fill in the first six inputs: type of dwelling, state, price, weekly rent, loan amount and interest rate.
-2. Read the **Overview**. It says what the property costs or pays you each week.
-3. Open the other sections when you have better figures. Each one starts at a typical amount, so replace those with your own.
+![The reality check, with one sentence to fill in and the weekly cost below it](images/reality-check.png)
 
-On a phone, switch between **Inputs** and **Results** at the bottom of the screen.
+Fill in the blanks in the sentence. That's all it needs.
+
+- **Looking at a property:** new or established, the type of home, the state, price, rent, your deposit and the rate. The rate starts at the
+  Reserve Bank's average for new investment loans.
+- **Already own one:** when you bought it, what you paid, the rent, what you owe, the rate and what you pay a month.
+
+The page then says what it costs or pays you a week, before tax and after your tax return. Below that:
+
+| Line | What it's based on |
+|---|---|
+| Cash you need to buy | Your deposit, the state's stamp duty scale and typical fees |
+| What the loan costs or needs | The balance, the rate and the months left |
+| For each 0.25% the rate goes up | The same loan at the higher rate, and the test banks must use |
+| The rent rule | How often rent can rise in your state, the notice and, in the ACT, the most it can rise |
+| Rent that would cover everything | Every cost and repayment, with the manager's share of the rent |
+| Tax in an ordinary year | Your tax rate, without stamp duty and other once-only claims |
+
+**Nothing on this page grows.** Not the rent, the costs, the price or the rate. The rent rule shows the most the law allows, and none of it
+is counted. Costs marked "typical" are estimates until you enter the real ones under **All details**.
+
+It can differ from the Overview, which covers a real year of ownership with its empty weeks, once-only bills and growth.
+
+## Pay it off sooner
+
+![Pay it off sooner, with one slider and the monthly payment](images/pay-sooner.png)
+
+Choose what you know:
+
+- **I want it gone by a date:** move the slider to a number of years and read the monthly payment.
+- **I can pay a bit extra:** move it to an amount and read the finish date.
+
+The two bars compare your plan with changing nothing. "And if the rate moves?" repeats the answer at a higher or lower rate. Every finish date in one
+table, a lump sum, dated rate changes and a comparison with your home loan are folded away below.
+
+Years are counted from your next repayment. Nothing here changes your saved property.
 
 ## Enter a loan you already have
 
@@ -54,14 +86,15 @@ These are resident rates for 2026–27. Choose "Another rate" to type your own.
 A property loss saves tax at the rate of the income it removes. If a $30,000 loss takes someone from $140,000 to $110,000, only
 the first $5,000 saves 39%, and the rest saves 32%. "Work it out from income" handles that. A chosen rate doesn't.
 
-## The views
+## The full reports
+
+These use everything under All details, including any growth you choose there.
 
 | View | What it answers |
 |---|---|
 | Overview | What it costs a week, the cash to buy, and every year |
 | Costs | Where the money goes, by year and by month |
 | Loan | What you owe, what your payment does at today's rate, and what your extra payments have done |
-| What if | What changes if the rate, your payment or the finish date does |
 | Tax | The taxable result, depreciation and the tax for each owner |
 | Selling | What you'd have in hand after selling in any year |
 | Track | Your bank statement, checked line by line |
@@ -77,21 +110,6 @@ This part makes no guess about later rates. It takes the balance, rate and payme
 - the payment that finishes on time
 - how much your extra payments have taken off the balance, in dollars, time and interest.
 
-## Try something with What if
-
-![The What if view, with a lower rate and a higher payment](images/what-if.png)
-
-Nothing here changes your saved property or the other views.
-
-- **The rate changes to:** add one or more rates and dates, up or down.
-- **I pay each month, from now:** the minimum is paid when that's more.
-- **One extra payment now:** a single amount on top.
-- **Choose when to finish:** pick 6, 8, 10 or any number of years, and read the monthly payment, the extra and the interest saved.
-  Years are counted from your next repayment. **Try** puts that payment into the trial.
-- **Where does extra money save more?** Enter the rate on the loan for your own home to compare it with this one after tax.
-
-"Clear and go back to the facts" removes the trial.
-
 ## Common questions
 
 **Why would my minimum rise if the rate doesn't?**
@@ -104,7 +122,12 @@ smaller. They only shorten the loan if you keep paying more than the minimum. Th
 
 **Should extra money go on this loan or my home loan?**
 Interest on a rental property's loan is usually deductible, and interest on your own home isn't. So a dollar off the home loan often
-saves more, even at a lower rate. What if compares the two at your rates.
+saves more, even at a lower rate. "Pay it off sooner" compares the two at your rates.
+
+**How much can I put the rent up?**
+It depends on the state. All of them limit how often and set a notice period, and only the ACT limits the amount: 110% of the rise in Canberra
+rents since the last increase, unless the tenant or the tribunal agrees to more. The reality check shows the rule, the earliest date and the
+official page.
 
 **What's the difference between an offset and a redraw?**
 Both reduce the interest. Money in an offset stays yours. Money redrawn from an investment loan for private use makes part of its interest

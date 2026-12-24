@@ -1,12 +1,15 @@
 # Tasks
 
-Nothing is open. T101 to T153 are done, and their files are in [archive/](archive/).
+T154 and T155 are built on `feat/reality-check` and waiting to be merged. T101 to T153 are done, and their files are in [archive/](archive/).
+
+- [T154](T154-reality-check.md): a facts-only first screen, with as little to enter as possible.
+- [T155](T155-pay-it-off-sooner.md): one slider and one answer for paying the loan off sooner.
 
 - **T1xx files**: what was wrong, the tests, how it was built and, where it differs from the plan, "As built".
 - [archive/DESIGN.md](archive/DESIGN.md): the screens, and where every workbook table and column went.
 - [archive/ENGINE.md](archive/ENGINE.md): the reference code the loan changes started from. `backend/app/calculations/loan.py` is what runs.
 
-Put a new task in this folder as `T154-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
+Put a new task in this folder as `T156-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
 
 ## Every new input
 

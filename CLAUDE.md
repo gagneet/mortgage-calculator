@@ -102,6 +102,8 @@ Backend, `backend/app/`:
 - `calculations/returns.py`: `after_tax()`, by tax year: cash to buy, depreciation, tax for each owner, and selling.
 - `calculations/payoff.py`: `finish_in()`, what to pay to finish in a chosen number of years, and `standing()`, the loan today
   at today's rate.
+- `calculations/reality.py`: `reality()`, one ordinary year at today's rent, rate, costs and rules. `data/rules.json` holds the rent rules,
+  the lenders' test and the published rates.
 - `calculations/tracker.py` (statement), `refinance.py` (offers), `export.py` (Excel), `reference.py` with `data/*.json`.
 - `models/property.py`: request validation. `routes/property.py`: the five endpoints.
 
@@ -112,7 +114,8 @@ Frontend, `frontend/`:
 - `components/views/`: one file a view. `ReportTable.tsx` draws every table from the columns in `lib/columns.ts`.
 - `lib/api.ts`: types and fetch. `lib/scenarios.ts`: browser storage and files. `lib/paste.ts`: reads pasted numbers,
   bills, statements and depreciation reports. `lib/format.ts`: cents to dollars. `lib/settlement.ts`: checks a
-  settlement statement, which is saved with the property and never sent to the API. `lib/whatif.ts`: a trial on top of a copy.
+  settlement statement, which is saved with the property and never sent to the API. `lib/whatif.ts`: a trial on top of a copy. `lib/quick.ts`: the reality check's
+  few answers, kept in the ordinary saved property.
 
 The page recalculates 150 ms after any change through `POST /api/property/analyse`. The browser calls `/api`
 on its own origin: nginx proxies it in production and the rewrite in `next.config.ts` covers everything else
@@ -122,12 +125,15 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 
 - **Money is integer cents** in the API and engine, in fields named `*_cents`. Dollars exist only in
   `lib/format.ts`, `lib/paste.ts`, `Fields.tsx` and exported files. Unknown field names are rejected, so an old dollar payload fails with 422.
-- **Facts and guesses stay apart.** Future rates and payments the user is only trying go on the What if view, through `withTrial()`. That view
+- **Facts and guesses stay apart.** `reality()` never uses a growth rate, and `check_reality()` proves it. The law shows there as a limit, never
+  as income. Future rates and payments the user is only trying go on "Pay it off sooner" (`?view=what-if`), through `withTrial()`. That view
   never changes the saved property.
 - `tax_rate`, when set, replaces `other_income_cents` for that owner. New properties start with a rate, and saved ones keep their income.
 - Rates are decimals in the API (0.065) and percentages on screen. Months are 1-based.
 - The required repayment is set at the start and at each rate change, from the balance owed that day. Extras between
   changes don't alter it, so they shorten the loan. Never recalculate it from the reduced balance each month.
+- `data/rules.json` needs checking every quarter against the source beside each rule. A test fails after 200 days.
+- The first screen asks as little as it can. A new question there needs a very good reason; everything else goes under All details.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
   only. `tests/test_engine.py` pins the band edges.
 - `years` in the API are years of ownership, before tax. `tax_years` run July to June and are after tax. Don't mix them.
