@@ -185,6 +185,60 @@ def check_actuals():
     assert water(as_of="2025-05-01", forecast="actual_unfinished") == [10_000, 300_000, 300_000, 300_000]
 
 
+def check_bills():
+    """Bills land in the month they are due, a line can change or stop, and one-offs stay out of the forecast."""
+    regular = [{"date": "2025-07-16", "amount_cents": 160_000}, {"date": "2025-10-20", "amount_cents": 40_000}, {"date": "2026-01-31", "amount_cents": 40_000}]
+    base = {"id": "strata", "label": "Strata", "amount_cents": 120_000, "times_a_year": 4, "due_month": 8, "growth_rate": 0}
+
+    def strata(as_of: str = "2028-08-01", **more) -> tuple[list[int], dict]:
+        result = run(cost_lines=[base | more], as_of=as_of)
+        return [y["costs"]["strata_cents"] for y in result["tax_years"][1:5]], result["months"]
+
+    years, months = strata(bills=regular)
+    assert years == [120_000, 240_000, 240_000, 240_000]
+    assert {day[:7]: c for day, c, y in zip(months["start"], months["costs"]["strata_cents"], months["tax_year"]) if c and y == 2026} == {
+        "2025-07": 160_000, "2025-10": 40_000, "2026-01": 40_000}
+    assert strata(bills=[regular[0] | {"one_off": True}])[0] == [120_000, 280_000, 120_000, 120_000]
+    # In October 2025 the plan's November, February and May bills are still to come.
+    assert strata("2025-10-25", bills=regular[:2])[0] == [120_000, 290_000, 120_000, 120_000]
+    assert strata(changes=[{"date": "2026-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 120_000, 200_000, 200_000]
+    # A new amount isn't scaled by the bills before it.
+    assert strata(bills=regular, changes=[{"date": "2027-07-01", "amount_cents": 200_000, "times_a_year": 2}])[0] == [120_000, 240_000, 240_000, 200_000]
+    assert strata(end_date="2026-06-30")[0] == [120_000, 120_000, 0, 0]
+    # A bill due on 2 July is in the new tax year, though the month of ownership began in June.
+    assert strata(bills=[regular[0] | {"date": "2025-07-02"}])[0][:2] == [120_000, 160_000]
+    assert "both bills and a yearly amount for 2025-26" in refused(cost_lines=[base | {"bills": regular, "actuals": {2026: 1}}])
+    assert "before settlement" in refused(cost_lines=[base | {"bills": [regular[0] | {"date": "2024-06-01"}]}])
+
+
+def check_rent():
+    """Rent follows its payment dates and its dated changes."""
+    income = {"weekly_rent_cents": 50_000, "paid": "fortnightly", "vacancy_weeks": 2, "growth_rate": 0.1, "management_rate": 0.1,
+              "first_payment_date": "2025-07-02", "rent_changes": [{"date": "2025-09-10", "weekly_cents": 50_400}]}
+    bought = {"purchase": {"settlement_date": "2025-06-04", "first_rented_date": "2025-06-28"}, "loan": {"start_date": "2025-07-04"}, "as_of": "2025-06-04"}
+    years = run(income=income, **bought)["tax_years"]
+    assert [y["rent_cents"] for y in years[:2]] == [0, 2_616_800]
+    assert years[1]["costs"]["management_cents"] == 261_680
+    # A day earlier, the 27th payment lands on 30 June 2026.
+    early = income | {"first_payment_date": "2025-07-01", "rent_changes": [{"date": "2025-09-09", "weekly_cents": 50_400}]}
+    assert run(income=early, **bought)["tax_years"][1]["rent_cents"] == 2_616_800 + 100_800
+    # Growth waits for the anniversary, and empty weeks are for later years only.
+    assert years[2]["rent_cents"] == 6 * round(50_400 * 2 * 50 / 52) + 21 * round(55_440 * 2 * 50 / 52)
+    assert "same date" in refused(income={"rent_changes": income["rent_changes"] * 2})
+    monthly = run(income={"weekly_rent_cents": 52_000, "vacancy_weeks": 0, "growth_rate": 0, "first_payment_date": "2024-07-01"})["tax_years"]
+    assert [y["rent_cents"] for y in monthly[:2]] == [0, 12 * round(52_000 * 52 / 12)]
+
+
+def check_warning():
+    """The page can say when the lender's minimum will pass what is paid today."""
+    loan = {"amount_cents": 50_000_000, "repayment_mode": "hold", "repayment_cents": 320_000, "lump_sums": [{"month": 6, "amount_cents": 1_000_000}],
+            "rate_changes": [{"month": 13, "rate": 0.065}, {"month": 25, "rate": 0.075}]}
+    assert run(loan=loan, as_of="2026-01-10")["minimum_warning"] == {
+        "date": "2026-07-04", "annual_rate": 0.075, "required_cents": 337_696, "paying_cents": 320_000}
+    assert run(loan=loan, as_of="2025-01-10")["minimum_warning"] is None  # $3,075 is less than what is paid
+    assert run(loan=loan, as_of="2026-08-01")["minimum_warning"] is None  # it has already happened
+
+
 def check_values():
     """The value passes through each known one, and one function serves every report."""
     value = value_path(50_000_000, date(2026, 7, 1), [{"date": date(2027, 7, 1), "value_cents": 45_000_000}], 0.03, {})
@@ -276,6 +330,9 @@ if __name__ == "__main__":
     check_land_tax()
     check_costs()
     check_actuals()
+    check_bills()
+    check_rent()
+    check_warning()
     check_values()
     check_buying()
     check_tax()

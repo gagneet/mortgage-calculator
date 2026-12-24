@@ -80,6 +80,16 @@ def check_minimum():
     assert with_lumps({"month": 14, "amount_cents": -500_000})[24]["required_cents"] == 341_458
 
 
+def check_lenders_minimum():
+    """The lender's own figure wins from its date until the next rate change."""
+    changes = [{"month": 13, "rate": 0.065}, {"month": 25, "rate": 0.075}]
+    rows = reference(changes, minimums=[{"date": date(2025, 9, 4), "amount_cents": 320_000}])
+    plain = reference(changes)
+    assert [r["required_cents"] for r in rows[13:15]] == [plain[13]["required_cents"], 320_000] and rows[14]["payment_cents"] == 320_000
+    # The next rate change starts from the balance again, which is lower after ten larger repayments.
+    assert rows[24]["required_cents"] < plain[24]["required_cents"] and rows[25]["required_cents"] == rows[24]["required_cents"]
+
+
 def check_interest():
     """Daily interest, interest-only, offset and repayments more often than monthly."""
     daily = reference(interest_basis="daily", funded=DRAWN)
@@ -142,6 +152,9 @@ def check_statement():
     ghost = [*rows, {"date": date(2024, 9, 10), "type": "redraw", "amount_cents": 2_000_000}]
     seen = reconcile(50_000_000, DRAWN, 0.06, ghost)
     assert seen["ignored_redraws"] == [date(2024, 9, 10)] and sum(r["interest_differs"] for r in seen["rows"]) == 3
+    # A payment of the same size on that day explains it.
+    found = reconcile(50_000_000, DRAWN, 0.06, [*ghost, {"date": date(2024, 9, 10), "type": "extra", "amount_cents": 2_000_000}])
+    assert not found["ignored_redraws"] and not any(r["interest_differs"] for r in found["rows"])
     wrong = [{**rows[0], "balance_cents": 1}]
     assert reconcile(50_000_000, DRAWN, 0.06, wrong)["rows"][0]["balance_differs"]
     bounced = [*rows, {"date": rows[-1]["date"], "type": "dishonour", "amount_cents": rows[-1]["amount_cents"]}]
@@ -174,6 +187,7 @@ def check_statement():
 if __name__ == "__main__":
     check_repayments()
     check_minimum()
+    check_lenders_minimum()
     check_interest()
     check_dates()
     check_statement()

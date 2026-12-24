@@ -29,6 +29,11 @@ export interface LumpSum {
   date: string;
   amount_cents: number;
 }
+/** The minimum repayment the lender has told the owner, from its first due date. */
+export interface Minimum {
+  date: string;
+  amount_cents: number;
+}
 /** Kinds of line on a loan statement. */
 export type RowType = "interest" | "repayment" | "extra" | "redraw" | "dishonour" | "fee" | "rate_change";
 /** One line of the bank's loan statement. */
@@ -67,6 +72,7 @@ export interface Loan {
   offset_monthly_cents: number;
   rate_changes: RateChange[];
   lump_sums: LumpSum[];
+  minimums: Minimum[];
   statement: Statement | null;
   /** Interest on the bank's yearly summary. */
   bank_interest: Actuals;
@@ -77,6 +83,20 @@ export type Actuals = Record<string, number>;
 
 /** What later years follow: the latest whole year's real amount, the plan, or any latest real amount. */
 export type Forecast = "actual" | "planned" | "actual_unfinished";
+
+/** One real bill, on the day it is due. A one-off never changes the forecast. */
+export interface Bill {
+  date: string;
+  amount_cents: number;
+  note: string;
+  one_off: boolean;
+}
+/** A new yearly amount from a day. */
+export interface CostChange {
+  date: string;
+  amount_cents: number;
+  times_a_year: CostLine["times_a_year"];
+}
 
 /** A named cost. The amount is for a whole year, however many bills it is paid in. */
 export interface CostLine {
@@ -89,6 +109,9 @@ export interface CostLine {
   grows_from_year: number;
   actuals: Actuals;
   forecast: Forecast;
+  bills: Bill[];
+  changes: CostChange[];
+  end_date: string | null;
 }
 
 /** One line of a quantity surveyor's report. */
@@ -120,6 +143,8 @@ export interface AnalysisRequest {
     forecast: Forecast;
     other_rents: { label: string; weekly_cents: number; actuals: Actuals }[];
     paid: "weekly" | "fortnightly" | "monthly";
+    rent_changes: { date: string; weekly_cents: number }[];
+    first_payment_date: string | null;
     vacancy_weeks: number;
     management_rate: number;
     letting_fee_weeks: number;
@@ -277,6 +302,8 @@ export interface Analysis {
   yields: { gross: number; net: number };
   break_even_tax_year: number | null;
   as_of: { date: string; started: boolean; loan_year: number; month: number; tax_year: number; balance_cents: number; annual_rate: number };
+  /** The first repayment in the next year where the lender's minimum passes what is paid today. */
+  minimum_warning: { date: string; annual_rate: number; required_cents: number; paying_cents: number } | null;
   stress: { annual_rate: number; monthly_payment_cents: number; interest_only_payment_cents: number | null; annual_cash_flow_cents: number }[];
   years: Year[];
   months: Months;

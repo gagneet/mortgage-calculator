@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Optional, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.calculations.ledger import tax_year
 from app.calculations.loan import due_dates, month_before, month_of
 
 Cents = Annotated[int, Field(ge=0, le=100_000_000_000)]  # up to $1 billion
@@ -48,6 +49,13 @@ class LumpSum(Event):
     """A one-off payment, or a redraw when negative."""
 
     amount_cents: int = Field(ge=-100_000_000_000, le=100_000_000_000)
+
+
+class Minimum(Strict):
+    """The minimum repayment the lender has told the owner, from its first due date."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    amount_cents: Annotated[Cents, Field(gt=0)]
 
 
 class StatementRow(Strict):
@@ -135,6 +143,7 @@ class Loan(Strict):
     offset_monthly_cents: Cents = 0
     rate_changes: list[RateChange] = Field(default_factory=list, max_length=50)
     lump_sums: list[LumpSum] = Field(default_factory=list, max_length=100)
+    minimums: list[Minimum] = Field(default_factory=list, max_length=50, description="The lender's own minimums, used in place of the estimate")
     statement: Optional[Statement] = None
     bank_interest: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the interest on the bank's yearly summary")
 
@@ -172,6 +181,13 @@ class Rent(Strict):
     forecast: Forecast = "actual"
 
 
+class RentChange(Strict):
+    """A new weekly rent from a day."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    weekly_cents: Cents
+
+
 class Income(Strict):
     """Rent before vacancies and the manager's share of what is collected."""
 
@@ -180,11 +196,20 @@ class Income(Strict):
     forecast: Forecast = "actual"
     other_rents: list[Rent] = Field(default_factory=list, max_length=10)
     paid: Literal["weekly", "fortnightly", "monthly"] = "monthly"
+    rent_changes: list[RentChange] = Field(default_factory=list, max_length=60, description="Growth then starts from the last one")
+    first_payment_date: Optional[date] = Field(None, ge=date(1980, 1, 1), le=date(2250, 1, 1), description="Defaults to when it is first available to rent")
     letting_fee_weeks: float = Field(0, ge=0, le=12, allow_inf_nan=False, description="Weeks of rent for each new tenant")
     new_tenant_every_years: int = Field(1, ge=1, le=40)
     vacancy_weeks: float = Field(2, ge=0, le=52, allow_inf_nan=False)
     management_rate: Rate = 0.07
     growth_rate: Growth = 0.03
+
+    @model_validator(mode="after")
+    def one_change_a_day(self) -> Self:
+        """Two rents can't start on one day."""
+        if len({c.date for c in self.rent_changes}) != len(self.rent_changes):
+            raise ValueError("Two rent changes have the same date")
+        return self
 
 
 class AnnualCosts(Strict):
@@ -195,6 +220,23 @@ class AnnualCosts(Strict):
     water_sewerage_cents: Cents
     insurance_cents: Cents
     maintenance_cents: Cents
+
+
+class Bill(Strict):
+    """One real bill, on the day it is due. A one-off never changes the forecast."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    amount_cents: Cents
+    note: str = Field("", max_length=80)
+    one_off: bool = False
+
+
+class CostChange(Strict):
+    """A new yearly amount from a day. Bills then fall in that month and evenly after it."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    amount_cents: Cents = Field(description="For a whole year")
+    times_a_year: Literal[1, 2, 4, 12, 26, 52] = 12
 
 
 class CostLine(Strict):
@@ -209,6 +251,19 @@ class CostLine(Strict):
     grows_from_year: int = Field(2, ge=2, le=40, description="First year of ownership that costs more")
     actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the amount really paid")
     forecast: Forecast = "actual"
+    bills: list[Bill] = Field(default_factory=list, max_length=300)
+    changes: list[CostChange] = Field(default_factory=list, max_length=30)
+    end_date: Optional[date] = Field(None, ge=date(1980, 1, 1), le=date(2250, 1, 1), description="The last day it is charged")
+
+    @model_validator(mode="after")
+    def bills_or_a_total(self) -> Self:
+        """A tax year has its bills or its total, not both, and one amount starts on a day."""
+        both = sorted({tax_year(b.date) for b in self.bills}.intersection(self.actuals))
+        if both:
+            raise ValueError(f"{self.label} has both bills and a yearly amount for {both[0] - 1}-{both[0] % 100:02}. Remove one of them")
+        if len({c.date for c in self.changes}) != len(self.changes):
+            raise ValueError(f"{self.label} has two new amounts on the same date")
+        return self
 
 
 RESERVED_COSTS = {"management", "letting", "land_tax", "bank_fees"}  # worked out, not entered
@@ -337,6 +392,11 @@ class AnalysisRequest(Strict):
             raise ValueError("Settlement must be on or before the first repayment")
         if bought.first_rented_date and bought.first_rented_date < settled:
             raise ValueError("The property can't be rented before settlement")
+        if self.income.first_payment_date and self.income.first_payment_date < settled:
+            raise ValueError("The first rent payment can't be before settlement")
+        for line in self.cost_lines or []:
+            if any(bill.date < settled for bill in line.bills):
+                raise ValueError(f"{line.label} has a bill dated before settlement. Put what you repaid the seller under Settlement adjustments")
         days = [v.date for v in self.property.valuations]
         if len(set(days)) != len(days) or any(day <= settled for day in days):
             raise ValueError("Known values need different dates, all after settlement")

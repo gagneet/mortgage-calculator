@@ -115,7 +115,7 @@ def work_in_report():
 def changing_levies():
     """Half-yearly levies become quarterly, with two special levies."""
     strata = CASE["request"]["cost_lines"][0] | {
-        "changes": [{"from": "2025-07-01", "amount_cents": 420_000, "times_a_year": 4}],
+        "changes": [{"date": "2025-07-01", "amount_cents": 420_000, "times_a_year": 4}],
         "bills": [{"date": "2025-02-10", "amount_cents": 150_000, "note": "Lift", "one_off": True}, {"date": "2025-11-20", "amount_cents": 90_000, "note": "Paint", "one_off": True}]}
     years = by_year(run(cost_lines=[strata, CASE["request"]["cost_lines"][1]]))
     assert [years[y]["costs"]["strata_cents"] for y in (2025, 2026, 2027)] == [510_000, 510_000, 420_000]
@@ -151,8 +151,8 @@ if __name__ == "__main__":
     weekend_dates()
     zero_year()
     work_in_report()
-    pending("T140", changing_levies)
-    pending("T141", rent_by_date)
+    changing_levies()
+    rent_by_date()
     pending("T144", two_agents)
     pending("T145", owners_reports)
     print("real-life checks passed")

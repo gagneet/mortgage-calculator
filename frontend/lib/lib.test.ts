@@ -11,7 +11,7 @@ import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQu
 import { startingInputs } from "./defaults";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
-import { parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
+import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
 import { savingsPlan } from "./savings";
 import { load, migrate, parse, save } from "./scenarios";
 
@@ -76,6 +76,17 @@ describe("pasting", () => {
 });
 
 const real = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/real_life.json", import.meta.url), "utf8"));
+
+describe("bills", () => {
+  it("reads a date, an amount and a note", () => {
+    const { rows, problems } = parseBills("Due\tAmount\tNote\n20/10/2025\t400\tLevy\n16/07/2025\t$1,600\tSpecial levy\nsoon\t5");
+    expect(rows).toEqual([
+      { date: "2025-07-16", amount_cents: 160_000, note: "Special levy", one_off: true },
+      { date: "2025-10-20", amount_cents: 40_000, note: "Levy", one_off: false },
+    ]);
+    expect(problems).toEqual(["soon 5"]);
+  });
+});
 
 describe("the bank's own file", () => {
   const file = (...lines: string[]) => parseStatement(['"Transaction Date","Description","Amount","Balance"', ...lines].join("\n"));

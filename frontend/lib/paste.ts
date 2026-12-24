@@ -2,7 +2,7 @@
 // Layer: frontend
 // Data flow: pasted text or CSV -> parseStatement(), parseDepreciation() -> preview
 // Related: frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx
-import type { DepreciationYear, RowType, StatementRow } from "./api";
+import type { Bill, DepreciationYear, RowType, StatementRow } from "./api";
 
 /** A typed number without its dollar sign, separators or percent sign. Null when it isn't one. */
 export function parseNumber(text: string, decimals = 2): number | null {
@@ -100,6 +100,23 @@ export function parseDepreciation(text: string): Parsed<DepreciationYear> {
     rows.push({ tax_year: year, diminishing_cents: diminishing, prime_cents: prime, building_cents: building });
   }
   return { rows: rows.sort((a, b) => a.tax_year - b.tax_year), problems };
+}
+
+/** Bills, one a line: the date, the amount and a note. "One-off" or "special" in the note marks it as one. */
+export function parseBills(text: string): Parsed<Bill> {
+  const rows: Bill[] = [];
+  const problems: string[] = [];
+  for (const [index, row] of cells(text).entries()) {
+    const date = parseDate(row[0]);
+    const cents = parseCents(row[1] ?? "");
+    if (!date || cents === null || cents < 0) {
+      if (index > 0 || date) problems.push(row.join(" ")); // the first line may be headings
+      continue;
+    }
+    const note = row.slice(2).filter(Boolean).join(" ").slice(0, 80);
+    rows.push({ date, amount_cents: cents, note, one_off: /one.?off|special/i.test(note) });
+  }
+  return { rows: rows.sort((a, b) => a.date.localeCompare(b.date)), problems };
 }
 
 const KINDS: [RegExp, RowType][] = [

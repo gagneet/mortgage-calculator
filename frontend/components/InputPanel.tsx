@@ -236,7 +236,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
           hint={property.state === "ACT" ? (
             <>
               The ACT limits rises to 110% of the rise in Canberra&apos;s rents index. <a className="underline" href={options.reference.act_rent_limit_source} target="_blank" rel="noreferrer">See the rule</a>.{" "}
-              <button type="button" className="underline" onClick={() => setIncome({ growth_rate: actLimit })}>Use 110% of your inflation rate, {percent(actLimit)}</button>
+              <button type="button" className="underline" onClick={() => setIncome({ growth_rate: actLimit })}>Use 110% of your inflation rate, {percent(actLimit)}</button>. That&apos;s the most it can rise, not what to expect.
             </>
           ) : undefined} />
         <RateField label="Cost growth each year" value={inputs.cost_growth_rate} onChange={(cost_growth_rate) => onChange({ ...inputs, cost_growth_rate })} max={10} step={0.1} slider typical={0.03} />

@@ -5,11 +5,12 @@
 "use client";
 
 import { useState } from "react";
-import type { AnalysisRequest, CostLine, Options } from "@/lib/api";
-import { quarterCents, quarters, taxYearOf, today, yearFromQuarter } from "@/lib/dates";
+import type { AnalysisRequest, Bill, CostChange, CostLine, Options } from "@/lib/api";
+import { addMonths, quarterCents, quarters, taxYearOf, today, yearFromQuarter } from "@/lib/dates";
 import { costLine, typicalCost } from "@/lib/defaults";
 import { dollars, dollarsAndCents, percent, taxYearName } from "@/lib/format";
-import { CheckField, EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
+import { parseBills } from "@/lib/paste";
+import { CheckField, DateBox, DateField, EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
 
 // Hidden until the user adds one. The pay cycle is how each usually arrives.
 const MORE_COSTS: [id: string, label: string, times: CostLine["times_a_year"]][] = [
@@ -27,16 +28,84 @@ interface Props {
   onChange: (inputs: AnalysisRequest) => void;
 }
 
-function CostRow({ line, typical, growth, onChange, onRemove }: {
-  line: CostLine; typical?: number; growth: number; onChange: (change: Partial<CostLine>) => void; onRemove: () => void;
+/** Real bills by date. A table to type in, and a box to paste several. */
+function Bills({ line, settled, onChange }: { line: CostLine; settled: string; onChange: (bills: Bill[]) => void }) {
+  const [text, setText] = useState("");
+  const read = parseBills(text);
+  const { bills } = line;
+  const set = (index: number, change: Partial<Bill>) => onChange(bills.map((bill, i) => (i === index ? { ...bill, ...change } : bill)));
+  const clash = (bill: Bill) => line.actuals[taxYearOf(bill.date)] !== undefined;
+  const early = read.rows.filter((bill) => bill.date < settled).length;
+  return (
+    <div className="space-y-2">
+      <EditableTable caption="Bills" head={["Due", "Amount", "Note", "One-off"]} rows={bills} max={300}
+        cells={(bill, index) => [
+          <DateBox key="d" label="Bill due" className="w-36" min={settled} value={bill.date} onChange={(date) => set(index, { date })} />,
+          <NumberBox key="a" label="Bill amount" className="w-24" cents limit={10_000_000} value={bill.amount_cents} onChange={(amount_cents) => set(index, { amount_cents })} />,
+          <input key="n" aria-label="Note" className="field-box w-24" maxLength={80} value={bill.note} onChange={(event) => set(index, { note: event.target.value })} />,
+          <label key="o" className="flex min-h-11 min-w-11 items-center justify-center">
+            <input type="checkbox" className="size-5 accent-wattle" aria-label="One-off" checked={bill.one_off} onChange={(event) => set(index, { one_off: event.target.checked })} />
+          </label>,
+        ]}
+        problem={(bill) => (clash(bill) ? `${taxYearName(taxYearOf(bill.date))} already has a yearly amount on the Costs view. Remove one of them.` : null)}
+        onRemove={(index) => onChange(bills.filter((_, i) => i !== index))}
+        addLabel="Add a bill"
+        onAdd={() => onChange([...bills, { date: today() < settled ? settled : today(), amount_cents: 0, note: "", one_off: false }])} />
+      <p className="hint">Once a tax year has ended, its bills replace the plan. A one-off, such as a special levy, is added to its year and never changes later ones.</p>
+      <label className="hint block">
+        Or paste bills: date, amount, note
+        <textarea rows={2} className="field-box mt-1 block w-full font-mono text-sm" value={text} placeholder={"16/07/2025\t1,600\tLevy"} onChange={(event) => setText(event.target.value)} />
+      </label>
+      {text.trim() && (
+        <div className="hint" role="status">
+          {read.rows.length} {read.rows.length === 1 ? "bill" : "bills"} found.{read.problems.length > 0 && ` Couldn't read: ${read.problems.slice(0, 2).join("; ")}.`}
+          {early > 0 && ` ${early} dated before settlement will be left out.`}
+          {read.rows.length > early && (
+            <button type="button" className="text-button block"
+              onClick={() => { onChange([...bills, ...read.rows.filter((bill) => bill.date >= settled)].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 300)); setText(""); }}>
+              Add these bills
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CostChanges({ line, settled, onChange }: { line: CostLine; settled: string; onChange: (changes: CostChange[]) => void }) {
+  const { changes } = line;
+  const set = (index: number, change: Partial<CostChange>) => onChange(changes.map((each, i) => (i === index ? { ...each, ...change } : each)));
+  return (
+    <EditableTable caption="New amounts from a date" head={["From", "A year", "Paid"]} rows={changes} max={30}
+      cells={(change, index) => [
+        <DateBox key="d" label="New amount from" className="w-36" min={settled} value={change.date} onChange={(date) => set(index, { date })} />,
+        <NumberBox key="a" label="New amount a year" className="w-24" cents limit={10_000_000} value={change.amount_cents} onChange={(amount_cents) => set(index, { amount_cents })} />,
+        <select key="t" aria-label="How often it is paid" className="field-box" value={change.times_a_year}
+          onChange={(event) => set(index, { times_a_year: Number(event.target.value) as CostChange["times_a_year"] })}>
+          {TIMES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>,
+      ]}
+      problem={(change, index) => (changes.some((each, i) => i !== index && each.date === change.date) ? "Two new amounts start on this date. Change one of them." : null)}
+      onRemove={(index) => onChange(changes.filter((_, i) => i !== index))}
+      addLabel="Add a new amount from a date"
+      onAdd={() => {
+        const last = changes[changes.length - 1];
+        onChange([...changes, { date: addMonths(last?.date ?? settled, 12), amount_cents: last?.amount_cents ?? line.amount_cents, times_a_year: last?.times_a_year ?? line.times_a_year }]);
+      }} />
+  );
+}
+
+function CostRow({ line, typical, growth, settled, onChange, onRemove }: {
+  line: CostLine; typical?: number; growth: number; settled: string; onChange: (change: Partial<CostLine>) => void; onRemove: () => void;
 }) {
   const real = Object.keys(line.actuals).length;
+  const known = [real && `${real} real ${real === 1 ? "amount" : "amounts"} on the Costs view`, line.bills.length && `${line.bills.length} ${line.bills.length === 1 ? "bill" : "bills"}`].filter(Boolean);
   return (
     <div className="space-y-2">
       <NumberField label={line.label} cents value={line.amount_cents} typical={typical} onChange={(amount_cents) => onChange({ amount_cents })} max={1_000_000}
-        hint={real ? `${real} real ${real === 1 ? "amount" : "amounts"} entered on the Costs view` : undefined} />
+        hint={known.length ? `Also entered: ${known.join(" and ")}` : undefined} />
       <details>
-        <summary className="hint cursor-pointer">When it&apos;s paid and how it grows</summary>
+        <summary className="hint cursor-pointer">Bills, when it&apos;s paid and how it grows</summary>
         <div className="space-y-4 border-l-2 border-white/30 pt-3 pl-3">
           <SelectField label="Paid" value={line.times_a_year} options={[...TIMES]} onChange={(times_a_year) => onChange({ times_a_year })} />
           {line.times_a_year < 12 && (
@@ -44,6 +113,9 @@ function CostRow({ line, typical, growth, onChange, onRemove }: {
           )}
           <RateField label="Growth each year" value={line.growth_rate ?? growth} min={-20} max={20} onChange={(growth_rate) => onChange({ growth_rate })} />
           <NumberField label="First year it costs more" value={line.grows_from_year} min={2} max={40} decimals={0} onChange={(grows_from_year) => onChange({ grows_from_year })} />
+          <CostChanges line={line} settled={settled} onChange={(changes) => onChange({ changes })} />
+          <DateField label="Stops after" optional value={line.end_date ?? ""} min={settled} onChange={(date) => onChange({ end_date: date || null })} />
+          <Bills line={line} settled={settled} onChange={(bills) => onChange({ bills })} />
           <button type="button" className="text-button" onClick={onRemove}>Remove {line.label.toLowerCase()}</button>
         </div>
       </details>
@@ -72,7 +144,7 @@ export function CostInputs({ options, inputs, onChange }: Props) {
     <>
       <p className="hint">Amounts for a whole year.</p>
       {lines.map((line, index) => (
-        <CostRow key={line.id} line={line} typical={typicalCost(options, property.dwelling, line.id)} growth={inputs.cost_growth_rate}
+        <CostRow key={line.id} line={line} typical={typicalCost(options, property.dwelling, line.id)} growth={inputs.cost_growth_rate} settled={inputs.purchase.settlement_date}
           onChange={(change) => setLines(lines.map((each, i) => (i === index ? { ...each, ...change } : each)))}
           onRemove={() => setLines(lines.filter((_, i) => i !== index))} />
       ))}
@@ -101,6 +173,8 @@ export function CostInputs({ options, inputs, onChange }: Props) {
 export function RentInputs({ inputs, onChange }: Omit<Props, "options">) {
   const { income } = inputs;
   const setIncome = (change: Partial<typeof income>) => onChange({ ...inputs, income: { ...income, ...change } });
+  const setChange = (index: number, change: Partial<(typeof income.rent_changes)[number]>) =>
+    setIncome({ rent_changes: income.rent_changes.map((each, i) => (i === index ? { ...each, ...change } : each)) });
   const others = income.other_rents;
   const set = (index: number, change: Partial<(typeof others)[number]>) => setIncome({ other_rents: others.map((rent, i) => (i === index ? { ...rent, ...change } : rent)) });
   return (
@@ -113,6 +187,21 @@ export function RentInputs({ inputs, onChange }: Omit<Props, "options">) {
         onRemove={(index) => setIncome({ other_rents: others.filter((_, i) => i !== index) })}
         addLabel="Add another rent, such as a granny flat"
         onAdd={() => setIncome({ other_rents: [...others, { label: "Granny flat", weekly_cents: 30_000, actuals: {} }] })} />
+      <EditableTable caption="Rent changes" head={["From", "A week"]} rows={income.rent_changes} max={60}
+        cells={(row, index) => [
+          <DateBox key="d" label="New rent from" className="w-36" value={row.date} onChange={(date) => setChange(index, { date })} />,
+          <NumberBox key="a" label="New rent a week" className="w-28" cents limit={100_000} value={row.weekly_cents} onChange={(weekly_cents) => setChange(index, { weekly_cents })} />,
+        ]}
+        problem={(row, index) => (income.rent_changes.some((each, i) => i !== index && each.date === row.date) ? "Two rents start on this date. Change one of them." : null)}
+        onRemove={(index) => setIncome({ rent_changes: income.rent_changes.filter((_, i) => i !== index) })}
+        addLabel="Add a rent change"
+        onAdd={() => {
+          const last = income.rent_changes[income.rent_changes.length - 1];
+          setIncome({ rent_changes: [...income.rent_changes, { date: addMonths(last?.date ?? inputs.purchase.settlement_date, 12), weekly_cents: last?.weekly_cents ?? income.weekly_rent_cents }] });
+        }} />
+      {income.rent_changes.length > 0 && <p className="hint">Rent then grows from the last change, on its anniversary. Empty weeks count only in the tax years after it.</p>}
+      <DateField label="First rent payment" optional value={income.first_payment_date ?? ""} min={inputs.purchase.settlement_date} onChange={(date) => setIncome({ first_payment_date: date || null })}
+        hint="Rent counts in the tax year it's paid. Leave empty if that's the day it was first available to rent." />
       <SelectField label="Rent is paid" value={income.paid}
         options={[{ value: "monthly", label: "Monthly" }, { value: "fortnightly", label: "Fortnightly" }, { value: "weekly", label: "Weekly" }]}
         onChange={(paid) => setIncome({ paid })} hint={income.paid === "monthly" ? undefined : "Some months get an extra payment, and some years get one more than others."} />

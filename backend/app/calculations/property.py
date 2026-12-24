@@ -13,7 +13,7 @@ from typing import Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
-from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, interest_by_charge, rent_months, rented_share, spread_by, tax_year, total_by, with_actuals
+from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, interest_by_charge, rent_months, rented_share, spread_by, tax_year, total_by, weekly_rent, with_actuals
 from app.calculations.loan import amortise, due_dates, monthly_payment, rate_including_fees, summarise
 from app.calculations.tracker import known_months
 
@@ -127,14 +127,14 @@ def _loan_part(loan: Mapping, due: Sequence[date], funded: date) -> dict:
     base = {"interest_basis": "daily" if loan["daily"] else "monthly", "interest_only_months": loan["interest_only_months"], "funded": funded}
     paying = base | {
         "repayment_mode": loan["repayment_mode"], "repayment_cents": loan["repayment_cents"], "lump_sums": lumps,
-        "frequency": loan["frequency"], "accelerated": loan["accelerated"], "known": known,
+        "frequency": loan["frequency"], "accelerated": loan["accelerated"], "known": known, "minimums": loan["minimums"],
     }
     offset = {"offset_cents": loan["offset_cents"], "offset_monthly_cents": loan["offset_monthly_cents"]}
 
     scheduled = amortise(borrowed, rate, term, start, changes, **base)
     # Each extra run is skipped when it would give the same answer.
     plain = amortise(borrowed, rate, term, start, **base) if changes else scheduled
-    extra = bool(loan["extra_monthly_cents"] or loan["repayment_cents"] or lumps or known or any(offset.values())
+    extra = bool(loan["extra_monthly_cents"] or loan["repayment_cents"] or loan["minimums"] or lumps or known or any(offset.values())
                  or loan["frequency"] != "monthly" or (loan["repayment_mode"] == "hold" and changes))
     rows = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying, **offset) if extra else scheduled
     bare = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying) if any(offset.values()) else rows
@@ -210,7 +210,7 @@ def analyse(
                     rented_from=rented_from, now=this_tax_year)
         for each in rents
     ), np.zeros(term, dtype=np.int64))
-    costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate, this_tax_year) for line in cost_lines}
+    costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate, as_of) for line in cost_lines}
     management, land_tax, letting = (np.zeros(term, dtype=np.int64) for _ in range(3))
     yearly_tax = np.zeros(term)  # land tax at each month's yearly rate
     for first in range(0, term, 12):
@@ -233,9 +233,8 @@ def analyse(
     land_tax = with_actuals(land_tax, land_tax_actuals, tax_years, forecast=land_tax_forecast, now=this_tax_year)
     let = rented_share(starts, ends, rented_from)
     if letting_fee_weeks and let.any():
-        weekly = sum(each["weekly_cents"] for each in rents)
         for month in range(int(np.argmax(let > 0)), term, new_tenant_every_years * 12):
-            letting[month] = round(weekly * letting_fee_weeks * (1 + rent_growth_rate) ** (month // 12))
+            letting[month] = round(sum(weekly_rent(each, starts[month], month // 12, rent_growth_rate) for each in rents) * letting_fee_weeks)
     bank_fees = np.zeros(term, dtype=np.int64)
     for loan, part in zip(loans, parts, strict=True):
         bank_fees[:len(part["rows"])] += loan["bank_fee_monthly_cents"]
@@ -313,10 +312,21 @@ def analyse(
             "balance_cents": int(closing[now]) if ends[0] < as_of else borrowed,
             "annual_rate": float(ledger.annual_rate[now]),
         },
+        "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), now),
         "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of),
         "years": years,
         "months": ledger.as_arrays(),
     }, ledger
+
+
+def _minimum_warning(ledger: Ledger, paying: np.ndarray, now: int) -> Optional[dict]:
+    """The first repayment in the next year where the lender's minimum passes what is paid today."""
+    enough = max(int(paying[now]), int(ledger.required[now])) + 100
+    for month in range(now + 1, min(now + 13, len(paying))):
+        if ledger.required[month] > enough:
+            return {"date": ledger.ends[month].isoformat(), "annual_rate": round(float(ledger.annual_rate[month]), 6),
+                    "required_cents": int(ledger.required[month]), "paying_cents": int(paying[now])}
+    return None
 
 
 def _month_ends(starts: Sequence[date], settled: date, term: int) -> list[date]:

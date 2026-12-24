@@ -141,7 +141,7 @@ function Track({ loan, settled, onChange, onBankInterest }: {
             {flagged ? `${flagged} ${flagged === 1 ? "row needs" : "rows need"} a look. They're marked below.` : rows.length ? "Every interest charge is within $1 of daily interest on the balance." : "Add rows from your statement to check them."}
           </p>
           {result.ignored_redraws.map((date) => (
-            <p key={date} className="max-w-[62ch] border-l-4 border-manor bg-white px-4 py-3">The bank&apos;s interest suggests the redraw on {day(date)} didn&apos;t happen. Check it against your statement.</p>
+            <p key={date} className="max-w-[62ch] border-l-4 border-manor bg-white px-4 py-3">The bank&apos;s interest doesn&apos;t show the redraw on {day(date)}. Either it didn&apos;t happen or a payment of about the same size is missing.</p>
           ))}
         </>
       )}
