@@ -1,27 +1,96 @@
 // @featuretrace:property-analysis — types and requests for the analysis API
 // Layer: frontend
-// Data flow: page -> analyse() -> POST /api/property/analyse
+// Data flow: page -> analyse(), reconcile(), compareLoans() -> POST /api/property/*
 // Related: frontend/app/page.tsx, backend/app/routes/property.py
-/** The yearly costs a user can edit, in the order they are shown. */
-export const COST_KEYS = [
-  "strata_cents",
-  "council_rates_cents",
-  "water_sewerage_cents",
-  "insurance_cents",
-  "maintenance_cents",
-] as const;
-/** One editable yearly cost. */
-export type CostKey = (typeof COST_KEYS)[number];
-/** Every editable cost, in cents a year. */
-export type AnnualCosts = Record<CostKey, number>;
+/** The usual yearly costs, which every dwelling type has a typical amount for. */
+export const USUAL_COSTS = ["strata", "council_rates", "water_sewerage", "insurance", "maintenance"] as const;
 
 /** Dwelling types the API has typical costs for. */
 export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 
 /** Choices for the form: dwellings with typical costs, and states with their tax sources. */
 export interface Options {
-  dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: AnnualCosts }[];
+  dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: Record<string, number> }[];
   states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; duty_period: string; duty_source: string }[];
+  reference: {
+    cash_rate: { source: string; checked: string; rows: { date: string; rate: number }[] };
+    inflation: { source: string; checked: string; to: string; averages: { years: number; rate: number }[] };
+    act_rent_limit_source: string;
+  };
+}
+
+/** A new rate from a date. */
+export interface RateChange {
+  date: string;
+  rate: number;
+}
+/** A one-off payment on a date. Negative for a redraw. */
+export interface LumpSum {
+  date: string;
+  amount_cents: number;
+}
+/** Kinds of line on a loan statement. */
+export type RowType = "interest" | "repayment" | "extra" | "redraw" | "dishonour" | "fee" | "rate_change";
+/** One line of the bank's loan statement. */
+export interface StatementRow {
+  date: string;
+  type: RowType;
+  amount_cents: number;
+  rate: number | null;
+  balance_cents: number | null;
+}
+/** What has really happened to a loan since the opening balance. */
+export interface Statement {
+  opened: string;
+  opening_cents: number;
+  rows: StatementRow[];
+}
+
+/** One part of the loan. Most people have only one. */
+export interface Loan {
+  amount_cents: number;
+  annual_rate: number;
+  term_months: number;
+  start_date: string;
+  fees_cents: number;
+  lmi_cents: number;
+  lmi_borrowed: boolean;
+  bank_fee_monthly_cents: number;
+  extra_monthly_cents: number;
+  repayment_mode: "reset" | "hold";
+  repayment_cents: number;
+  interest_only_months: number;
+  interest_basis: "monthly" | "daily";
+  frequency: "monthly" | "fortnightly" | "weekly";
+  accelerated: boolean;
+  offset_cents: number;
+  offset_monthly_cents: number;
+  rate_changes: RateChange[];
+  lump_sums: LumpSum[];
+  statement: Statement | null;
+}
+
+/** Real amounts by the calendar year each tax year ends in. */
+export type Actuals = Record<string, number>;
+
+/** A named cost. The amount is for a whole year, however many bills it is paid in. */
+export interface CostLine {
+  id: string;
+  label: string;
+  amount_cents: number;
+  times_a_year: 1 | 2 | 4 | 12 | 26 | 52;
+  due_month: number;
+  growth_rate: number | null;
+  grows_from_year: number;
+  actuals: Actuals;
+}
+
+/** One line of a quantity surveyor's report. */
+export interface DepreciationYear {
+  tax_year: number;
+  diminishing_cents: number;
+  prime_cents: number;
+  building_cents: number | null;
 }
 
 /** One analysis. Money is integer cents and rates are decimals; the API rejects unknown fields. */
@@ -31,26 +100,26 @@ export interface AnalysisRequest {
     state: string;
     price_cents: number;
     land_value_cents: number | null;
+    block_value_cents: number | null;
+    unit_entitlement: number | null;
     growth_rate: number;
+    growth_by_year: Record<string, number>;
+    growth_range: number;
+    valuations: { date: string; value_cents: number }[];
   };
-  loan: {
-    amount_cents: number;
-    annual_rate: number;
-    term_months: number;
-    start_date: string;
-    fees_cents: number;
-    lmi_cents: number;
-    bank_fee_monthly_cents: number;
-    extra_monthly_cents: number;
-    rate_changes: { month: number; rate: number }[];
-  };
+  loans: Loan[];
   income: {
     weekly_rent_cents: number;
+    actuals: Actuals;
+    other_rents: { label: string; weekly_cents: number; actuals: Actuals }[];
+    paid: "weekly" | "fortnightly" | "monthly";
     vacancy_weeks: number;
     management_rate: number;
+    letting_fee_weeks: number;
+    new_tenant_every_years: number;
     growth_rate: number;
   };
-  annual_costs: AnnualCosts;
+  cost_lines: CostLine[];
   land_tax: { applies: boolean; annual_cents: number | null };
   cost_growth_rate: number;
   purchase: {
@@ -58,18 +127,26 @@ export interface AnalysisRequest {
     legal_cents: number;
     inspection_cents: number;
     registration_cents: number;
+    searches_cents: number;
+    adjustments_cents: number;
+    building_work_cents: number;
+    removable_items_cents: number;
     furnishings_cents: number;
     rebate_cents: number;
     contract_date: string;
+    settlement_date: string;
+    first_rented_date: string | null;
     new_build: boolean;
   };
   tax: {
     other_income_cents: number;
+    owners: { share: number; other_income_cents: number }[];
     construction_cost_cents: number;
     building_age_years: number;
     fixtures_cents: number;
     asset_life_years: number;
     diminishing: boolean;
+    schedule: DepreciationYear[];
   };
   sale: { selling_rate: number; selling_fixed_cents: number; inflation_rate: number; savings_rate: number };
 }
@@ -78,19 +155,23 @@ export interface AnalysisRequest {
 export interface LoanSummary {
   months: number;
   first_payment_cents: number;
+  required_payment_cents: number;
+  payment_after_interest_only_cents: number | null;
   highest_payment_cents: number;
   total_interest_cents: number;
   total_paid_cents: number;
+  payments: number;
 }
 
 /** One year of the projection, in cents. A negative cash flow is money out of pocket. */
 export interface Year {
   year: number;
   rent_cents: number;
-  costs: AnnualCosts & { management_cents: number; land_tax_cents: number; bank_fees_cents: number };
+  costs: Record<string, number>;
   total_costs_cents: number;
   interest_cents: number;
   principal_cents: number;
+  lump_sum_cents: number;
   cash_flow_cents: number;
   cumulative_cash_flow_cents: number;
   property_value_cents: number;
@@ -98,16 +179,22 @@ export interface Year {
   equity_cents: number;
 }
 
-/** One loan repayment, in cents. */
-export interface ScheduleRow {
-  month: number;
-  date: string;
-  annual_rate: number;
-  opening_cents: number;
-  interest_cents: number;
-  principal_cents: number;
-  payment_cents: number;
-  closing_cents: number;
+/** Every month of ownership, as one array for each figure. */
+export interface Months {
+  start: string[];
+  date: string[];
+  tax_year: number[];
+  rent_cents: number[];
+  costs: Record<string, number[]>;
+  annual_rate: number[];
+  interest_cents: number[];
+  principal_cents: number[];
+  lump_sum_cents: number[];
+  required_cents: number[];
+  closing_cents: number[];
+  scheduled_balance_cents: number[];
+  value_cents: number[];
+  actual_months: number;
 }
 
 /** One tax year (July to June), and the result of selling on its last day. Negative tax is a saving. */
@@ -115,6 +202,19 @@ export interface TaxYear {
   tax_year: number;
   months: number;
   rent_cents: number;
+  costs: Record<string, number>;
+  total_costs_cents: number;
+  interest_cents: number;
+  principal_cents: number;
+  lump_sum_cents: number;
+  annual_rate: number;
+  loan_balance_cents: number;
+  property_value_cents: number;
+  value_low_cents?: number;
+  value_high_cents?: number;
+  interest_so_far_cents: number;
+  actual: boolean;
+  owners: { share: number; tax_cents: number; waiting_losses_cents: number }[];
   deductions: {
     running_costs_cents: number;
     interest_cents: number;
@@ -133,6 +233,7 @@ export interface TaxYear {
     price_cents: number;
     selling_costs_cents: number;
     loan_repaid_cents: number;
+    offset_cents: number;
     taxable_gain_cents: number;
     tax_cents: number;
     in_hand_cents: number;
@@ -146,34 +247,29 @@ export interface TaxYear {
   };
 }
 
-/** The full answer: three versions of the loan, yields, rate stress, tax, returns, every year and every repayment. */
+interface LoanFigures {
+  without_changes: LoanSummary;
+  scheduled: LoanSummary;
+  actual: LoanSummary;
+  rate_including_fees: number | null;
+  borrowed_cents: number;
+  paid_off: string | null;
+}
+
+/** The full answer: the loan, yields, rate rises, tax, returns, every year and every month. */
 export interface Analysis {
-  loan: {
-    without_changes: LoanSummary;
-    scheduled: LoanSummary;
-    actual: LoanSummary;
-    rate_including_fees: number | null;
-    lvr: number;
-  };
+  loan: LoanFigures & { lvr: number; lvr_with_fees: number; offset_saves_cents: number };
+  loans: LoanFigures[];
   yields: { gross: number; net: number };
-  break_even_year: number | null;
-  stress: { annual_rate: number; monthly_payment_cents: number; annual_cash_flow_cents: number }[];
+  break_even_tax_year: number | null;
+  as_of: { date: string; started: boolean; loan_year: number; month: number; tax_year: number; balance_cents: number; annual_rate: number };
+  stress: { annual_rate: number; monthly_payment_cents: number; interest_only_payment_cents: number | null; annual_cash_flow_cents: number }[];
   years: Year[];
-  schedule: ScheduleRow[];
+  months: Months;
   land_tax_estimate_cents: number;
   land_value_cents: number;
   stamp_duty_estimate_cents: number;
-  upfront: {
-    deposit_cents: number;
-    stamp_duty_cents: number;
-    legal_cents: number;
-    inspection_cents: number;
-    registration_cents: number;
-    loan_fees_cents: number;
-    lmi_cents: number;
-    furnishings_cents: number;
-    rebate_cents: number;
-  };
+  upfront: Record<string, number>;
   cash_needed_cents: number;
   savings_rate_after_tax: number;
   losses_quarantined: boolean;
@@ -181,31 +277,101 @@ export interface Analysis {
   tax_years: TaxYear[];
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** The bank's rows checked against daily interest. */
+export interface Reconciled {
+  rows: (StatementRow & {
+    running_cents: number;
+    expected_cents: number | null;
+    difference_cents: number | null;
+    interest_differs: boolean;
+    balance_differs: boolean;
+  })[];
+  balance_cents: number;
+  principal_cents: number;
+  interest_cents: number;
+  annual_rate: number;
+  ignored_redraws: string[];
+  ahead_cents: number;
+}
+
+/** A loan to compare. */
+export interface Offer {
+  name: string;
+  annual_rate: number;
+  fixed_months: number;
+  revert_rate: number | null;
+  term_months: number | null;
+  upfront_cents: number;
+  yearly_cents: number;
+  cashback_cents: number;
+}
+
+/** What one offer costs next to the current loan. */
+export interface OfferResult {
+  name: string;
+  months: number;
+  weekly_cents: number;
+  fortnightly_cents: number;
+  monthly_cents: number;
+  yearly_cents: number;
+  highest_payment_cents: number;
+  once_cents: number;
+  cost_2_years_cents: number;
+  cost_5_years_cents: number;
+  cost_full_cents: number;
+  saved_full_cents: number;
+  pays_for_itself_month: number | null;
+  longer_term: boolean;
+}
+
+/** A refused request. `path` names the field, such as "loans.0.rate_changes". */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly path = "",
+  ) {
+    super(message);
+  }
+}
+
+/** Turn a 422 body into one message and the field it belongs to. */
+export function fieldError(body: unknown): ApiError {
+  const first = (body as { detail?: { loc?: (string | number)[]; msg?: string }[] } | null)?.detail?.[0];
+  const text = (first?.msg ?? "One of the amounts can't be used").replace(/^Value error, /, "");
+  return new ApiError(`${text}.`, (first?.loc ?? []).slice(1).join("."));
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/property/${path}`, init);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new Error("Can't reach the calculator. Check your connection, then change any amount to try again.");
+    throw new ApiError("Can't reach the calculator. Check your connection, then change any amount to try again.");
   }
-  if (response.status === 422) {
-    throw new Error("One of the amounts can't be used. Check the price, loan and dates.");
-  }
+  if (response.status === 422) throw fieldError(await response.json().catch(() => null));
   if (!response.ok) {
-    throw new Error("The calculator isn't responding. Wait a moment, then change any amount to try again.");
+    throw new ApiError("The calculator isn't responding. Wait a moment, then change any amount to try again.");
   }
-  return response.json();
+  return response;
 }
 
-/** Load the form choices. Rejects with an AbortError when cancelled. */
-export const getOptions = (signal: AbortSignal) => request<Options>("options", { signal });
+const post = (path: string, body: unknown, signal?: AbortSignal) =>
+  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
-/** Run one analysis. Rejects with a message to show the user, or an AbortError when cancelled. */
-export const analyse = (body: AnalysisRequest, signal: AbortSignal) =>
-  request<Analysis>("analyse", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+/** Load the form choices. Rejects with an AbortError when cancelled. */
+export const getOptions = async (signal: AbortSignal): Promise<Options> => (await send("options", { signal })).json();
+
+/** Run one analysis. Rejects with an ApiError to show the user, or an AbortError when cancelled. */
+export const analyse = async (body: AnalysisRequest, signal: AbortSignal): Promise<Analysis> =>
+  (await post("analyse", body, signal)).json();
+
+/** Check one loan's statement rows. */
+export const reconcile = async (loan: Loan, signal: AbortSignal): Promise<Reconciled> => (await post("reconcile", loan, signal)).json();
+
+/** Compare the current loan with other offers. */
+export const compareLoans = async (body: unknown, signal: AbortSignal): Promise<OfferResult[]> =>
+  (await post("compare-loans", body, signal)).json();
+
+/** The analysis as an Excel file. */
+export const exportWorkbook = async (body: AnalysisRequest): Promise<Blob> => (await post("export", body)).blob();

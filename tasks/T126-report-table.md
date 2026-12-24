@@ -1,19 +1,19 @@
 # T126: A report table that works on a phone
 
-Status: todo · Priority: P1 · Type: UX · Area: `frontend/components/Table.tsx`, new `lib/columns.ts`
+Status: done · Priority: P1 · Type: UX · Area: `frontend/components/Table.tsx`, new `lib/columns.ts`
 
 ## What's wrong
 `DataTable` takes a list of headings and cells. The yearly table has 17 columns in one flat row, so on a phone the year scrolls out of sight and nobody can tell which row they are reading. There are no totals, no detail rows and no export. The repayment table draws 360 rows at once.
 
 ## Acceptance tests (write first)
-- [ ] The first column stays in view when scrolling sideways, and the header when scrolling down.
-- [ ] At most 8 columns show at first. Column groups (Income, Costs, Loan, Tax, Position) switch on and off, and the choice is remembered.
-- [ ] A row can open to show its months or cost lines.
-- [ ] A totals row where a total makes sense. Balances and rates never get one.
-- [ ] Range control: 5, 10 or all years, starting from the current year.
-- [ ] Under 640 px, each row shows the year and two chosen columns, and opens to the rest as a list.
-- [ ] Real `<table>` markup with `scope`, a caption, and buttons with `aria-expanded`.
-- [ ] Negative amounts have a minus sign as well as a colour.
+- [x] The first column stays in view when scrolling sideways, and the header when scrolling down.
+- [x] At most 8 columns show at first. Column groups (Income, Costs, Loan, Tax, Position) switch on and off, and the choice is remembered.
+- [x] A row can open to show its months or cost lines.
+- [x] A totals row where a total makes sense. Balances and rates never get one.
+- [x] Range control: 5, 10 or all years, starting from the current year.
+- [x] Under 640 px, each row shows the year and two chosen columns, and opens to the rest as a list.
+- [x] Real `<table>` markup with `scope`, a caption, and buttons with `aria-expanded`.
+- [x] Negative amounts have a minus sign as well as a colour.
 
 ## Implementation
 1. Column definitions drive the table, the phone layout and the export (T120):

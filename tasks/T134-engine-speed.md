@@ -1,6 +1,8 @@
 # T134: Keep Python, and make it faster
 
-Status: todo · Priority: P2 · Type: Performance · Area: `backend/app/calculations/loan.py`, `backend/app/calculations/returns.py`, `check.sh`
+Status: done · Priority: P2 · Type: Performance · Area: `backend/app/calculations/loan.py`, `backend/app/calculations/returns.py`, `check.sh`
+
+As built: measured at 14.1 ms on a slower machine than the one in this task, where the old engine took 30.1 ms.
 
 ## What's wrong
 A full analysis takes about 17 ms of calculation. From a browser, a request takes about 90 ms, so most of the wait is network and server overhead. T111 and T118 will run several analyses for each change.
@@ -8,10 +10,10 @@ A full analysis takes about 17 ms of calculation. From a browser, a request take
 Measured for one 30-year schedule: Python 1.9 ms, Python with the change below 0.7 ms, C 0.003 ms.
 
 ## Acceptance tests (write first)
-- [ ] Results are unchanged: `test_engine` and `test_tax` pass as they are.
-- [ ] A 30-year analysis takes under 13 ms on the machine where it takes 17 ms today.
-- [ ] `tests/bench.py` prints the median and 95th percentile. It reports only, so a slow CI machine can't fail the build.
-- [ ] The decision and the figures are recorded in `docs/decisions/engine-language.md`.
+- [x] Results are unchanged: `test_engine` and `test_tax` pass as they are.
+- [x] A 30-year analysis takes under 13 ms on the machine where it takes 17 ms today.
+- [x] `tests/bench.py` prints the median and 95th percentile. It reports only, so a slow CI machine can't fail the build.
+- [x] The decision and the figures are recorded in `docs/decisions/engine-language.md`.
 
 ## Implementation
 1. Build the dates once. `relativedelta` runs 1,500 times in each analysis and is the largest single cost:

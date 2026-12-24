@@ -1,15 +1,15 @@
 # T122: Cost breakdown and interest against growth
 
-Status: todo · Priority: P3 · Type: Missing · Area: `frontend/components/Charts.tsx`
+Status: done · Priority: P3 · Type: Missing · Area: `frontend/components/Charts.tsx`
 
 ## What's wrong
 Two views are missing: how one year's costs break down, and total interest paid against the gain in value.
 
 ## Acceptance tests (write first)
-- [ ] Breakdown for any chosen year, with and without interest, as sorted bars.
-- [ ] Line chart of total interest paid, loan balance and gain in value.
-- [ ] A table holds the same figures, as the other charts do.
-- [ ] Colours are distinguishable without colour vision, and the text passes contrast checks.
+- [x] Breakdown for any chosen year, with and without interest, as sorted bars.
+- [x] Line chart of total interest paid, loan balance and gain in value.
+- [x] A table holds the same figures, as the other charts do.
+- [x] Colours are distinguishable without colour vision, and the text passes contrast checks.
 
 ## Implementation
 1. `Charts.tsx`: `CostBreakdown({ year, includeInterest })`, a horizontal `BarChart` sorted from largest. The workbook uses pies, but twelve slices can't be read, and bars also fit a phone.

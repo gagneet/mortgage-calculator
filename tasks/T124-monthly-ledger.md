@@ -1,16 +1,16 @@
 # T124: One monthly ledger behind every report
 
-Status: todo · Priority: P0 · Type: Foundation · Area: new `backend/app/calculations/ledger.py`, `property.py`, `returns.py`
+Status: done · Priority: P0 · Type: Foundation · Area: new `backend/app/calculations/ledger.py`, `property.py`, `returns.py`
 
 ## What's wrong
 The page can't show the workbook's yearly or monthly reports, because the figures don't exist. `analyse` works in loan years. `after_tax` spreads those evenly over months, regroups by tax year and returns running costs as one total. So a tax year has no strata, rates, principal or closing balance, and there is no month view at all.
 
 ## Acceptance tests (write first)
-- [ ] `ledger.py` holds one row a month: date, tax year, loan year, rent, each cost line, interest, principal, lump sum, closing balance, value. Money is `int64` cents.
-- [ ] Loan years, tax years and months are all sums of the same rows. Tested: they add to the same total, to the cent.
-- [ ] Splitting a yearly amount over months never loses a cent.
-- [ ] `years` and `tax_years` match today's results within 1 cent. `tax_years` gains `costs`, `principal_cents`, `lump_sum_cents`, `loan_balance_cents` and `property_value_cents`.
-- [ ] The response has a `months` object of arrays, which replaces `schedule`. Compressed size stays under 25 KB for a 30-year loan.
+- [x] `ledger.py` holds one row a month: date, tax year, loan year, rent, each cost line, interest, principal, lump sum, closing balance, value. Money is `int64` cents.
+- [x] Loan years, tax years and months are all sums of the same rows. Tested: they add to the same total, to the cent.
+- [x] Splitting a yearly amount over months never loses a cent.
+- [x] `years` and `tax_years` match today's results within 1 cent. `tax_years` gains `costs`, `principal_cents`, `lump_sum_cents`, `loan_balance_cents` and `property_value_cents`.
+- [x] The response has a `months` object of arrays, which replaces `schedule`. Compressed size stays under 25 KB for a 30-year loan.
 
 ## Implementation
 1. Two helpers, both proven:

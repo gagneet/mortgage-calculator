@@ -91,8 +91,8 @@ concepts:
     known_violations: []
     tests: []
     consumers:
-      - {path: frontend/components/Results.tsx, surface: loan figures and tables}
-      - {path: frontend/components/Returns.tsx, surface: after-tax and selling results}
+      - {path: frontend/lib/columns.ts, surface: report tables}
+      - {path: frontend/components/views/SellingView.tsx, surface: selling results}
       - {path: frontend/components/Table.tsx, surface: signed table amounts}
       - {path: frontend/components/RentLedger.tsx, surface: weekly breakdown}
       - {path: frontend/components/Charts.tsx, surface: chart axes and tooltips}

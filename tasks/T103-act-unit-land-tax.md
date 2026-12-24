@@ -1,6 +1,6 @@
 # T103: ACT land tax for units uses the wrong method
 
-Status: todo · Priority: P0 · Type: Bug · Area: `backend/app/calculations/property.py` `LAND_TAX`, `land_tax_cents`, `backend/app/routes/property.py`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P0 · Type: Bug · Area: `backend/app/calculations/property.py` `LAND_TAX`, `land_tax_cents`, `backend/app/routes/property.py`, `frontend/components/InputPanel.tsx`
 
 ## What's wrong
 For ACT units, the variable charge is worked out on the whole block's average unimproved value (AUV) and then multiplied by the unit entitlement. The app applies the scale to the lot's own share, and the hint says to enter that share. A small share falls in the 0.54% band when the block is in the 1.26% band, so tax is understated.
@@ -8,11 +8,11 @@ For ACT units, the variable charge is worked out on the whole block's average un
 Source: https://www.revenue.act.gov.au/rates-and-property-charges/land-tax/how-land-tax-is-calculated
 
 ## Acceptance tests (write first)
-- [ ] `property.block_value_cents` and `property.unit_entitlement` (0 to 1), both optional and only used together.
-- [ ] ACT, block AUV $5,000,000, entitlement 1%: $1,778 + 1% of $60,900 = $2,387.00. Today, entering the $50,000 share gives $2,048.00.
-- [ ] ACT house on its own title: unchanged.
-- [ ] UI: for an ACT townhouse, villa, apartment or unit, ask for "Block value (AUV)" and "Unit entitlement %" from the rates notice. Remove the "use your lot's share" hint for the ACT.
-- [ ] Without those two figures, the estimate says it is rough.
+- [x] `property.block_value_cents` and `property.unit_entitlement` (0 to 1), both optional and only used together.
+- [x] ACT, block AUV $5,000,000, entitlement 1%: $1,778 + 1% of $60,900 = $2,387.00. Today, entering the $50,000 share gives $2,048.00.
+- [x] ACT house on its own title: unchanged.
+- [x] UI: for an ACT townhouse, villa, apartment or unit, ask for "Block value (AUV)" and "Unit entitlement %" from the rates notice. Remove the "use your lot's share" hint for the ACT.
+- [x] Without those two figures, the estimate says it is rough.
 
 ## Implementation
 1. `property.py`, `LAND_TAX["ACT"]`: add `"fixed": 1778`.

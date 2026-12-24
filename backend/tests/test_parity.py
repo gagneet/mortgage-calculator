@@ -1,7 +1,7 @@
 # @featuretrace:property-analysis — the yearly report against a whole workbook
 # Layer: test
-# Data flow: tests/fixtures/parity.json -> analyse_property() -> tax_years
-# Related: backend/tests/fixtures/make_parity.py, backend/app/calculations/ledger.py
+# Data flow: parity fixture -> analyse_property() -> tax_years
+# Related: backend/app/calculations/ledger.py, backend/app/calculations/property.py
 """Workbook parity. Run from backend/: python -m tests.test_parity
 
 It checks a made-up property. Set PARITY_FILE to check a private workbook kept outside this public repository.
@@ -18,7 +18,7 @@ LOAN_LINES = {"interest": "interest_cents", "principal": "principal_cents", "lum
 
 def check_parity():
     """Loan figures match within $5 a year, rent and costs to the dollar, and the loan clears in the same month."""
-    case = json.loads(Path(os.environ.get("PARITY_FILE", "tests/fixtures/parity.json")).read_text())
+    case = json.loads(Path(os.environ.get("PARITY_FILE", Path(__file__).parent / "fixtures" / "parity.json")).read_text())
     result = analyse_property(AnalysisRequest(**case["request"]))
     assert result["loan"]["paid_off"][:7] == case["clears"][:7], (result["loan"]["paid_off"], case["clears"])
     rows = {row["tax_year"]: row for row in result["tax_years"]}

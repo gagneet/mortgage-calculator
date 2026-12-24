@@ -1,15 +1,15 @@
 # T120: Export to Excel and CSV
 
-Status: todo · Priority: P2 · Type: Missing · Area: `frontend/lib/export.ts`, `Table.tsx`
+Status: done · Priority: P2 · Type: Missing · Area: `frontend/lib/export.ts`, `Table.tsx`
 
 ## What's wrong
 Results can't leave the page. The yearly, tax, selling and repayment tables are the ones people want in a spreadsheet or for an accountant.
 
 ## Acceptance tests (write first)
-- [ ] Each table has "Download CSV" with full cents, ISO dates and a header row.
-- [ ] One Excel file with inputs, yearly, tax, selling and repayment sheets.
-- [ ] Cells starting with =, +, - or @ in text fields are escaped.
-- [ ] A print style that opens every section and drops the sliders.
+- [x] Each table has "Download CSV" with full cents, ISO dates and a header row.
+- [x] One Excel file with inputs, yearly, tax, selling and repayment sheets.
+- [x] Cells starting with =, +, - or @ in text fields are escaped.
+- [x] A print style that opens every section and drops the sliders.
 
 ## Implementation
 1. CSV: `lib/export.ts`, `toCsv(columns, rows)`. It uses the same column definitions as the table (T126), so the two can't drift apart. Raw values: dollars with two decimals, ISO dates, rates as decimals.

@@ -1,16 +1,16 @@
 # T105: Save, reopen and share a property
 
-Status: todo · Priority: P1 · Type: Missing · Area: `frontend/app/page.tsx`, new `frontend/lib/scenarios.ts`
+Status: done · Priority: P1 · Type: Missing · Area: `frontend/app/page.tsx`, new `frontend/lib/scenarios.ts`
 
 ## What's wrong
 Nothing is stored. Reloading the page loses every input, and a real property takes about 45 fields. This blocks every comparison and tracking feature below.
 
 ## Acceptance tests (write first)
-- [ ] Named scenarios in the browser: save, open, rename, duplicate, delete. The last one reopens on reload.
-- [ ] Export and import one scenario as a JSON file with a schema version. An unknown version or field shows a clear error and changes nothing.
-- [ ] All storage access is in try/catch. If storage is blocked, the page works and says it can't save.
-- [ ] "Start again" restores the defaults after a confirmation.
-- [ ] No amounts in the URL: a link ends up in history and server logs.
+- [x] Named scenarios in the browser: save, open, rename, duplicate, delete. The last one reopens on reload.
+- [x] Export and import one scenario as a JSON file with a schema version. An unknown version or field shows a clear error and changes nothing.
+- [x] All storage access is in try/catch. If storage is blocked, the page works and says it can't save.
+- [x] "Start again" restores the defaults after a confirmation.
+- [x] No amounts in the URL: a link ends up in history and server logs.
 
 ## Implementation
 1. New `frontend/lib/scenarios.ts`:

@@ -1,16 +1,16 @@
 # T107: Track the real loan against the plan
 
-Status: todo · Priority: P1 · Type: Missing · Area: new `backend/app/calculations/tracker.py`, new `frontend/components/Tracker.tsx`
+Status: done · Priority: P1 · Type: Missing · Area: new `backend/app/calculations/tracker.py`, new `frontend/components/Tracker.tsx`
 
 ## What's wrong
 The app projects from day one and can't take what actually happened: interest charged, repayments, extra payments, dishonours, redraws and rate notices. After a year or two the projection has drifted from the real balance.
 
 ## Acceptance tests (write first)
-- [ ] Enter or paste rows of date, type (interest, repayment, extra, redraw, dishonour, fee, rate change) and amount. CSV import with a preview.
-- [ ] Shows the running balance, principal and interest to date, and how far ahead of the bank's minimum the borrower is.
-- [ ] Flags any interest charge more than $1 from the daily calculation (T106), and any row where the balance doesn't follow.
-- [ ] The projection starts from the latest real balance and rate, not the original loan.
-- [ ] Rows are saved with the scenario (T105) in the browser only.
+- [x] Enter or paste rows of date, type (interest, repayment, extra, redraw, dishonour, fee, rate change) and amount. CSV import with a preview.
+- [x] Shows the running balance, principal and interest to date, and how far ahead of the bank's minimum the borrower is.
+- [x] Flags any interest charge more than $1 from the daily calculation (T106), and any row where the balance doesn't follow.
+- [x] The projection starts from the latest real balance and rate, not the original loan.
+- [x] Rows are saved with the scenario (T105) in the browser only.
 
 ## Implementation
 Do this in three commits.

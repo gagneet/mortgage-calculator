@@ -1,16 +1,16 @@
 # T101: Option to keep paying the same amount when the rate falls
 
-Status: todo · Priority: P0 · Type: Missing · Area: `backend/app/calculations/loan.py` `amortise`, `backend/app/models/property.py` `Loan`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P0 · Type: Missing · Area: `backend/app/calculations/loan.py` `amortise`, `backend/app/models/property.py` `Loan`, `frontend/components/InputPanel.tsx`
 
 ## What's wrong
 `amortise` resets the repayment at every rate change. Many borrowers leave the direct debit alone when rates fall, so the difference goes to principal. The app can't represent that: `extra_monthly_cents` is one constant, but the extra needed changes at every rate change. Payoff date and total interest are overstated for these borrowers.
 
 ## Acceptance tests (write first)
-- [ ] `loan.repayment_mode: "reset" | "hold"`, default `reset`. Existing tests pass unchanged.
-- [ ] Hold, reference loan, rate falls to 5% at month 13: every repayment stays $2,997.76, paid off in 291 months, total interest $372,092.59 (within $5). Reset gives 360 months and $472,386.14.
-- [ ] Hold, rate rises to 7% at month 13: the repayment rises to the new required amount, so the loan never runs past its term.
-- [ ] UI: under rate changes, "When the rate falls": "Lower my repayment" or "Keep paying the same". The loan section says how much sooner the loan is cleared.
-- [ ] Optional starting amount, so someone who pays a rounded figure (for example $3,000) can enter it.
+- [x] `loan.repayment_mode: "reset" | "hold"`, default `reset`. Existing tests pass unchanged.
+- [x] Hold, reference loan, rate falls to 5% at month 13: every repayment stays $2,997.76, paid off in 291 months, total interest $372,092.59 (within $5). Reset gives 360 months and $472,386.14.
+- [x] Hold, rate rises to 7% at month 13: the repayment rises to the new required amount, so the loan never runs past its term.
+- [x] UI: under rate changes, "When the rate falls": "Lower my repayment" or "Keep paying the same". The loan section says how much sooner the loan is cleared.
+- [x] Optional starting amount, so someone who pays a rounded figure (for example $3,000) can enter it.
 
 ## Implementation
 1. `models/property.py`, `Loan`: `repayment_mode: Literal["reset", "hold"] = "reset"` and `repayment_cents: Cents = 0`.

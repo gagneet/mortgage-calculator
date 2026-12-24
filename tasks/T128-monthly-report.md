@@ -1,17 +1,17 @@
 # T128: Income and costs by month
 
-Status: todo · Priority: P2 · Type: Report · Area: new `components/reports/MonthReport.tsx`
+Status: done · Priority: P2 · Type: Report · Area: new `components/reports/MonthReport.tsx`
 
 ## What's wrong
 The workbook has a sheet for each year: rent and 24 cost lines across July to June, with totals, averages and profit. It shows which months need cash. The site has nothing by month.
 
 ## Acceptance tests (write first)
-- [ ] For a chosen tax year: rows are rent and cost lines, columns are July to June, then Total and Average.
-- [ ] Bills appear in the month they are due. Fortnightly rent shows three payments in some months.
-- [ ] Row totals and column totals both add to the year's total, tested.
-- [ ] Lines that are zero all year are hidden, with "Show 14 empty lines".
-- [ ] Under 768 px it turns around: one month at a time as a list, with previous and next.
-- [ ] A 30-year version has years across the top, 5 at a time.
+- [x] For a chosen tax year: rows are rent and cost lines, columns are July to June, then Total and Average.
+- [x] Bills appear in the month they are due. Fortnightly rent shows three payments in some months.
+- [x] Row totals and column totals both add to the year's total, tested.
+- [x] Lines that are zero all year are hidden, with "Show 14 empty lines".
+- [x] Under 768 px it turns around: one month at a time as a list, with previous and next.
+- [x] A 30-year version has years across the top, 5 at a time.
 
 ## Implementation
 1. Slice `months` by tax year. Transpose in `lib/months.ts`, which gets unit tests.

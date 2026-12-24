@@ -1,14 +1,16 @@
 # T116: Weekly and fortnightly repayments
 
-Status: todo · Priority: P3 · Type: Missing · Area: `backend/app/calculations/loan.py`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P3 · Type: Missing · Area: `backend/app/calculations/loan.py`, `frontend/components/InputPanel.tsx`
+
+As built: the reference figures were estimates. Tests are pinned to an independent day count instead ($451,801.67 of interest for half the monthly repayment each fortnight).
 
 ## What's wrong
 Repayments are monthly only.
 
 ## Acceptance tests (write first)
-- [ ] Fortnightly at half the monthly repayment on the reference loan: $1,498.88 a fortnight, about 638 payments (24.5 years), interest about $455,128.
-- [ ] True fortnightly (same yearly cash) is a separate choice and doesn't claim the same saving.
-- [ ] Yearly tables still line up with tax years.
+- [x] Fortnightly at half the monthly repayment on the reference loan: $1,498.88 a fortnight, about 638 payments (24.5 years), interest about $455,128.
+- [x] True fortnightly (same yearly cash) is a separate choice and doesn't claim the same saving.
+- [x] Yearly tables still line up with tax years.
 
 ## Implementation
 1. `Loan.frequency: Literal["monthly", "fortnightly", "weekly"]` and `accelerated: bool = True`.

@@ -1,16 +1,16 @@
 # T123: More than one owner
 
-Status: todo · Priority: P2 · Type: Missing · Area: `backend/app/models/property.py` `Tax`, `backend/app/calculations/returns.py`, `backend/app/calculations/tax.py`
+Status: done · Priority: P2 · Type: Missing · Area: `backend/app/models/property.py` `Tax`, `backend/app/calculations/returns.py`, `backend/app/calculations/tax.py`
 
 ## What's wrong
 Tax is for one person who owns everything. Co-owners split rent, deductions and gains by their legal share, each at their own tax rate.
 
 ## Acceptance tests (write first)
-- [ ] `tax.owners: [{share, other_income_cents}]`, one to four, shares add to 1. The current payload still works.
-- [ ] One owner at 100% gives the same result as today, to the cent.
-- [ ] Two equal owners on the same income: tax is worked out on each half separately, then added.
-- [ ] Waiting losses and the 30% minimum on gains are tracked for each owner.
-- [ ] Land tax for joint owners is either handled per state or the page says it isn't.
+- [x] `tax.owners: [{share, other_income_cents}]`, one to four, shares add to 1. The current payload still works.
+- [x] One owner at 100% gives the same result as today, to the cent.
+- [x] Two equal owners on the same income: tax is worked out on each half separately, then added.
+- [x] Waiting losses and the 30% minimum on gains are tracked for each owner.
+- [x] Land tax for joint owners is either handled per state or the page says it isn't.
 
 ## Implementation
 1. `Tax.owners: list[Owner]` with `share` and `other_income_cents`. A validator checks that shares add to 1 within 0.0001. `other_income_cents` alone means one owner.

@@ -1,7 +1,7 @@
-// @featuretrace:property-analysis — the figure, table and signed amount used across the results
+// @featuretrace:property-analysis — the figure, simple lines and signed amount used across the results
 // Layer: frontend
-// Data flow: cents -> signed(), Figure, DataTable -> page
-// Related: frontend/components/Results.tsx, frontend/components/Returns.tsx
+// Data flow: cents -> signed(), Figure, Lines -> views
+// Related: frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx
 import type { ReactNode } from "react";
 import { dollars } from "@/lib/format";
 
@@ -15,34 +15,26 @@ export function Figure({ label, children }: { label: string; children: ReactNode
   );
 }
 
-/** A scrolling table with a fixed header. The caption is read out but not shown. */
-export function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
+/** A short list of amounts that add to a total. */
+export function Lines({ caption, rows, total }: { caption: string; rows: [string, number][]; total: [string, number] }) {
   return (
-    <div className="max-h-[32rem] overflow-auto" tabIndex={0} role="region" aria-label={caption}>
-      <table className="w-full text-right whitespace-nowrap">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-surface">
-          <tr>
-            {head.map((title) => (
-              <th key={title} scope="col" className="border-b-2 border-ink px-3 py-2 font-semibold first:pl-0 first:text-left">
-                {title}
-              </th>
-            ))}
+    <table className="mt-4 w-full max-w-xl text-right">
+      <caption className="sr-only">{caption}</caption>
+      <tbody>
+        {rows.map(([label, cents]) => (
+          <tr key={label}>
+            <th scope="row" className="py-1 pr-3 text-left font-normal">{label}</th>
+            <td>{dollars(cents)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((cells, row) => (
-            <tr key={row} className="border-b border-line">
-              {cells.map((cell, column) => (
-                <td key={column} className="px-3 py-1.5 first:pl-0 first:text-left">
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="border-t-2 border-ink font-semibold">
+          <th scope="row" className="py-1.5 text-left">{total[0]}</th>
+          <td>{dollars(total[1])}</td>
+        </tr>
+      </tfoot>
+    </table>
   );
 }
 

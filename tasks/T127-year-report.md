@@ -1,17 +1,17 @@
 # T127: Year by year report
 
-Status: todo · Priority: P1 · Type: Report · Area: new `components/reports/YearReport.tsx`
+Status: done · Priority: P1 · Type: Report · Area: new `components/reports/YearReport.tsx`
 
 ## What's wrong
 This is the workbook's main table: one row a year with loan, rent, every cost, tax effect, cash in and out, and value. The site splits it across two tables with different years (loan years and tax years), so they can't be read together.
 
 ## Acceptance tests (write first)
-- [ ] One row per tax year, with the columns listed under "Year by year" in DESIGN.md.
-- [ ] Opening a year shows its cost lines and its 12 months.
-- [ ] Closing balance + principal + lump sums = opening balance, tested for every year.
-- [ ] Cash after tax = rent - costs - interest - principal - lump sums - tax, tested.
-- [ ] Totals row: rent, costs, interest, principal, tax and cash. Balance and value show the last year.
-- [ ] The old loan-year table is removed. "Break-even year" uses tax years too.
+- [x] One row per tax year, with the columns listed under "Year by year" in DESIGN.md.
+- [x] Opening a year shows its cost lines and its 12 months.
+- [x] Closing balance + principal + lump sums = opening balance, tested for every year.
+- [x] Cash after tax = rent - costs - interest - principal - lump sums - tax, tested.
+- [x] Totals row: rent, costs, interest, principal, tax and cash. Balance and value show the last year.
+- [x] The old loan-year table is removed. "Break-even year" uses tax years too.
 
 ## Implementation
 1. Data: `tax_years` with the new T124 fields. No sums in the browser except the totals row.

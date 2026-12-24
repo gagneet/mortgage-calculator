@@ -1,76 +1,69 @@
-// @featuretrace:property-analysis — the page: inputs, recalculation and results
+// @featuretrace:property-analysis — the page: saved properties, inputs, recalculation and views
 // Layer: frontend
-// Data flow: InputPanel -> analyse() -> Results
-// Related: frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts
+// Data flow: InputPanel -> analyse() -> views; every edit -> scenarios.save()
+// Related: frontend/components/InputPanel.tsx, frontend/components/views/Overview.tsx, frontend/lib/api.ts, frontend/lib/scenarios.ts
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import InputPanel from "@/components/InputPanel";
-import Results from "@/components/Results";
-import { analyse, getOptions, type Analysis, type AnalysisRequest, type Options } from "@/lib/api";
+import ScenarioBar from "@/components/ScenarioBar";
+import CompareView from "@/components/views/CompareView";
+import CostsView from "@/components/views/CostsView";
+import LoanView from "@/components/views/LoanView";
+import Overview from "@/components/views/Overview";
+import SellingView from "@/components/views/SellingView";
+import TaxView from "@/components/views/TaxView";
+import TrackView from "@/components/views/TrackView";
+import { analyse, ApiError, exportWorkbook, getOptions, type Analysis, type AnalysisRequest, type Options } from "@/lib/api";
+import { startingInputs } from "@/lib/defaults";
+import { download } from "@/lib/export";
 import { dollars } from "@/lib/format";
+import { load, newId, parse, save, store, stored, type Scenario } from "@/lib/scenarios";
 
-function startingInputs(options: Options): AnalysisRequest {
-  const now = new Date();
-  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  return {
-    property: { dwelling: "apartment", state: "ACT", price_cents: 57_490_000, land_value_cents: null, growth_rate: 0.03 },
-    loan: {
-      amount_cents: 46_000_000,
-      annual_rate: 0.065,
-      term_months: 360,
-      start_date: today,
-      fees_cents: 18_400, // ACT mortgage registration
-      lmi_cents: 0,
-      bank_fee_monthly_cents: 1_000,
-      extra_monthly_cents: 0,
-      rate_changes: [],
-    },
-    income: { weekly_rent_cents: 55_000, vacancy_weeks: 2, management_rate: 0.07, growth_rate: 0.03 },
-    annual_costs: options.dwellings.find((d) => d.id === "apartment")!.annual_costs,
-    land_tax: { applies: true, annual_cents: null },
-    cost_growth_rate: 0.03,
-    purchase: {
-      stamp_duty_cents: null,
-      legal_cents: 180_000,
-      inspection_cents: 60_000,
-      registration_cents: 49_600, // ACT title transfer
-      furnishings_cents: 0,
-      rebate_cents: 0,
-      contract_date: today,
-      new_build: false,
-    },
-    tax: {
-      other_income_cents: 10_000_000,
-      construction_cost_cents: 0,
-      building_age_years: 0,
-      fixtures_cents: 0,
-      asset_life_years: 10,
-      diminishing: true,
-    },
-    sale: { selling_rate: 0.025, selling_fixed_cents: 300_000, inflation_rate: 0.025, savings_rate: 0.04 },
-  };
-}
+const VIEWS = { overview: "Overview", costs: "Costs", loan: "Loan", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
+type View = keyof typeof VIEWS;
+const LAST = "property-calculator.last";
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
-const message = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Reload the page.");
+const asError = (error: unknown) => (error instanceof ApiError ? error : new ApiError("Something went wrong. Reload the page."));
+const fresh = (options: Options, name: string): Scenario => ({ id: newId(), name, savedAt: new Date().toISOString(), version: 1, inputs: startingInputs(options) });
 
-/** The calculator: loads the choices, then recalculates shortly after each edit. */
-export default function Home() {
+function Calculator() {
   const [options, setOptions] = useState<Options | null>(null);
-  const [inputs, setInputs] = useState<AnalysisRequest | null>(null);
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const [currentId, setCurrentId] = useState("");
+  const [deleted, setDeleted] = useState<Scenario | null>(null);
+  const [status, setStatus] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState<"inputs" | "results">("results");
+  const [ownedYear, setOwnedYear] = useState<number | null>(null);
+  const [taxYear, setTaxYear] = useState<number | null>(null);
+  const [sellYear, setSellYear] = useState<number | null>(null);
+  // A new number rebuilds the input panel, so half-typed text from another property can't stay behind.
+  const [form, setForm] = useState(0);
+
+  const asked = useSearchParams().get("view");
+  const view: View = asked && asked in VIEWS ? (asked as View) : "overview";
+  const current = scenarios.find((each) => each.id === currentId);
+  const inputs = current?.inputs;
 
   useEffect(() => {
     const controller = new AbortController();
     getOptions(controller.signal)
       .then((loaded) => {
+        const saved = load(startingInputs(loaded));
+        const list = saved.length ? saved : [fresh(loaded, "My property")];
+        const last = stored(LAST, "");
+        setScenarios(list);
+        setCurrentId(list.some((each) => each.id === last) ? last : list[0].id);
         setOptions(loaded);
-        setInputs(startingInputs(loaded));
       })
       .catch((reason) => {
-        if (!isAbort(reason)) setError("Can't load the calculator. Reload the page to try again.");
+        if (!isAbort(reason)) setError(new ApiError("Can't load the calculator. Reload the page to try again."));
       });
     return () => controller.abort();
   }, []);
@@ -80,13 +73,17 @@ export default function Home() {
     if (!inputs) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setBusy(true);
       analyse(inputs, controller.signal)
         .then((result) => {
           setAnalysis(result);
           setError(null);
+          setBusy(false);
         })
         .catch((reason) => {
-          if (!isAbort(reason)) setError(message(reason));
+          if (isAbort(reason)) return;
+          setError(asError(reason));
+          setBusy(false);
         });
     }, 150);
     return () => {
@@ -95,44 +92,148 @@ export default function Home() {
     };
   }, [inputs]);
 
-  const flow = analysis ? analysis.years[0].cash_flow_cents / 52 : 0;
+  // Save half a second after the last change, and at once when the page is left.
+  useEffect(() => {
+    if (!scenarios.length) return;
+    let waiting = true;
+    const write = () => {
+      if (!waiting) return;
+      waiting = false;
+      const ok = save(scenarios) && store(LAST, currentId);
+      setStatus(ok ? "Saved in this browser" : "This browser won't let the page save. Export a file to keep your amounts.");
+    };
+    const timer = setTimeout(write, 500);
+    window.addEventListener("pagehide", write);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", write);
+    };
+  }, [scenarios, currentId]);
+
+  // After choosing a view, move to its heading. Not on the first load.
+  const shown = useRef(view);
+  useEffect(() => {
+    if (shown.current === view) return;
+    shown.current = view;
+    const heading = document.getElementById("view-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "nearest" });
+  }, [view]);
+
+  const edit = (change: Partial<Scenario>) => {
+    setDeleted(null);
+    setScenarios((list) => list.map((each) => (each.id === currentId ? { ...each, ...change, savedAt: new Date().toISOString() } : each)));
+  };
+  const setInputs = (next: AnalysisRequest) => edit({ inputs: next });
+  const open = (id: string) => {
+    setCurrentId(id);
+    setForm((n) => n + 1);
+    setOwnedYear(null);
+    setTaxYear(null);
+    setSellYear(null);
+  };
+  const add = (scenario: Scenario) => {
+    setDeleted(null);
+    setScenarios((list) => [...list, scenario]);
+    open(scenario.id);
+  };
+  const remove = () => {
+    if (!current || !options) return;
+    const rest = scenarios.filter((each) => each.id !== current.id);
+    const list = rest.length ? rest : [fresh(options, "My property")];
+    setScenarios(list);
+    open(list[0].id);
+    setDeleted(current);
+  };
+  const copyWithDeposit = (percent: number) => {
+    if (!current) return;
+    const { loans, property } = current.inputs;
+    const total = loans.reduce((sum, loan) => sum + loan.amount_cents, 0);
+    const wanted = Math.round(property.price_cents * (1 - percent / 100));
+    const next = loans.map((loan) => ({ ...loan, amount_cents: total ? Math.round((loan.amount_cents / total) * wanted) : 0 }));
+    next[0].amount_cents += wanted - next.reduce((sum, loan) => sum + loan.amount_cents, 0);
+    add({ ...current, id: newId(), name: `${current.name}, ${percent}% deposit`, inputs: { ...current.inputs, loans: next } });
+  };
+
+  const now = analysis?.as_of;
+  const years = analysis?.tax_years ?? [];
+  const inRange = (year: number | null) => (year !== null && years.some((row) => row.tax_year === year) ? year : null);
+  const whole = years.find((row) => row.months === 12 && row.tax_year >= now!.tax_year) ?? years[0];
+  const reportYear = inRange(taxYear) ?? whole?.tax_year;
+  const saleYear = inRange(sellYear) ?? inRange((now?.tax_year ?? 0) + 10) ?? years[years.length - 1]?.tax_year;
+  const flow = analysis ? analysis.years[Math.min(ownedYear ?? analysis.as_of.loan_year, analysis.years.length) - 1].cash_flow_cents / 52 : 0;
 
   return (
-    <div className="lg:grid lg:grid-cols-[25rem_minmax(0,1fr)]">
-      <aside className="bg-ocean px-5 py-6 text-white sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:px-6">
-        <p className="mb-6 text-xl font-bold">Property investment calculator</p>
-        {options && inputs ? (
-          <InputPanel
-            options={options}
-            inputs={inputs}
-            onChange={setInputs}
-            landTaxEstimateCents={analysis?.land_tax_estimate_cents}
-            dutyEstimateCents={analysis?.stamp_duty_estimate_cents}
-          />
+    <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
+      <aside className={`bg-ocean px-5 pt-6 pb-28 text-white sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:px-6 lg:pb-6 ${panel === "inputs" ? "" : "max-lg:hidden"}`}>
+        <p className="mb-4 text-xl font-bold">Property investment calculator</p>
+        {options && current && inputs ? (
+          <>
+            <ScenarioBar scenarios={scenarios} current={current} status={status} deleted={deleted}
+              onOpen={open}
+              onRename={(name) => edit({ name })}
+              onNew={() => add(fresh(options, `Property ${scenarios.length + 1}`))}
+              onDuplicate={() => add({ ...current, id: newId(), name: `${current.name} copy` })}
+              onDelete={remove}
+              onUndo={() => deleted && add(deleted)}
+              onReset={() => { edit({ inputs: startingInputs(options) }); setForm((n) => n + 1); }}
+              onImport={(text) => {
+                try {
+                  add(parse(text, startingInputs(options)));
+                  return null;
+                } catch (reason) {
+                  return reason instanceof Error ? reason.message : "This file can't be read.";
+                }
+              }} />
+            <InputPanel key={form} options={options} inputs={inputs} onChange={setInputs} analysis={analysis} error={error} />
+          </>
         ) : (
           !error && <p>Loading…</p>
         )}
       </aside>
 
-      <main id="results" className="px-5 pt-10 pb-28 sm:px-8 lg:px-12 lg:pb-16">
-        {error && (
-          <p role="alert" className="mb-8 border-l-4 border-manor bg-white px-4 py-3">
-            {error}
-          </p>
-        )}
-        {analysis && inputs && (
-          <Results analysis={analysis} dwelling={inputs.property.dwelling} newBuild={inputs.purchase.new_build} />
+      <main id="results" aria-busy={busy} className={`min-w-0 px-5 pt-6 pb-28 sm:px-8 lg:px-12 lg:pb-16 ${panel === "results" ? "" : "max-lg:hidden"}`}>
+        <nav aria-label="Views" className="mb-8 flex flex-wrap items-center gap-2">
+          {(Object.keys(VIEWS) as View[]).map((id) => (
+            <Link key={id} href={id === "overview" ? "/" : `/?view=${id}`} scroll={false} className="action flex items-center no-underline" aria-current={view === id ? "page" : undefined}>
+              {VIEWS[id]}
+            </Link>
+          ))}
+          {inputs && analysis && (
+            <button type="button" className="text-button lg:ml-auto"
+              onClick={() => exportWorkbook(inputs).then((file) => download(`${current?.name.replace(/[^\w -]+/g, "").trim() || "property"}.xlsx`, file)).catch((reason) => setError(asError(reason)))}>
+              Download as Excel
+            </button>
+          )}
+        </nav>
+        {error && <p role="alert" className="mb-8 border-l-4 border-manor bg-white px-4 py-3">{error.message}{analysis && " The figures below are from before that change."}</p>}
+        {analysis && inputs && reportYear !== undefined && saleYear !== undefined && (
+          <>
+            {view === "overview" && <Overview analysis={analysis} inputs={inputs} year={ownedYear} onYear={setOwnedYear} />}
+            {view === "costs" && <CostsView analysis={analysis} inputs={inputs} onChange={setInputs} year={reportYear} onYear={setTaxYear} />}
+            {view === "loan" && <LoanView analysis={analysis} inputs={inputs} />}
+            {view === "tax" && <TaxView analysis={analysis} inputs={inputs} year={reportYear} onYear={setTaxYear} />}
+            {view === "selling" && <SellingView analysis={analysis} year={saleYear} onYear={setSellYear} />}
+            {view === "track" && <TrackView key={currentId} inputs={inputs} onChange={setInputs} />}
+            {view === "compare" && <CompareView key={currentId} scenarios={scenarios} analysis={analysis} inputs={inputs} onDuplicateDeposit={copyWithDeposit} />}
+          </>
         )}
       </main>
 
-      {analysis && (
-        <a href="#results" className="fixed inset-x-0 bottom-0 flex justify-between bg-wattle px-5 py-3 font-semibold text-ink lg:hidden">
-          <span>
-            {dollars(Math.abs(flow))} a week {flow < 0 ? "out" : "in"}
-          </span>
-          <span className="underline">See the breakdown</span>
-        </a>
-      )}
+      <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 bg-wattle px-5 py-2 text-ink lg:hidden">
+        <button type="button" className="action" aria-pressed={panel === "inputs"} onClick={() => setPanel("inputs")}>Inputs</button>
+        <button type="button" className="action" aria-pressed={panel === "results"} onClick={() => setPanel("results")}>Results</button>
+        {analysis && <span className="ml-auto text-right font-semibold">{dollars(Math.abs(flow))} a week {flow < 0 ? "out" : "in"}</span>}
+      </div>
     </div>
+  );
+}
+
+/** The calculator. The view is read from the address, which a static page can only do inside Suspense. */
+export default function Home() {
+  return (
+    <Suspense fallback={<p className="p-8">Loading…</p>}>
+      <Calculator />
+    </Suspense>
   );
 }

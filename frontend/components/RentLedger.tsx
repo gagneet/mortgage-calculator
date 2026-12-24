@@ -1,26 +1,28 @@
 // @featuretrace:property-analysis — what the weekly rent covers and where it runs out
 // Layer: frontend
-// Data flow: Analysis.years[0] -> RentLedger -> page
-// Related: frontend/components/Results.tsx, frontend/lib/format.ts
+// Data flow: one Analysis.years row -> RentLedger -> Overview
+// Related: frontend/components/views/Overview.tsx, frontend/lib/format.ts
 import type { Year } from "@/lib/api";
 import { dollars } from "@/lib/format";
 
 const WEEKS = 52;
 
-/** Year one as a typical week: what the rent covers, in order, and where it runs out. */
-export default function RentLedger({ year, dwelling }: { year: Year; dwelling: string }) {
-  const { costs } = year;
+const NAMED = ["strata_cents", "council_rates_cents", "water_sewerage_cents", "land_tax_cents"];
+
+/** One year as a typical week: what the rent covers, in order, and where it runs out. `when` says which year. */
+export default function RentLedger({ year, dwelling, when }: { year: Year; dwelling: string; when: string }) {
+  const costs = (name: string) => year.costs[name] ?? 0;
   const items = [
-    { label: "Strata levies", cents: costs.strata_cents },
-    { label: "Council rates", cents: costs.council_rates_cents },
-    { label: "Water and sewerage", cents: costs.water_sewerage_cents },
-    { label: "Land tax", cents: costs.land_tax_cents },
+    { label: "Strata levies", cents: costs("strata_cents") },
+    { label: "Council rates", cents: costs("council_rates_cents") },
+    { label: "Water and sewerage", cents: costs("water_sewerage_cents") },
+    { label: "Land tax", cents: costs("land_tax_cents") },
     {
-      label: "Insurance, upkeep, management and bank fees",
-      cents: costs.insurance_cents + costs.maintenance_cents + costs.management_cents + costs.bank_fees_cents,
+      label: "Insurance, upkeep, management and other costs",
+      cents: year.total_costs_cents - NAMED.reduce((sum, name) => sum + costs(name), 0),
     },
     { label: "Loan interest", cents: year.interest_cents },
-    { label: "Loan principal", cents: year.principal_cents },
+    { label: "Loan principal", cents: year.principal_cents + Math.max(0, year.lump_sum_cents) },
   ].map((item, index) => ({ ...item, color: `var(--color-series-${index + 1})` }));
 
   const out = items.reduce((total, item) => total + item.cents, 0);
@@ -33,8 +35,8 @@ export default function RentLedger({ year, dwelling }: { year: Year; dwelling: s
   const short = items[running.findIndex((total) => total > year.rent_cents)];
 
   return (
-    <section aria-labelledby="week-heading">
-      <h1 id="week-heading" className="headline max-w-[18ch]">
+    <section aria-labelledby="view-heading">
+      <h1 id="view-heading" tabIndex={-1} className="headline max-w-[18ch]">
         {Math.abs(flow) < 100 * WEEKS / 2
           ? `This ${dwelling} pays for itself`
           : flow < 0
@@ -42,7 +44,7 @@ export default function RentLedger({ year, dwelling }: { year: Year; dwelling: s
             : `This ${dwelling} pays you ${weekly(flow)} a week`}
       </h1>
       <p className="mt-3 max-w-[62ch] text-lg">
-        Before tax in the first year, rent brings in {weekly(year.rent_cents)} a week after vacancies and {weekly(out)} goes out.
+        Before tax in {when}, rent brings in {weekly(year.rent_cents)} a week after vacancies and {weekly(out)} goes out.
         {short && year.rent_cents > 0 && ` The rent runs out partway through the ${short.label.toLowerCase()}.`}
       </p>
 
@@ -72,7 +74,7 @@ export default function RentLedger({ year, dwelling }: { year: Year; dwelling: s
       </div>
 
       <table className="mt-6 w-full max-w-xl">
-        <caption className="sr-only">First-year outgoings</caption>
+        <caption className="sr-only">Outgoings for the year</caption>
         <thead>
           <tr className="text-right text-sm text-slate">
             <th className="text-left font-normal">Goes to</th>

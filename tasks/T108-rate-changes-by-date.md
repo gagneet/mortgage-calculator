@@ -1,16 +1,16 @@
 # T108: Rate changes by date, more than ten, and no silent duplicates
 
-Status: todo · Priority: P1 · Type: Bug + missing · Area: `frontend/components/InputPanel.tsx`, `backend/app/calculations/loan.py`, `backend/app/models/property.py`
+Status: done · Priority: P1 · Type: Bug + missing · Area: `frontend/components/InputPanel.tsx`, `backend/app/calculations/loan.py`, `backend/app/models/property.py`
 
 ## What's wrong
 Three problems. Changes are entered as a loan month number, while lenders give a date. The page stops at 10 changes although the API takes 50. Two changes in the same month are accepted, and the last one silently wins.
 
 ## Acceptance tests (write first)
-- [ ] Enter a date. It applies from that day in daily mode, and from the first repayment on or after it in monthly mode. The UI shows that repayment's month. The API accepts a date or a month, not both.
-- [ ] The page allows 50 changes, in a compact table sorted by date.
-- [ ] Duplicate months return 422 with a clear message, and the page marks the row.
-- [ ] Add change by +0.25 or -0.25 as well as by new rate.
-- [ ] Optional: cash rate history plus the borrower's margin fills in past changes. Store the history as a dated data file with its RBA source.
+- [x] Enter a date. It applies from that day in daily mode, and from the first repayment on or after it in monthly mode. The UI shows that repayment's month. The API accepts a date or a month, not both.
+- [x] The page allows 50 changes, in a compact table sorted by date.
+- [x] Duplicate months return 422 with a clear message, and the page marks the row.
+- [x] Add change by +0.25 or -0.25 as well as by new rate.
+- [x] Optional: cash rate history plus the borrower's margin fills in past changes. Store the history as a dated data file with its RBA source.
 
 ## Implementation
 1. `RateChange`: `month: Optional[int]`, `date: Optional[Date]`, validator for exactly one.

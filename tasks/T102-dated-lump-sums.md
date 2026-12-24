@@ -1,16 +1,16 @@
 # T102: One-off extra payments and redraws on a date
 
-Status: todo · Priority: P0 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P0 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `frontend/components/InputPanel.tsx`
 
 ## What's wrong
 Only a constant monthly extra exists. A lump sum at settlement, a tax refund paid in, or a redraw can't be entered.
 
 ## Acceptance tests (write first)
-- [ ] `loan.lump_sums: [{month, amount_cents}]`; a negative amount is a redraw. Maximum 100.
-- [ ] Reference loan with $10,000 in month 6: 342 months, total interest $533,275.63 (within $5).
-- [ ] A lump sum larger than the balance clears the loan and never goes below zero. A redraw can't take the balance above the scheduled balance.
-- [ ] The schedule table shows the lump sum in its own column, and it counts in cash flow for that year.
-- [ ] `interestSaved` in `Results.tsx` includes lump sums.
+- [x] `loan.lump_sums: [{month, amount_cents}]`; a negative amount is a redraw. Maximum 100.
+- [x] Reference loan with $10,000 in month 6: 342 months, total interest $533,275.63 (within $5).
+- [x] A lump sum larger than the balance clears the loan and never goes below zero. A redraw can't take the balance above the scheduled balance.
+- [x] The schedule table shows the lump sum in its own column, and it counts in cash flow for that year.
+- [x] `interestSaved` in `Results.tsx` includes lump sums.
 
 ## Implementation
 1. `models/property.py`:
