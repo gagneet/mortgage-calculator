@@ -17,6 +17,17 @@ Status values: `todo` · `in-progress` · `done` · `wontfix`. This repository i
 5. **Depth:** T112, T128, T107, T111, T113, T114, T115, T123, T120.
 6. **Compare and extras:** T117, T118, T134, T122, T119, T116, T132.
 
+### Second round: T135 to T148
+
+Written 2026-12-24 at commit `341794c` (version 2.0.0), after entering a real property's statements, agent summaries and notices.
+
+1. **Wrong answers today:** T148 (fixture, failing first), then T135, T136, T137.
+2. **Wrong for some users:** T138, T142, T139, T143.
+3. **Make real data fit:** T140, T141, T147.
+4. **Finish:** T144, T145, T146.
+
+T135 changes results for anyone with extra repayments and a rate change, so say so in the release notes. Saved properties from 2.0.0 must still load after every task.
+
 ## Every new input
 
 1. Field in `models/property.py`, with a default that leaves results unchanged.
@@ -64,3 +75,17 @@ Work in a copy: the server's checkout is production.
 | [T132](T132-reference-data.md) | P3 | Missing | CPI, cash rate and typical growth as reference data |
 | [T133](T133-workbook-parity.md) | P1 | Test | Test that the reports match a known workbook |
 | [T134](T134-engine-speed.md) | P2 | Performance | Keep Python, and make it faster |
+| [T135](T135-minimum-from-real-balance.md) | P0 | Bug | The minimum repayment ignores what is really owed |
+| [T136](T136-actuals-and-forecasts.md) | P0 | Bug | A real amount of $0 wipes out every later year |
+| [T137](T137-bank-csv-import.md) | P0 | Bug | CommBank's home loan CSV imports as a $0 balance |
+| [T138](T138-work-already-in-report.md) | P1 | Bug | Building work is claimed twice when a depreciation report is entered |
+| [T139](T139-land-tax-by-year.md) | P1 | Missing | Land tax needs each year's own amount |
+| [T140](T140-dated-bills.md) | P1 | Missing | Enter bills by date, and costs that start or stop |
+| [T141](T141-rent-by-date.md) | P1 | Missing | Rent changes on a date, not once a year |
+| [T142](T142-balance-at-30-june.md) | P1 | Bug | Year tables show the July balance as the June one |
+| [T143](T143-bank-interest-for-tax.md) | P1 | Missing | Let the tax view use the interest the bank reports |
+| [T144](T144-agent-fee-changes.md) | P2 | Missing | Agent fees change when the agent does |
+| [T145](T145-owner-schedules.md) | P2 | Missing | Each owner's own depreciation report |
+| [T146](T146-settlement-statement.md) | P2 | UX | Enter the settlement statement once and prove it adds up |
+| [T147](T147-minimum-warning.md) | P1 | Missing | Warn when the bank's minimum passes what you pay |
+| [T148](T148-real-life-fixture.md) | P0 | Test | A made-up loan that behaves like a real one |
