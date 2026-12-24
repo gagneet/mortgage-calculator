@@ -12,6 +12,7 @@ import ScenarioBar from "@/components/ScenarioBar";
 import CompareView from "@/components/views/CompareView";
 import CostsView from "@/components/views/CostsView";
 import LoanView from "@/components/views/LoanView";
+import RealityView from "@/components/views/RealityView";
 import Overview from "@/components/views/Overview";
 import SellingView from "@/components/views/SellingView";
 import TaxView from "@/components/views/TaxView";
@@ -23,8 +24,10 @@ import { download } from "@/lib/export";
 import { dollars } from "@/lib/format";
 import { load, newId, parse, save, store, stored, type Scenario } from "@/lib/scenarios";
 
-const VIEWS = { overview: "Overview", costs: "Costs", loan: "Loan", "what-if": "What if", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
+const VIEWS = { reality: "Reality check", "what-if": "Pay it off sooner", overview: "Overview", costs: "Costs", loan: "Loan", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
 type View = keyof typeof VIEWS;
+/** The two views that need no other inputs, so the long form stays closed until it's asked for. */
+const SIMPLE: View[] = ["reality", "what-if"];
 const LAST = "property-calculator.last";
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
@@ -44,11 +47,12 @@ function Calculator() {
   const [ownedYear, setOwnedYear] = useState<number | null>(null);
   const [taxYear, setTaxYear] = useState<number | null>(null);
   const [sellYear, setSellYear] = useState<number | null>(null);
+  const [details, setDetails] = useState(false);
   // A new number rebuilds the input panel, so half-typed text from another property can't stay behind.
   const [form, setForm] = useState(0);
 
   const asked = useSearchParams().get("view");
-  const view: View = asked && asked in VIEWS ? (asked as View) : "overview";
+  const view: View = asked && asked in VIEWS ? (asked as View) : "reality";
   const current = scenarios.find((each) => each.id === currentId);
   const inputs = current?.inputs;
 
@@ -156,6 +160,9 @@ function Calculator() {
     add({ ...current, id: newId(), name: `${current.name}, ${percent}% deposit`, inputs: { ...current.inputs, loans: next } });
   };
 
+  const simple = SIMPLE.includes(view);
+  const closed = simple && !details;
+  const openDetails = () => { setDetails(true); setPanel("inputs"); };
   const now = analysis?.as_of;
   const years = analysis?.tax_years ?? [];
   const inRange = (year: number | null) => (year !== null && years.some((row) => row.tax_year === year) ? year : null);
@@ -163,10 +170,11 @@ function Calculator() {
   const reportYear = inRange(taxYear) ?? whole?.tax_year;
   const saleYear = inRange(sellYear) ?? inRange((now?.tax_year ?? 0) + 10) ?? years[years.length - 1]?.tax_year;
   const flow = analysis ? analysis.years[Math.min(ownedYear ?? analysis.as_of.loan_year, analysis.years.length) - 1].cash_flow_cents / 52 : 0;
+  const shownFlow = simple && analysis ? analysis.reality.cash_cents / 52 : flow;
 
   return (
-    <div className="lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
-      <aside className={`bg-ocean px-5 pt-6 pb-28 text-white sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:px-6 lg:pb-6 ${panel === "inputs" ? "" : "max-lg:hidden"}`}>
+    <div className={closed ? undefined : "lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]"}>
+      <aside className={`bg-ocean px-5 pt-6 pb-28 text-white sm:px-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:px-6 lg:pb-6 ${panel === "inputs" ? "" : "max-lg:hidden"} ${closed ? "lg:hidden" : ""}`}>
         <p className="mb-4 text-xl font-bold">Property investment calculator</p>
         {options && current && inputs ? (
           <>
@@ -193,14 +201,33 @@ function Calculator() {
         )}
       </aside>
 
-      <main id="results" aria-busy={busy} className={`min-w-0 px-5 pt-6 pb-28 sm:px-8 lg:px-12 lg:pb-16 ${panel === "results" ? "" : "max-lg:hidden"}`}>
-        <nav aria-label="Views" className="mb-8 flex flex-wrap items-center gap-2">
-          {(Object.keys(VIEWS) as View[]).map((id) => (
-            <Link key={id} href={id === "overview" ? "/" : `/?view=${id}`} scroll={false} className="action flex items-center no-underline" aria-current={view === id ? "page" : undefined}>
-              {VIEWS[id]}
-            </Link>
-          ))}
-          {inputs && analysis && (
+      <main id="results" aria-busy={busy} className={`min-w-0 ${closed ? "mx-auto max-w-6xl" : ""} px-5 pt-6 pb-28 sm:px-8 lg:px-12 lg:pb-16 ${panel === "results" ? "" : "max-lg:hidden"}`}>
+        <nav aria-label="Views" className="mb-10 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap gap-2">
+            {SIMPLE.map((id) => (
+              <Link key={id} href={id === "reality" ? "/" : `/?view=${id}`} scroll={false} className="action flex items-center font-semibold no-underline" aria-current={view === id ? "page" : undefined}>
+                {VIEWS[id]}
+              </Link>
+            ))}
+          </div>
+          <div className="flex gap-x-4 max-sm:w-full max-sm:overflow-x-auto max-sm:whitespace-nowrap">
+            {(Object.keys(VIEWS) as View[]).filter((id) => !SIMPLE.includes(id)).map((id) => (
+              <Link key={id} href={`/?view=${id}`} scroll={false} className={`text-button flex items-center ${view === id ? "font-bold no-underline" : ""}`} aria-current={view === id ? "page" : undefined}>
+                {VIEWS[id]}
+              </Link>
+            ))}
+          </div>
+          {simple && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:ml-auto">
+              {scenarios.length > 1 && (
+                <select aria-label="Property" className="field-box max-w-56" value={currentId} onChange={(event) => open(event.target.value)}>
+                  {scenarios.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
+                </select>
+              )}
+              <button type="button" className="text-button max-lg:hidden" aria-expanded={details} onClick={() => setDetails(!details)}>{details ? "Hide the details" : "All details"}</button>
+            </div>
+          )}
+          {!simple && inputs && analysis && (
             <button type="button" className="text-button lg:ml-auto"
               onClick={() => exportWorkbook(inputs).then((file) => download(`${current?.name.replace(/[^\w -]+/g, "").trim() || "property"}.xlsx`, file)).catch((reason) => setError(asError(reason)))}>
               Download as Excel
@@ -210,6 +237,7 @@ function Calculator() {
         {error && <p role="alert" className="mb-8 border-l-4 border-manor bg-white px-4 py-3">{error.message}{analysis && " The figures below are from before that change."}</p>}
         {analysis && inputs && reportYear !== undefined && saleYear !== undefined && (
           <>
+            {view === "reality" && options && <RealityView key={currentId} options={options} analysis={analysis} inputs={inputs} onChange={setInputs} onDetails={openDetails} />}
             {view === "overview" && <Overview analysis={analysis} inputs={inputs} year={ownedYear} onYear={setOwnedYear} />}
             {view === "costs" && <CostsView analysis={analysis} inputs={inputs} onChange={setInputs} year={reportYear} onYear={setTaxYear} />}
             {view === "loan" && <LoanView analysis={analysis} inputs={inputs} />}
@@ -223,9 +251,9 @@ function Calculator() {
       </main>
 
       <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 bg-wattle px-5 py-2 text-ink lg:hidden">
-        <button type="button" className="action" aria-pressed={panel === "inputs"} onClick={() => setPanel("inputs")}>Inputs</button>
+        <button type="button" className="action" aria-pressed={panel === "inputs"} onClick={openDetails}>{simple ? "All details" : "Inputs"}</button>
         <button type="button" className="action" aria-pressed={panel === "results"} onClick={() => setPanel("results")}>Results</button>
-        {analysis && <span className="ml-auto text-right font-semibold">{dollars(Math.abs(flow))} a week {flow < 0 ? "out" : "in"}</span>}
+        {analysis && <span className="ml-auto text-right font-semibold">{dollars(Math.abs(shownFlow))} a week {shownFlow < 0 ? "out" : "in"}</span>}
       </div>
     </div>
   );

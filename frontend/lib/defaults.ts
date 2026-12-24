@@ -51,10 +51,11 @@ export const newLoan = (amount_cents: number, start_date: string): Loan => ({
   bank_interest: {},
 });
 
-/** What a new property starts with: a tax rate, so nobody has to enter an income. Saved properties keep the income they have. */
+/** What a new property starts with: a tax rate, so nobody has to enter an income, and the published average rate. Saved properties keep what they have. */
 export function newInputs(options: Options): AnalysisRequest {
   const inputs = startingInputs(options);
-  return { ...inputs, tax: { ...inputs.tax, tax_rate: 0.32 } };
+  const rate = options.reference?.rules.investor_rate.rate;
+  return { ...inputs, loans: inputs.loans.map((loan) => ({ ...loan, annual_rate: rate ?? loan.annual_rate })), tax: { ...inputs.tax, tax_rate: 0.32 } };
 }
 
 /** A typical ACT apartment bought today. Also fills any field a saved property doesn't have yet. */

@@ -1,0 +1,23 @@
+{
+  "title": "Rent increase rules, lending rules and published rates",
+  "checked": "2026-12-24",
+  "rent_rises": {
+    "ACT": {"every_months": 12, "notice": "8 weeks", "notice_days": 56, "capped": true, "source": "https://www.act.gov.au/housing-planning-and-property/renting/rent-increases"},
+    "NSW": {"every_months": 12, "notice": "60 days", "notice_days": 60, "capped": false, "source": "https://www.nsw.gov.au/housing-and-construction/renting-a-place-to-live/rent-increases"},
+    "NT": {"every_months": 6, "notice": "30 days", "notice_days": 30, "capped": false, "source": "https://nt.gov.au/property/renters/find-out-about-rental-costs/paying-rent-and-other-costs"},
+    "QLD": {"every_months": 12, "notice": "2 months", "notice_days": 62, "capped": false, "source": "https://www.rta.qld.gov.au/rent"},
+    "SA": {"every_months": 12, "notice": "60 days", "notice_days": 60, "capped": false, "source": "https://www.sa.gov.au/topics/housing/renting-and-letting/renting-privately/during-a-tenancy/rent-increases"},
+    "TAS": {"every_months": 12, "notice": "more than 60 days", "notice_days": 61, "capped": false, "source": "https://www.legislation.tas.gov.au/view/whole/html/inforce/current/act-1997-082"},
+    "VIC": {"every_months": 12, "notice": "90 days", "notice_days": 90, "capped": false, "source": "https://www.consumer.vic.gov.au/housing/renting/rent-bond-bills-and-condition-reports/rent/rent-increases"},
+    "WA": {"every_months": 12, "notice": "60 days", "notice_days": 60, "capped": false, "source": "https://www.consumerprotection.wa.gov.au/rent-increases"}
+  },
+  "canberra_rents": {
+    "note": "Rents in the Canberra CPI, change over the year. The ACT limit is 110% of the change since the last rise. Read from sites that republish the ABS series, because abs.gov.au was down when this was checked.",
+    "yearly_change": 0.014, "month": "2026-10", "source": "https://www.abs.gov.au/statistics/economy/price-indexes-and-inflation/consumer-price-index-australia/latest-release"
+  },
+  "lender_test": {"buffer": 0.03, "source": "https://www.apra.gov.au/news-and-publications/apra-keeps-macroprudential-policy-settings-steady-heightened-risk-environment"},
+  "investor_rate": {
+    "note": "Average on new variable investment loans, all institutions, series FLRHIFVA.",
+    "rate": 0.066, "month": "2026-10", "source": "https://www.rba.gov.au/statistics/interest-rates/"
+  }
+}

@@ -1,9 +1,11 @@
 # Property investment calculator
 
+Answer one sentence and see what a property really costs you each week, at today's rent, rate and rules, with nothing assumed to grow.
+
 What an Australian investment property costs or pays you each week. It covers the loan, strata, council rates, water
 and sewerage, land tax, insurance and upkeep for a house, townhouse, villa, apartment or unit, then projects cash flow
 and equity over the loan term. It also tracks a real loan against the bank's statement, compares properties and loans,
-and works out the result of selling in any year. A separate What if view tries other rates, payments and finish dates
+and works out the result of selling in any year. "Pay it off sooner" tries other payments, finish dates and rates
 without touching the saved property. Real bills, rent changes, agent fees, land tax notices and owners' depreciation
 reports can replace the estimates. Properties are saved in the browser only.
 
@@ -114,6 +116,8 @@ These hold rules or figures that change, and need checking every July:
 - `backend/app/calculations/tax.py`: income tax, stamp duty by state, and the negative gearing and capital gains rules
   that start on 1 July 2027. The capital gains tests use the worked examples in the
   [government's explainer](https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearing-capital-gains-tax.pdf).
+- `backend/app/data/rules.json`: rent increase rules for each state, the ACT rents index, the lenders' test and the average investor rate.
+  Check it every quarter: a test fails after 200 days.
 - `frontend/components/TaxInputs.tsx`: the tax rates offered by income band.
 - `backend/app/calculations/property.py`: land tax by state, for a person with no other taxable land there.
 - `backend/app/data/`: cash rate and inflation history from the Reserve Bank. `tests/test_reports.py` fails when a file

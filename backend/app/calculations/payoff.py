@@ -90,7 +90,47 @@ def _run_down(balance: float, pay: float, rate: float, offset: float = 0) -> Opt
     return (months, total) if balance <= 0 else None
 
 
-def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, started: bool) -> Optional[dict]:
+def rate_today(loan: Mapping, row: Mapping, as_of: date) -> float:
+    """The rate in force on a day. A change since the last repayment, `row`, isn't in that row yet."""
+    dated = [*loan["rate_changes"], *(r for r in (loan["statement"] or {"rows": []})["rows"] if r["type"] == "rate_change")]
+    since = [c for c in dated if c["date"] and date.fromisoformat(row["date"]) < c["date"] <= as_of]
+    return max(since, key=lambda c: c["date"])["rate"] if since else row["annual_rate"]
+
+
+def _pays(loan: Mapping, row: Mapping) -> int:
+    """What the owner pays, averaged to a month: from the statement, from what they told us, or the projection."""
+    statement = loan["statement"]
+    if statement and not statement["rows"] and loan["repayment_mode"] == "hold" and loan["repayment_cents"]:
+        pay = loan["repayment_cents"] + loan["extra_monthly_cents"]
+    else:
+        pay = (row["chosen_cents"] if row["actual"] else row["paying_cents"]) or row["paying_cents"]
+    share, a_year = INSTALMENTS[loan["frequency"]]
+    return round(pay * a_year / (12 * share)) if loan["accelerated"] else pay  # half a month each fortnight is 13 months' worth a year
+
+
+def loans_today(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, started: bool, as_of: date) -> list[dict]:
+    """Each part of the loan that is still owed: its balance, offset, rate and payment today, and the months it has left."""
+    out = []
+    for loan, part in zip(loans, parts, strict=True):
+        rows, gone = part["rows"], now + 1 if started else 0
+        if now >= len(rows) or gone >= loan["term_months"]:
+            continue
+        row = rows[now]
+        balance = row["closing_cents"] if started else row["opening_cents"]
+        if not balance:
+            continue
+        rate = rate_today(loan, row, as_of) if started else row["annual_rate"]
+        offset = min(balance, row["offset_cents"] if started else loan["offset_cents"])
+        interest_only = loan["interest_only_months"] > gone
+        out.append({
+            "balance_cents": balance, "offset_cents": offset, "annual_rate": rate, "interest_only": interest_only,
+            "paying_cents": round((balance - offset) * rate / 12) + loan["extra_monthly_cents"] if interest_only else _pays(loan, row),
+            "months_left": loan["term_months"] - gone, "months_to_repay": loan["term_months"] - max(gone, loan["interest_only_months"]),
+        })
+    return out
+
+
+def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, started: bool, as_of: date) -> Optional[dict]:
     """The facts today, with no guess about later rates: what today's payment does at today's rate, and what extras have done.
 
     An offset account counts at today's balance. The payment needed ignores it, as a lender's minimum does.
@@ -102,11 +142,8 @@ def standing(loans: Sequence[Mapping], parts: Sequence[Mapping], now: int, start
     left = loan["term_months"] - now - 1
     if loan["interest_only_months"] > now or left < 1:
         return None
-    balance, rate = row["closing_cents"], row["annual_rate"]
-    pay = (row["chosen_cents"] if row["actual"] else row["paying_cents"]) or row["paying_cents"]
-    share, a_year = INSTALMENTS[loan["frequency"]]
-    if loan["accelerated"]:
-        pay = round(pay * a_year / (12 * share))  # half a month each fortnight is 13 months' worth a year
+    balance, rate = row["closing_cents"], rate_today(loan, row, as_of)
+    pay, share = _pays(loan, row), INSTALMENTS[loan["frequency"]][0]
     early = pay * (1 - 1 / share) / 2  # what weekly and fortnightly payments take off the balance during a month, on average
     offset = row["offset_cents"] + early
     scheduled = parts[0]["scheduled"]

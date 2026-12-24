@@ -13,12 +13,13 @@ from app.calculations.ledger import tax_year
 from app.calculations.loan import amortise, due_dates, month_before
 from app.calculations.property import DWELLINGS, LAND_TAX, analyse, land_tax_cents, standard_costs
 from app.calculations.refinance import compare
+from app.calculations.reality import reality
 from app.calculations.reference import reference_data
 from app.calculations.returns import after_tax
 from app.calculations.tax import STAMP_DUTY, stamp_duty_cents
 from app.calculations.tracker import reconcile
 from app.calculations.value import value_path
-from app.models.property import AnalysisRequest, CompareRequest, Loan
+from app.models.property import AnalysisRequest, CompareRequest, CostLine, Loan
 
 router = APIRouter(prefix="/api/property", tags=["property"])
 
@@ -118,6 +119,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
         **tax,
         **request.sale.model_dump(),
     )
+    result["reality"] = reality(request, result, [CostLine(**({"label": line["id"].replace("_", " ").capitalize()} | line)) for line in lines], land_value, request.as_of or date.today())
     if prop.growth_range:
         low, high = (values(max(-0.95, prop.growth_rate + step)) for step in (-prop.growth_range, prop.growth_range))
         for row in result["tax_years"]:

@@ -9,7 +9,7 @@
 
 | Aspect | Detail |
 |--------|--------|
-| Files in chain | 60 |
+| Files in chain | 64 |
 
 ---
 
@@ -127,7 +127,18 @@
 
 ---
 
-**Step 11** — `frontend/components/SettlementInputs.tsx`
+**Step 11** — `frontend/components/Sentence.tsx`
+
+> the whole first screen's questions as one sentence
+
+**Data flow:** Sentence -&gt; quick edits -&gt; page inputs
+
+**Related files:**
+- `frontend/lib/quick.ts, frontend/components/views/RealityView.tsx`
+
+---
+
+**Step 12** — `frontend/components/SettlementInputs.tsx`
 
 > the settlement statement, entered once and checked
 
@@ -138,7 +149,7 @@
 
 ---
 
-**Step 12** — `frontend/components/Table.tsx`
+**Step 13** — `frontend/components/Table.tsx`
 
 > the figure, simple lines and signed amount used across the results
 
@@ -149,7 +160,7 @@
 
 ---
 
-**Step 13** — `frontend/components/TaxInputs.tsx`
+**Step 14** — `frontend/components/TaxInputs.tsx`
 
 > owners, income and depreciation
 
@@ -160,7 +171,7 @@
 
 ---
 
-**Step 14** — `frontend/components/YearPicker.tsx`
+**Step 15** — `frontend/components/YearPicker.tsx`
 
 > choose a year, with previous and next
 
@@ -171,7 +182,7 @@
 
 ---
 
-**Step 15** — `frontend/components/views/CompareView.tsx`
+**Step 16** — `frontend/components/views/CompareView.tsx`
 
 > compare saved properties, loans, and plan the deposit
 
@@ -182,7 +193,7 @@
 
 ---
 
-**Step 16** — `frontend/components/views/CostsView.tsx`
+**Step 17** — `frontend/components/views/CostsView.tsx`
 
 > one year's income and costs by month, and all years side by side
 
@@ -193,7 +204,7 @@
 
 ---
 
-**Step 17** — `frontend/components/views/DepositPlan.tsx`
+**Step 18** — `frontend/components/views/DepositPlan.tsx`
 
 > savings against what is due before settlement
 
@@ -204,9 +215,9 @@
 
 ---
 
-**Step 18** — `frontend/components/views/FinishIn.tsx`
+**Step 19** — `frontend/components/views/FinishIn.tsx`
 
-> what to pay a month to finish the loan in a chosen number of years
+> what to pay a month for every year the loan could finish in
 
 **Data flow:** Analysis.finish_in -&gt; FinishIn -&gt; WhatIfView
 
@@ -215,7 +226,7 @@
 
 ---
 
-**Step 19** — `frontend/components/views/LoanView.tsx`
+**Step 20** — `frontend/components/views/LoanView.tsx`
 
 > the loan as planned and as paid
 
@@ -226,7 +237,7 @@
 
 ---
 
-**Step 20** — `frontend/components/views/Overview.tsx`
+**Step 21** — `frontend/components/views/Overview.tsx`
 
 > what it costs, the cash to buy, and every year
 
@@ -237,7 +248,18 @@
 
 ---
 
-**Step 21** — `frontend/components/views/SellingView.tsx`
+**Step 22** — `frontend/components/views/RealityView.tsx`
+
+> the reality check: today's rent, rate, costs and rules, with nothing growing
+
+**Data flow:** Analysis.reality, Options.reference.rules -&gt; RealityView -&gt; page
+
+**Related files:**
+- `backend/app/calculations/reality.py, backend/app/data/rules.json, frontend/components/Sentence.tsx`
+
+---
+
+**Step 23** — `frontend/components/views/SellingView.tsx`
 
 > the result of selling in any year
 
@@ -248,7 +270,7 @@
 
 ---
 
-**Step 22** — `frontend/components/views/Standing.tsx`
+**Step 24** — `frontend/components/views/Standing.tsx`
 
 > the loan today, and what extra payments have done
 
@@ -259,7 +281,7 @@
 
 ---
 
-**Step 23** — `frontend/components/views/TaxView.tsx`
+**Step 25** — `frontend/components/views/TaxView.tsx`
 
 > what tax changes in each year
 
@@ -270,7 +292,7 @@
 
 ---
 
-**Step 24** — `frontend/components/views/TrackView.tsx`
+**Step 26** — `frontend/components/views/TrackView.tsx`
 
 > the bank's statement against the plan
 
@@ -281,9 +303,9 @@
 
 ---
 
-**Step 25** — `frontend/components/views/WhatIfView.tsx`
+**Step 27** — `frontend/components/views/WhatIfView.tsx`
 
-> try rates and payments without changing the saved property
+> pay the loan off sooner: pick a finish date or an extra amount, and read one answer
 
 **Data flow:** AnalysisRequest + trial -&gt; analyse() -&gt; WhatIfView -&gt; page
 
@@ -292,7 +314,7 @@
 
 ---
 
-**Step 26** — `frontend/lib/actuals.ts`
+**Step 28** — `frontend/lib/actuals.ts`
 
 > what a real amount says about later years
 
@@ -303,7 +325,7 @@
 
 ---
 
-**Step 27** — `frontend/lib/api.ts`
+**Step 29** — `frontend/lib/api.ts`
 
 > types and requests for the analysis API
 
@@ -314,7 +336,7 @@
 
 ---
 
-**Step 28** — `frontend/lib/columns.ts`
+**Step 30** — `frontend/lib/columns.ts`
 
 > what each report column holds and how it is written
 
@@ -325,7 +347,7 @@
 
 ---
 
-**Step 29** — `frontend/lib/dates.ts`
+**Step 31** — `frontend/lib/dates.ts`
 
 > ISO dates without time zones
 
@@ -336,7 +358,7 @@
 
 ---
 
-**Step 30** — `frontend/lib/defaults.ts`
+**Step 32** — `frontend/lib/defaults.ts`
 
 > the inputs a new property starts with
 
@@ -347,7 +369,7 @@
 
 ---
 
-**Step 31** — `frontend/lib/export.ts`
+**Step 33** — `frontend/lib/export.ts`
 
 > reports as CSV files
 
@@ -358,7 +380,7 @@
 
 ---
 
-**Step 32** — `frontend/lib/format.ts`
+**Step 34** — `frontend/lib/format.ts`
 
 > the only place that turns cents into dollars
 
@@ -369,7 +391,7 @@
 
 ---
 
-**Step 33** — `frontend/lib/months.ts`
+**Step 35** — `frontend/lib/months.ts`
 
 > cut the monthly ledger into rows and tax years
 
@@ -380,7 +402,7 @@
 
 ---
 
-**Step 34** — `frontend/lib/paste.ts`
+**Step 36** — `frontend/lib/paste.ts`
 
 > read amounts, dates and tables pasted from a spreadsheet or bank
 
@@ -391,7 +413,18 @@
 
 ---
 
-**Step 35** — `frontend/lib/savings.ts`
+**Step 37** — `frontend/lib/quick.ts`
+
+> the few answers the reality check asks for, kept in the ordinary saved property
+
+**Data flow:** Sentence -&gt; quick edits -&gt; AnalysisRequest -&gt; analyse()
+
+**Related files:**
+- `frontend/components/Sentence.tsx, frontend/components/views/RealityView.tsx`
+
+---
+
+**Step 38** — `frontend/lib/savings.ts`
 
 > whether the deposit is ready by settlement
 
@@ -402,7 +435,7 @@
 
 ---
 
-**Step 36** — `frontend/lib/scenarios.ts`
+**Step 39** — `frontend/lib/scenarios.ts`
 
 > save, open and share properties in this browser
 
@@ -413,7 +446,7 @@
 
 ---
 
-**Step 37** — `frontend/lib/settlement.ts`
+**Step 40** — `frontend/lib/settlement.ts`
 
 > whether a settlement statement adds up, and the buying costs it gives
 
@@ -424,7 +457,7 @@
 
 ---
 
-**Step 38** — `frontend/lib/whatif.ts`
+**Step 41** — `frontend/lib/whatif.ts`
 
 > a trial of rates and payments on top of a saved property
 
@@ -437,7 +470,7 @@
 
 ### 🔌 Router Layer
 
-**Step 39** — `backend/app/routes/property.py`
+**Step 42** — `backend/app/routes/property.py`
 
 > the options, analyse, reconcile, export and compare endpoints
 
@@ -450,7 +483,7 @@
 
 ### ⚙️ Service Layer
 
-**Step 40** — `backend/app/calculations/payoff.py`
+**Step 43** — `backend/app/calculations/payoff.py`
 
 > what to pay to finish the loan in a chosen number of years
 
@@ -463,7 +496,7 @@
 
 ### 🏛 Domain Layer
 
-**Step 41** — `backend/app/calculations/export.py`
+**Step 44** — `backend/app/calculations/export.py`
 
 > the analysis as an Excel file
 
@@ -474,7 +507,7 @@
 
 ---
 
-**Step 42** — `backend/app/calculations/ledger.py`
+**Step 45** — `backend/app/calculations/ledger.py`
 
 > one row a month, behind every report
 
@@ -485,7 +518,7 @@
 
 ---
 
-**Step 43** — `backend/app/calculations/loan.py`
+**Step 46** — `backend/app/calculations/loan.py`
 
 > loan repayments, interest and payoff date
 
@@ -496,7 +529,7 @@
 
 ---
 
-**Step 44** — `backend/app/calculations/property.py`
+**Step 47** — `backend/app/calculations/property.py`
 
 > holding costs by dwelling and state, and the yearly projection
 
@@ -507,7 +540,18 @@
 
 ---
 
-**Step 45** — `backend/app/calculations/reference.py`
+**Step 48** — `backend/app/calculations/reality.py`
+
+> one ordinary year at today's figures and rules, with nothing growing
+
+**Data flow:** AnalysisRequest, analysis -&gt; reality() -&gt; POST /api/property/analyse
+
+**Related files:**
+- `backend/app/data/rules.json, backend/app/calculations/reference.py, frontend/components/views/RealityView.tsx`
+
+---
+
+**Step 49** — `backend/app/calculations/reference.py`
 
 > cash rate and inflation history with their sources
 
@@ -518,7 +562,7 @@
 
 ---
 
-**Step 46** — `backend/app/calculations/refinance.py`
+**Step 50** — `backend/app/calculations/refinance.py`
 
 > compare the current loan with other offers
 
@@ -529,7 +573,7 @@
 
 ---
 
-**Step 47** — `backend/app/calculations/returns.py`
+**Step 51** — `backend/app/calculations/returns.py`
 
 > cash to buy, tax each year, and the result of selling in any year
 
@@ -540,7 +584,7 @@
 
 ---
 
-**Step 48** — `backend/app/calculations/tax.py`
+**Step 52** — `backend/app/calculations/tax.py`
 
 > stamp duty, income tax and capital gains tax rules
 
@@ -551,7 +595,7 @@
 
 ---
 
-**Step 49** — `backend/app/calculations/tracker.py`
+**Step 53** — `backend/app/calculations/tracker.py`
 
 > check bank statement rows and project from the real balance
 
@@ -562,7 +606,7 @@
 
 ---
 
-**Step 50** — `backend/app/calculations/value.py`
+**Step 54** — `backend/app/calculations/value.py`
 
 > what the property is worth on any day
 
@@ -575,7 +619,7 @@
 
 ### 📐 Model Layer
 
-**Step 51** — `backend/app/models/property.py`
+**Step 55** — `backend/app/models/property.py`
 
 > request validation, in cents
 
@@ -588,7 +632,7 @@
 
 ### 🧪 Test Layer
 
-**Step 52** — `backend/tests/bench.py`
+**Step 56** — `backend/tests/bench.py`
 
 > how long one analysis takes
 
@@ -599,7 +643,7 @@
 
 ---
 
-**Step 53** — `backend/tests/test_engine.py`
+**Step 57** — `backend/tests/test_engine.py`
 
 > engine, land tax and API checks
 
@@ -610,7 +654,7 @@
 
 ---
 
-**Step 54** — `backend/tests/test_ledger.py`
+**Step 58** — `backend/tests/test_ledger.py`
 
 > the monthly ledger, dates, costs, values, owners and depreciation reports
 
@@ -621,7 +665,7 @@
 
 ---
 
-**Step 55** — `backend/tests/test_loan.py`
+**Step 59** — `backend/tests/test_loan.py`
 
 > loan options: held repayments, lump sums, daily interest, offset and statements
 
@@ -632,7 +676,7 @@
 
 ---
 
-**Step 56** — `backend/tests/test_parity.py`
+**Step 60** — `backend/tests/test_parity.py`
 
 > the yearly report against a whole workbook
 
@@ -643,7 +687,7 @@
 
 ---
 
-**Step 57** — `backend/tests/test_real_life.py`
+**Step 61** — `backend/tests/test_real_life.py`
 
 > a made-up property with the awkward parts of a real one
 
@@ -654,7 +698,7 @@
 
 ---
 
-**Step 58** — `backend/tests/test_reports.py`
+**Step 62** — `backend/tests/test_reports.py`
 
 > loan comparison, Excel export and reference data checks
 
@@ -665,7 +709,7 @@
 
 ---
 
-**Step 59** — `backend/tests/test_tax.py`
+**Step 63** — `backend/tests/test_tax.py`
 
 > stamp duty, income tax, capital gains and return checks
 
@@ -676,7 +720,7 @@
 
 ---
 
-**Step 60** — `frontend/lib/lib.test.ts`
+**Step 64** — `frontend/lib/lib.test.ts`
 
 > checks for saving, pasting, exporting and the savings plan
 

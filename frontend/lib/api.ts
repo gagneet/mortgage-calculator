@@ -8,6 +8,45 @@ export const USUAL_COSTS = ["strata", "council_rates", "water_sewerage", "insura
 /** Dwelling types the API has typical costs for. */
 export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 
+/** Each state's rent rule, the lenders' test and the published rates, with where they come from. */
+export interface Rules {
+  checked: string;
+  rent_rises: Record<string, { every_months: number; notice: string; notice_days: number; capped: boolean; source: string }>;
+  canberra_rents: { yearly_change: number; month: string; source: string };
+  lender_test: { buffer: number; source: string };
+  investor_rate: { rate: number; month: string; source: string };
+}
+
+/** One ordinary year at today's rent, rate, costs and rules. Nothing grows. */
+export interface Reality {
+  weekly_rent_cents: number;
+  rent_cents: number;
+  costs: { id: string; label: string; cents: number }[];
+  total_costs_cents: number;
+  balance_cents: number;
+  annual_rate: number;
+  interest_cents: number;
+  principal_cents: number;
+  repayment_cents: number;
+  needed_cents: number;
+  months_left: number;
+  /** Whether any part of the loan is in its interest-only period. */
+  interest_only: boolean;
+  /** Rent less costs and repayments, before tax. Negative when it comes out of the owner's pocket. */
+  cash_cents: number;
+  depreciation_cents: number;
+  taxable_cents: number;
+  tax_cents: number;
+  losses_wait: boolean;
+  after_tax_cents: number;
+  rent_to_break_even_cents: number | null;
+  rate_step: number;
+  step_cents: number;
+  tested_rate: number;
+  tested_cents: number;
+  rent_rise: { since: string | null; allowed_from: string | null; notice_by: string | null; cap_rate: number | null; most_cents: number | null };
+}
+
 /** Choices for the form: dwellings with typical costs, and states with their tax sources. */
 export interface Options {
   dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: Record<string, number> }[];
@@ -16,6 +55,7 @@ export interface Options {
     cash_rate: { source: string; checked: string; rows: { date: string; rate: number }[] };
     inflation: { source: string; checked: string; to: string; averages: { years: number; rate: number }[] };
     act_rent_limit_source: string;
+    rules: Rules;
   };
 }
 
@@ -358,6 +398,7 @@ export interface Analysis {
   as_of: { date: string; started: boolean; loan_year: number; month: number; tax_year: number; balance_cents: number; annual_rate: number };
   /** The first repayment in the next year where the lender's minimum passes what is paid today. */
   minimum_warning: { date: string; annual_rate: number; required_cents: number; paying_cents: number } | null;
+  reality: Reality;
   /** The loan today, with no guess about later rates. Null for a split loan, during interest-only and before it starts. */
   standing: Standing | null;
   /** What to pay a month to finish in a whole number of years from the next repayment. */

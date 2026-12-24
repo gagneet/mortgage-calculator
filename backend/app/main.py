@@ -6,7 +6,7 @@ from app.routes import property
 app = FastAPI(
     title="Property Investment Calculator API",
     description="Loan, holding cost and cash flow analysis. Money is integer cents.",
-    version="2.2.0",
+    version="3.0.0",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,

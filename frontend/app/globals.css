@@ -81,6 +81,36 @@
   .field-box[data-invalid] {
     outline: 2px solid #ff9c8c;
   }
+  /* The first screen's questions, written as a sentence with the blanks filled in. */
+  .sentence {
+    max-width: 46rem;
+    font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.625rem);
+    line-height: 2.15;
+    text-wrap: pretty;
+  }
+  .sentence-read {
+    line-height: 1.5;
+  }
+  .sentence .field-box {
+    display: inline-flex;
+    min-height: 2.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-bottom: 3px solid var(--color-wattle);
+    border-radius: 4px 4px 0 0;
+    font-weight: 650;
+    line-height: 1.4;
+    vertical-align: baseline;
+  }
+  .sentence select.field-box {
+    display: inline-block;
+    field-sizing: content;
+    max-width: 100%;
+    cursor: pointer;
+  }
+  .sentence .text-button {
+    font-size: 1rem;
+  }
   .hint {
     color: var(--color-slate);
     font-size: 0.875rem;

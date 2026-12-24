@@ -15,7 +15,7 @@ import numpy as np
 
 from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, interest_by_charge, rent_months, rented_share, spread_by, tax_year, total_by, weekly_rent, with_actuals
 from app.calculations.loan import amortise, due_dates, monthly_payment, rate_including_fees, summarise
-from app.calculations.payoff import finish_in, standing
+from app.calculations.payoff import finish_in, loans_today, rate_today, standing
 from app.calculations.tracker import known_months
 
 WEEKS_PER_YEAR = 52
@@ -123,8 +123,10 @@ def _loan_part(loan: Mapping, due: Sequence[date], funded: date) -> dict:
         # Lump sums planned inside the statement's months are already in its rows.
         lumps = [x for x in lumps if x in late or (bisect_left(due, x["date"]) + 1 if x.get("date") else x["month"]) > done]
         told = [{"date": r["date"], "rate": r["rate"]} for r in statement["rows"] if r["type"] == "rate_change"]
-        taken = {bisect_left(due, t["date"]) + 1 for t in told}
-        changes = [c for c in changes if (bisect_left(due, c["date"]) + 1 if c.get("date") else c["month"]) not in taken] + told
+        taken = {bisect_left(due, t["date"]) + 1: t["date"] for t in sorted(told, key=lambda t: t["date"])}
+        # The statement's rate wins in its month, unless a later one is dated after it.
+        changes = [c for c in changes if (bisect_left(due, c["date"]) + 1 if c.get("date") else c["month"]) not in taken
+                   or (c.get("date") and c["date"] > taken[bisect_left(due, c["date"]) + 1])] + told
     base = {"interest_basis": "daily" if loan["daily"] else "monthly", "interest_only_months": loan["interest_only_months"], "funded": funded}
     paying = base | {
         "repayment_mode": loan["repayment_mode"], "repayment_cents": loan["repayment_cents"], "lump_sums": lumps,
@@ -287,6 +289,7 @@ def analyse(
     now = max(0, bisect_left(ends, as_of) - 1)  # the last repayment made, or the first one
     now = min(now, term - 1)
     current = years[now // 12]
+    owing = loans_today(loans, parts, now, ends[0] < as_of, as_of)
     summaries = {
         name: [summarise(p[which], loan["interest_only_months"]) for p, loan in zip(parts, loans, strict=True)]
         for name, which in (("without_changes", "plain"), ("scheduled", "scheduled"), ("actual", "rows"))
@@ -324,12 +327,13 @@ def analyse(
             "date": as_of.isoformat(), "started": ends[0] < as_of, "loan_year": now // 12 + 1, "month": now + 1,
             "tax_year": max(tax_year(as_of), int(tax_years[0])),
             "balance_cents": int(closing[now]) if ends[0] < as_of else borrowed,
-            "annual_rate": float(ledger.annual_rate[now]),
+            "annual_rate": sum(p["balance_cents"] * p["annual_rate"] for p in owing) / sum(p["balance_cents"] for p in owing) if owing else float(ledger.annual_rate[now]),
         },
+        "loans_today": owing,
         "minimum_warning": _minimum_warning(ledger, _column(parts, "rows", "paying_cents", term), _column(parts, "rows", "chosen_cents", term), now, any(loan["interest_only_months"] > now for loan in loans)),
-        "standing": standing(loans, parts, now, ends[0] < as_of),
+        "standing": standing(loans, parts, now, ends[0] < as_of, as_of),
         "finish_in": finish_in(loans, parts, ends, now, ends[0] < as_of),
-        "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of),
+        "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of, as_of),
         "years": years,
         "months": ledger.as_arrays(),
     }, ledger
@@ -378,7 +382,7 @@ def _years(ledger: Ledger) -> list[dict]:
     return years
 
 
-def _stress(loans: list[dict], parts: list[dict], year: dict, part_of_year: float, now: int, started: bool) -> list[dict]:
+def _stress(loans: list[dict], parts: list[dict], year: dict, part_of_year: float, now: int, started: bool, as_of: date) -> list[dict]:
     """Repayments if rates moved today, on today's balance and the months left. Costs and rent stay as they are."""
     operating_income = round((year["rent_cents"] - year["total_costs_cents"]) / part_of_year)
     out = []
@@ -393,7 +397,7 @@ def _stress(loans: list[dict], parts: list[dict], year: dict, part_of_year: floa
             balance = row["closing_cents"] if started else row["opening_cents"]
             if not balance or gone >= loan["term_months"]:
                 continue
-            rate = row["annual_rate"] + rise
+            rate = (rate_today(loan, row, as_of) if started else row["annual_rate"]) + rise
             still = loan["interest_only_months"] - gone
             repayment = monthly_payment(balance, rate, loan["term_months"] - max(gone, loan["interest_only_months"]))
             interest = round(balance * rate / 12)

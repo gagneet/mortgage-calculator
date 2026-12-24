@@ -56,6 +56,14 @@ def check_reference():
     for part in ("cash_rate", "inflation"):
         age = (date.today() - date.fromisoformat(data[part]["checked"])).days
         assert age <= 395, f"{part} was last checked {age} days ago: update backend/app/data from its source"
+    law = data["rules"]
+    assert set(law["rent_rises"]) == {state["id"] for state in options()["states"]}
+    for state, rule in law["rent_rises"].items():
+        assert rule["every_months"] in (6, 12) and 28 <= rule["notice_days"] <= 90 and rule["source"].startswith("https://"), state
+        assert rule["capped"] == (state == "ACT"), state
+    assert law["lender_test"]["buffer"] == 0.03 and 0.03 < law["investor_rate"]["rate"] < 0.12
+    age = (date.today() - date.fromisoformat(law["checked"])).days
+    assert age <= 200, f"rules.json was last checked {age} days ago: check each source and update it"
 
 
 if __name__ == "__main__":
