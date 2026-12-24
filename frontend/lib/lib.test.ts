@@ -9,13 +9,13 @@ import { fieldError, requestBody, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
 import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQuarter } from "./dates";
 import { newInputs, startingInputs } from "./defaults";
-import { NO_TRIAL, withTrial } from "./whatif";
+import { againstNow, NO_TRIAL, withTrial } from "./whatif";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
 import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
 import { asBuyer, asOwner, depositOf, isDetailed, owningOf, withPrice } from "./quick";
 import { savingsPlan } from "./savings";
-import { load, migrate, parse, save } from "./scenarios";
+import { clearAll, load, migrate, parse, parseFile, restoreAll, save } from "./scenarios";
 import { balanceDue, buyingCosts, newSettlement } from "./settlement";
 
 const options = { dwellings: [{ id: "apartment", annual_costs: { strata_cents: 400_000 } }] } as unknown as Options;
@@ -29,6 +29,23 @@ describe("scenarios", () => {
     delete old.inputs.sale;
     delete old.inputs.loans[0].offset_cents;
     expect(parse(JSON.stringify(old), defaults).inputs).toEqual(defaults);
+  });
+  it("reads a backup of several properties, or none of it", () => {
+    expect(parseFile(JSON.stringify([scenario, { ...scenario, name: "Second" }]), defaults).map((each) => each.name)).toEqual(["My unit", "Second"]);
+    expect(parseFile(JSON.stringify(scenario), defaults)).toHaveLength(1);
+    expect(() => parseFile(JSON.stringify([scenario, { broken: true }]), defaults)).toThrow();
+    expect(() => parseFile("[]", defaults)).toThrow();
+  });
+  it("clears only this page's own storage, and can put it back", () => {
+    const box: Record<string, string> = { "property-calculator.v1": "[1]", "property-calculator.offers": "{}", other: "x" };
+    const methods = { getItem: (key: string) => box[key] ?? null, setItem: (key: string, text: string) => { box[key] = text; }, removeItem: (key: string) => { delete box[key]; } };
+    Object.defineProperties(box, Object.fromEntries(Object.entries(methods).map(([name, value]) => [name, { value, enumerable: false }])));
+    vi.stubGlobal("localStorage", box);
+    const kept = clearAll();
+    expect(box).toEqual({ other: "x" });
+    restoreAll(kept);
+    expect(Object.keys(box).sort()).toEqual(["other", "property-calculator.offers", "property-calculator.v1"]);
+    vi.unstubAllGlobals();
   });
   it("keeps the user's own keys", () => {
     const own = structuredClone(scenario);
@@ -230,6 +247,11 @@ describe("what if", () => {
     const often = withTrial({ ...defaults, loans: [{ ...loan, frequency: "fortnightly" }] }, trial, "2027-06-20").loans[0];
     expect(often.rate_changes).toHaveLength(3); // daily interest can hold both
     expect(often.pay_changes[0].amount_cents).toBe(300_000);
+  });
+
+  it("measures finish dates against today's payment, whatever is being tried", () => {
+    const row = { years: 10, date: "2036-12-04", monthly_cents: 600_000, extra_cents: 100_000, interest_cents: 20_000_000, interest_saved_cents: 5_000_000 };
+    expect(againstNow([row], 400_000, 50_000_000)).toEqual([{ ...row, extra_cents: 200_000, interest_saved_cents: 30_000_000 }]);
   });
 
   it("starts a new property on a tax rate and keeps a saved one on its income", () => {
