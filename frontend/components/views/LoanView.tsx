@@ -8,6 +8,7 @@ import { dollars, dollarsAndCents, duration, monthName, percent } from "@/lib/fo
 import { rowsOf } from "@/lib/months";
 import { BalanceChart, RepaymentChart } from "../Charts";
 import ReportTable from "../ReportTable";
+import Standing from "./Standing";
 import { Figure, signed } from "../Table";
 
 type StressRow = Analysis["stress"][number];
@@ -71,6 +72,8 @@ export default function LoanView({ analysis, inputs }: { analysis: Analysis; inp
           )}
         </div>
       </header>
+
+      {analysis.standing && <Standing standing={analysis.standing} />}
 
       <BalanceChart rows={rows} today={now.date} planned={months.date.map((date, k) => ({ date, cents: months.scheduled_balance_cents[k] }))} />
       <RepaymentChart years={years} />

@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import type { Analysis, AnalysisRequest, ApiError, DwellingId, Loan, Options } from "@/lib/api";
-import { addMonths, taxYearOf } from "@/lib/dates";
+import { addMonths, taxYearOf, today } from "@/lib/dates";
 import { newLoan, typicalCost } from "@/lib/defaults";
 import { dollars, percent, taxYearName } from "@/lib/format";
 import { CostInputs, LandTaxInputs, RentInputs } from "./CostInputs";
@@ -99,18 +99,21 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
   );
   const { valuations, growth_by_year: byYear } = property;
   const growthYears = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+  const rentNow = [...income.rent_changes].filter((row) => row.date <= today()).sort((a, b) => a.date.localeCompare(b.date)).pop();
   const reported = tax.schedule.length > 0 || tax.owners.some((owner) => owner.schedule?.length);
   const actLimit = Math.round(sale.inflation_rate * 1.1 * 1e4) / 1e4;
 
   return (
     <form onSubmit={(event) => event.preventDefault()} aria-label="Property details">
       <div className="space-y-5 pb-5">
+        <p className="hint"><a className="underline" href="https://github.com/gagneet/mortgage-calculator/blob/master/docs/USER_GUIDE.md" target="_blank" rel="noreferrer">User guide</a></p>
         <p className="hint">These six give you an answer. Everything else is optional and starts at a typical amount.</p>
         <DwellingPicker dwellings={options.dwellings} value={property.dwelling} onChange={pickDwelling} />
         <SelectField label="State" value={property.state} options={options.states.map((s) => ({ value: s.id, label: s.label }))}
           onChange={(id) => setProperty({ state: id, ...(id === "ACT" ? {} : { block_value_cents: null, unit_entitlement: null }) })} />
         <NumberField label="Purchase price" cents value={property.price_cents} onChange={(price_cents) => setProperty({ price_cents })} min={50_000} max={100_000_000} />
-        <NumberField label="Weekly rent" cents value={income.weekly_rent_cents} onChange={(weekly_rent_cents) => setIncome({ weekly_rent_cents })} max={2_500} limit={100_000} step={5} slider />
+        <NumberField label="Weekly rent" cents value={income.weekly_rent_cents} onChange={(weekly_rent_cents) => setIncome({ weekly_rent_cents })} max={2_500} limit={100_000} step={5} slider
+          hint={rentNow ? `The first rent. It's ${dollars(rentNow.weekly_cents)} now, from your rent changes under Assumptions.` : undefined} />
       </div>
 
       <Section title="Loan" open error={wrong("loan")}
@@ -140,7 +143,8 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
           </>
         )}
         <LoanInputs key={at} loan={loan} options={options} priceCents={property.price_cents} settled={purchase.settlement_date}
-          requiredCents={analysis?.loans[at]?.actual.required_payment_cents} onChange={setLoan} />
+          requiredCents={analysis?.loans[at]?.actual.required_payment_cents}
+          rateNow={loans.length === 1 && analysis?.as_of.started ? analysis.as_of.annual_rate : undefined} onChange={setLoan} />
         <div className="flex flex-wrap gap-4">
           {loans.length < 4 && (
             <button type="button" className="text-button"
@@ -167,7 +171,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
 
       <Section title="Buying costs" error={wrong("buying")} summary={analysis ? `${dollars(analysis.cash_needed_cents)} cash to buy` : undefined}>
         <SelectField label="Type of home" value={purchase.new_build ? "new" : "established"} options={[{ value: "established", label: "Established" }, { value: "new", label: "New build" }]}
-          onChange={(kind) => setPurchase({ new_build: kind === "new" })} hint="A new build adds a home, such as off the plan or on vacant land, and you're its first owner." />
+          onChange={(kind) => setPurchase({ new_build: kind === "new" })} hint="New: off the plan, never lived in, or a house and land package on vacant land, when you're the first owner. Established: anything else, even if renovated. The tax office's definition is still being finalised, so check a borderline case." />
         <DateField label="Contract signed" value={purchase.contract_date} max={purchase.settlement_date} onChange={(contract_date) => setPurchase({ contract_date })}
           hint="Tax rules follow this date. Off-the-plan contracts are often signed years before settlement. Homes under contract by 12 May 2026 keep the old negative gearing rules." />
         <DateField label="Settlement" value={purchase.settlement_date} onChange={setSettlement} hint="The day you become the owner. Tax years are counted from here." />
@@ -224,7 +228,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
       </Section>
 
       <Section title="Tax" error={wrong("tax")}
-        summary={tax.owners.length ? `${tax.owners.length} owners` : `${dollars(tax.other_income_cents)} of other income`}>
+        summary={tax.owners.length ? `${tax.owners.length} owners` : tax.tax_rate === null ? `${dollars(tax.other_income_cents)} of other income` : `${percent(tax.tax_rate, 0)} tax rate`}>
         <TaxInputs tax={tax} newBuild={purchase.new_build} tracked={loans.some((each) => each.statement)} onChange={setTax} />
       </Section>
 

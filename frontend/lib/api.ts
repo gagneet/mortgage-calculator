@@ -73,6 +73,8 @@ export interface Loan {
   rate_changes: RateChange[];
   lump_sums: LumpSum[];
   minimums: Minimum[];
+  /** What the owner chooses to pay each month from a date. */
+  pay_changes: Minimum[];
   statement: Statement | null;
   /** Interest on the bank's yearly summary. */
   bank_interest: Actuals;
@@ -194,8 +196,10 @@ export interface AnalysisRequest {
   };
   tax: {
     other_income_cents: number;
+    /** Used in place of the income: tax on the next dollar, with Medicare. */
+    tax_rate: number | null;
     /** An owner's own report replaces their share of the property's. Properties saved before it existed have none. */
-    owners: { share: number; other_income_cents: number; schedule?: DepreciationYear[] }[];
+    owners: { share: number; other_income_cents: number; tax_rate?: number | null; schedule?: DepreciationYear[] }[];
     construction_cost_cents: number;
     building_age_years: number;
     fixtures_cents: number;
@@ -316,6 +320,35 @@ interface LoanFigures {
   paid_off: string | null;
 }
 
+/** What today's payment does at today's rate, and what extra payments have already done. */
+export interface Standing {
+  balance_cents: number;
+  annual_rate: number;
+  paying_cents: number;
+  /** The level payment that clears the loan by the end of its term. */
+  needed_cents: number;
+  months_left: number;
+  term_ends: string;
+  months_at_this: number | null;
+  finishes: string | null;
+  owed_at_end_cents: number;
+  ahead_cents: number;
+  needed_without_cents: number;
+  months_sooner: number | null;
+  interest_saved_cents: number | null;
+}
+
+/** One choice of when to finish the loan. The payment replaces the whole monthly repayment. */
+export interface FinishRow {
+  years: number;
+  date: string;
+  monthly_cents: number;
+  /** On top of what is paid now. Negative when what is paid now is already more. */
+  extra_cents: number;
+  interest_cents: number;
+  interest_saved_cents: number;
+}
+
 /** The full answer: the loan, yields, rate rises, tax, returns, every year and every month. */
 export interface Analysis {
   loan: LoanFigures & { lvr: number; lvr_with_fees: number; offset_saves_cents: number };
@@ -325,6 +358,10 @@ export interface Analysis {
   as_of: { date: string; started: boolean; loan_year: number; month: number; tax_year: number; balance_cents: number; annual_rate: number };
   /** The first repayment in the next year where the lender's minimum passes what is paid today. */
   minimum_warning: { date: string; annual_rate: number; required_cents: number; paying_cents: number } | null;
+  /** The loan today, with no guess about later rates. Null for a split loan, during interest-only and before it starts. */
+  standing: Standing | null;
+  /** What to pay a month to finish in a whole number of years from the next repayment. */
+  finish_in: FinishRow[];
   stress: { annual_rate: number; monthly_payment_cents: number; interest_only_payment_cents: number | null; annual_cash_flow_cents: number }[];
   years: Year[];
   months: Months;
