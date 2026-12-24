@@ -29,15 +29,6 @@ def by_year(result: dict) -> dict[int, dict]:
     return {row["tax_year"]: row for row in result["tax_years"]}
 
 
-def pending(task: str, check):
-    """A check that waits for a later task. It has to fail until then, so that no mark is left behind."""
-    try:
-        check()
-    except (AssertionError, KeyError, ValueError):
-        return
-    raise AssertionError(f"{check.__name__} passes now, so take off its {task} mark")
-
-
 def check_loan():
     """The minimum, the balance and the interest agree with the bank, with and without its statement."""
     count = len(CASE["closings"])
@@ -153,6 +144,6 @@ if __name__ == "__main__":
     work_in_report()
     changing_levies()
     rent_by_date()
-    pending("T144", two_agents)
-    pending("T145", owners_reports)
+    two_agents()
+    owners_reports()
     print("real-life checks passed")

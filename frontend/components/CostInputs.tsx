@@ -123,12 +123,18 @@ function CostRow({ line, typical, growth, settled, onChange, onRemove }: {
   );
 }
 
+const GST = 1.1;
+const withGst = (rate: number, add: boolean) => Math.round(rate * (add ? GST : 1) * 1e6) / 1e6;
+
 /** Every holding cost: the usual ones, any the user adds, the property manager and letting. */
 export function CostInputs({ options, inputs, onChange }: Props) {
   const { cost_lines: lines, income, property } = inputs;
   const setIncome = (change: Partial<typeof income>) => onChange({ ...inputs, income: { ...income, ...change } });
   const setLines = (cost_lines: CostLine[]) => onChange({ ...inputs, cost_lines });
   const [name, setName] = useState("");
+  const [gst, setGst] = useState(false);
+  const agents = income.management_changes;
+  const setAgent = (index: number, change: Partial<(typeof agents)[number]>) => setIncome({ management_changes: agents.map((agent, i) => (i === index ? { ...agent, ...change } : agent)) });
 
   const add = () => {
     const label = name.trim();
@@ -160,9 +166,23 @@ export function CostInputs({ options, inputs, onChange }: Props) {
           {MORE_COSTS.filter(([id]) => !lines.some((line) => line.id === id)).map(([id, label]) => <option key={id} value={label} />)}
         </datalist>
       </div>
-      <RateField label="Property manager's fee" value={income.management_rate} onChange={(management_rate) => setIncome({ management_rate })} max={50} hint="Share of the rent collected" />
+      <RateField label="Property manager's fee" value={gst ? income.management_rate / GST : income.management_rate} max={50}
+        onChange={(rate) => setIncome({ management_rate: withGst(rate, gst) })}
+        hint={gst ? `${percent(income.management_rate)} of the rent collected, with GST` : "Share of the rent collected, with GST"} />
+      <CheckField label="Plus GST" checked={gst} onChange={(on) => { setGst(on); setIncome({ management_rate: on ? withGst(income.management_rate, true) : Math.round((income.management_rate / GST) * 1e6) / 1e6 }); }}
+        hint="Tick this if the agent's rate leaves GST out, such as 7% plus GST." />
+      <EditableTable caption="New rates, with GST" head={["From", "Fee"]} rows={agents} max={30}
+        cells={(agent, index) => [
+          <DateBox key="d" label="New fee from" className="w-36" value={agent.date} onChange={(date) => setAgent(index, { date })} />,
+          <NumberBox key="r" label="New fee" className="w-24" suffix="%" limit={50} value={Math.round(agent.rate * 1e4) / 100} onChange={(rate) => setAgent(index, { rate: Math.round(rate * 100) / 1e4 })} />,
+        ]}
+        problem={(agent, index) => (agents.some((each, i) => i !== index && each.date === agent.date) ? "Two rates start on this date. Change one of them." : null)}
+        onRemove={(index) => setIncome({ management_changes: agents.filter((_, i) => i !== index) })}
+        addLabel="Add a new agent or rate"
+        onAdd={() => setIncome({ management_changes: [...agents, { date: addMonths(agents[agents.length - 1]?.date ?? inputs.purchase.settlement_date, 12), rate: income.management_rate }] })} />
       <NumberField label="Letting fee" value={income.letting_fee_weeks} suffix="wks" max={12} onChange={(letting_fee_weeks) => setIncome({ letting_fee_weeks })} hint="Weeks of rent for each new tenant" />
-      {income.letting_fee_weeks > 0 && (
+      <NumberField label="Lease renewal fee" value={income.renewal_fee_weeks} suffix="wks" max={12} onChange={(renewal_fee_weeks) => setIncome({ renewal_fee_weeks })} hint="Weeks of rent for each year the same tenant stays on" />
+      {(income.letting_fee_weeks > 0 || income.renewal_fee_weeks > 0) && (
         <NumberField label="New tenant every" value={income.new_tenant_every_years} suffix="yrs" min={1} max={40} decimals={0} onChange={(new_tenant_every_years) => setIncome({ new_tenant_every_years })} />
       )}
     </>

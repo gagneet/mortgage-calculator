@@ -100,15 +100,37 @@ function Report({ schedule, diminishing, onChange }: { schedule: DepreciationYea
 
 /** Owners, their income, and depreciation from an estimate or a surveyor's report. */
 export default function TaxInputs({ tax, newBuild, tracked, onChange }: Props) {
-  const [wanted, setWanted] = useState(tax.schedule.length > 0);
-  const report = wanted || tax.schedule.length > 0;
+  const { owners } = tax;
+  const own = owners.some((owner) => owner.schedule?.length);
+  const [wanted, setWanted] = useState(false);
+  const report = wanted || own || tax.schedule.length > 0;
+  // Whose report is open: an owner, or -1 for one that covers the whole property.
+  const [picked, setPicked] = useState(own ? 0 : -1);
+  const who = picked < owners.length ? picked : -1;
+  const missing = owners.flatMap((owner, i) => (owner.schedule?.length ? [] : [`owner ${i + 1}`]));
   return (
     <>
       <Owners tax={tax} onChange={onChange} />
       <SelectField label="Depreciation" value={report ? "report" : "estimate"} options={[{ value: "estimate", label: "Estimate" }, { value: "report", label: "From my report" }]}
-        onChange={(kind) => { setWanted(kind === "report"); if (kind === "estimate") onChange({ schedule: [] }); }} />
+        onChange={(kind) => { setWanted(kind === "report"); if (kind === "estimate") onChange({ schedule: [], owners: owners.map((owner) => ({ ...owner, schedule: [] })) }); }} />
       {report ? (
-        <Report schedule={tax.schedule} diminishing={tax.diminishing} onChange={(schedule) => onChange({ schedule })} />
+        <>
+          {owners.length > 0 && (
+            <>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Whose report">
+                {[-1, ...owners.keys()].map((i) => (
+                  <button key={i} type="button" className="action" aria-pressed={i === who} onClick={() => setPicked(i)}>{i < 0 ? "Whole property" : `Owner ${i + 1}`}</button>
+                ))}
+              </div>
+              <p className="hint">Surveyors can give each owner a report, because small items are written off sooner on a small share. Enter each owner&apos;s own figures. They&apos;re used as they are, not split again.</p>
+              {own && missing.length > 0 && (
+                <p role="status" className="border-l-4 border-[#ff9c8c] bg-white/10 px-3 py-2">Add the report for {missing.join(" and ")}. Until then they claim their share of the whole property&apos;s.</p>
+              )}
+            </>
+          )}
+          <Report key={who} schedule={who < 0 ? tax.schedule : (owners[who].schedule ?? [])} diminishing={tax.diminishing}
+            onChange={(schedule) => onChange(who < 0 ? { schedule } : { owners: owners.map((owner, i) => (i === who ? { ...owner, schedule } : owner)) })} />
+        </>
       ) : (
         <>
           <NumberField label="Original building cost" cents value={tax.construction_cost_cents} onChange={(construction_cost_cents) => onChange({ construction_cost_cents })} max={100_000_000}

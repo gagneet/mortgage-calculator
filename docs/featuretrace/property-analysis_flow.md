@@ -17,6 +17,7 @@ flowchart LR
         n_frontend_components_RentLedger_tsx["RentLedger.tsx<br/><small>what the weekly rent covers and where it runs out</small>"]
         n_frontend_components_ReportTable_tsx["ReportTable.tsx<br/><small>the report table: column groups, open rows, totals…</small>"]
         n_frontend_components_ScenarioBar_tsx["ScenarioBar.tsx<br/><small>name, save, open, export and import properties</small>"]
+        n_frontend_components_SettlementInputs_tsx["SettlementInputs.tsx<br/><small>the settlement statement, entered once and checked</small>"]
         n_frontend_components_Table_tsx["Table.tsx<br/><small>the figure, simple lines and signed amount used ac…</small>"]
         n_frontend_components_TaxInputs_tsx["TaxInputs.tsx<br/><small>owners, income and depreciation</small>"]
         n_frontend_components_YearPicker_tsx["YearPicker.tsx<br/><small>choose a year, with previous and next</small>"]
@@ -39,6 +40,7 @@ flowchart LR
         n_frontend_lib_paste_ts["paste.ts<br/><small>read amounts, dates and tables pasted from a sprea…</small>"]
         n_frontend_lib_savings_ts["savings.ts<br/><small>whether the deposit is ready by settlement</small>"]
         n_frontend_lib_scenarios_ts["scenarios.ts<br/><small>save, open and share properties in this browser</small>"]
+        n_frontend_lib_settlement_ts["settlement.ts<br/><small>whether a settlement statement adds up, and the bu…</small>"]
     end
     style n_frontend fill:#bbf7d0,color:#14532d
 
@@ -89,7 +91,7 @@ flowchart LR
 
     %% ── Node style classes ───────────────────────────
     classDef frontendClass fill:#bbf7d0,stroke:#9ca3af,color:#14532d
-    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_CostInputs_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_LoanInputs_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_ReportTable_tsx,n_frontend_components_ScenarioBar_tsx,n_frontend_components_Table_tsx,n_frontend_components_TaxInputs_tsx,n_frontend_components_YearPicker_tsx,n_frontend_components_views_CompareView_tsx,n_frontend_components_views_CostsView_tsx,n_frontend_components_views_DepositPlan_tsx,n_frontend_components_views_LoanView_tsx,n_frontend_components_views_Overview_tsx,n_frontend_components_views_SellingView_tsx,n_frontend_components_views_TaxView_tsx,n_frontend_components_views_TrackView_tsx,n_frontend_lib_actuals_ts,n_frontend_lib_api_ts,n_frontend_lib_columns_ts,n_frontend_lib_dates_ts,n_frontend_lib_defaults_ts,n_frontend_lib_export_ts,n_frontend_lib_format_ts,n_frontend_lib_months_ts,n_frontend_lib_paste_ts,n_frontend_lib_savings_ts,n_frontend_lib_scenarios_ts frontendClass
+    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_CostInputs_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_LoanInputs_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_ReportTable_tsx,n_frontend_components_ScenarioBar_tsx,n_frontend_components_SettlementInputs_tsx,n_frontend_components_Table_tsx,n_frontend_components_TaxInputs_tsx,n_frontend_components_YearPicker_tsx,n_frontend_components_views_CompareView_tsx,n_frontend_components_views_CostsView_tsx,n_frontend_components_views_DepositPlan_tsx,n_frontend_components_views_LoanView_tsx,n_frontend_components_views_Overview_tsx,n_frontend_components_views_SellingView_tsx,n_frontend_components_views_TaxView_tsx,n_frontend_components_views_TrackView_tsx,n_frontend_lib_actuals_ts,n_frontend_lib_api_ts,n_frontend_lib_columns_ts,n_frontend_lib_dates_ts,n_frontend_lib_defaults_ts,n_frontend_lib_export_ts,n_frontend_lib_format_ts,n_frontend_lib_months_ts,n_frontend_lib_paste_ts,n_frontend_lib_savings_ts,n_frontend_lib_scenarios_ts,n_frontend_lib_settlement_ts frontendClass
     classDef routerClass fill:#bfdbfe,stroke:#9ca3af,color:#1e3a5f
     class n_backend_app_routes_property_py routerClass
     classDef domainClass fill:#e9d5ff,stroke:#9ca3af,color:#4c1d95

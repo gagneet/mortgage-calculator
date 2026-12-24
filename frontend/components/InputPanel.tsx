@@ -13,6 +13,7 @@ import { CostInputs, LandTaxInputs, RentInputs } from "./CostInputs";
 import DwellingPicker from "./DwellingPicker";
 import { CheckField, DateBox, DateField, EditableTable, NumberBox, NumberField, RateField, Section, SelectField } from "./Fields";
 import LoanInputs from "./LoanInputs";
+import SettlementInputs from "./SettlementInputs";
 import TaxInputs from "./TaxInputs";
 
 type BuyingKey = "legal_cents" | "inspection_cents" | "searches_cents" | "adjustments_cents" | "building_work_cents" | "removable_items_cents" | "furnishings_cents";
@@ -94,11 +95,11 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
   };
 
   const buying = ({ key, label, hint }: BuyingField) => (
-    <NumberField key={key} label={label} cents value={purchase[key]} onChange={(cents) => setPurchase({ [key]: cents })} max={10_000_000} hint={hint} />
+    <NumberField key={key} label={label} cents value={purchase[key]} onChange={(cents) => setPurchase({ [key]: cents })} min={key === "adjustments_cents" ? -1_000_000 : 0} max={10_000_000} hint={hint} />
   );
   const { valuations, growth_by_year: byYear } = property;
   const growthYears = Object.keys(byYear).map(Number).sort((a, b) => a - b);
-  const reported = tax.schedule.length > 0;
+  const reported = tax.schedule.length > 0 || tax.owners.some((owner) => owner.schedule?.length);
   const actLimit = Math.round(sale.inflation_rate * 1.1 * 1e4) / 1e4;
 
   return (
@@ -168,13 +169,15 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
         <SelectField label="Type of home" value={purchase.new_build ? "new" : "established"} options={[{ value: "established", label: "Established" }, { value: "new", label: "New build" }]}
           onChange={(kind) => setPurchase({ new_build: kind === "new" })} hint="A new build adds a home, such as off the plan or on vacant land, and you're its first owner." />
         <DateField label="Contract signed" value={purchase.contract_date} max={purchase.settlement_date} onChange={(contract_date) => setPurchase({ contract_date })}
-          hint="Homes under contract by 12 May 2026 keep the old negative gearing rules." />
+          hint="Tax rules follow this date. Off-the-plan contracts are often signed years before settlement. Homes under contract by 12 May 2026 keep the old negative gearing rules." />
         <DateField label="Settlement" value={purchase.settlement_date} onChange={setSettlement} hint="The day you become the owner. Tax years are counted from here." />
         <DateField label="First repayment" value={loans[0].start_date} min={purchase.settlement_date} hint="Usually a month after settlement."
           onChange={(start_date) => onChange({ ...inputs, loans: loans.map((each) => ({ ...each, start_date })) })} />
         <DateField label="First available to rent" optional value={purchase.first_rented_date ?? ""} min={purchase.settlement_date}
           onChange={(date) => setPurchase({ first_rented_date: date || null })}
           hint="Leave empty if that's settlement. Costs before it are still paid, but can't be deducted because the property wasn't rented or advertised." />
+
+        <SettlementInputs inputs={inputs} onChange={onChange} />
 
         <h3 className="font-semibold">Government</h3>
         <SelectField label="Stamp duty" value={purchase.stamp_duty_cents === null ? "estimate" : "own"} options={[{ value: "estimate", label: "Estimate it" }, { value: "own", label: "Enter my amount" }]}

@@ -229,6 +229,44 @@ def check_rent():
     assert [y["rent_cents"] for y in monthly[:2]] == [0, 12 * round(52_000 * 52 / 12)]
 
 
+def check_agents():
+    """The fee follows each agent's rate and can be replaced by what was paid."""
+    bought = {"purchase": {"settlement_date": "2025-07-01"}, "loan": {"start_date": "2025-08-01"}, "as_of": "2028-08-01"}
+    income = {"weekly_rent_cents": 100_000 * 12 // 52, "paid": "monthly", "vacancy_weeks": 0, "growth_rate": 0, "management_rate": 0.078,
+              "management_changes": [{"date": "2026-04-01", "rate": 0.077}], "actuals": {2026: 1_200_000}}
+
+    def fees(**more) -> list[int]:
+        return [y["costs"]["management_cents"] for y in run(income=income | more, **bought)["tax_years"][:4]]
+
+    assert fees()[:2] == [93_300, 92_400]  # 9 x $78 + 3 x $77
+    assert fees(management_actuals={2026: 93_000})[0] == 93_000
+    # A rate that starts later isn't scaled by what the last agent charged.
+    assert fees(management_actuals={2026: 50_000}, management_changes=[{"date": "2027-07-01", "rate": 0.077}])[2] == 92_400
+    assert "same date" in refused(income={"management_changes": income["management_changes"] * 2})
+    # A new tenant every two years, and a renewal in between.
+    letting = run(income={"weekly_rent_cents": 50_000, "growth_rate": 0, "letting_fee_weeks": 2, "renewal_fee_weeks": 0.5, "new_tenant_every_years": 2})
+    assert [y["costs"]["letting_cents"] for y in letting["years"][:4]] == [100_000, 25_000, 100_000, 25_000]
+
+
+def check_owner_reports():
+    """Each owner claims what their own report says, and the property claims the sum."""
+    def line(cents: int) -> list[dict]:
+        return [{"tax_year": 2025, "diminishing_cents": cents, "prime_cents": cents}]
+
+    share = [{"share": 0.99, "other_income_cents": 12_000_000}, {"share": 0.01, "other_income_cents": 12_000_000}]
+    own = run(tax={"owners": [share[0] | {"schedule": line(370_000)}, share[1] | {"schedule": line(38_000)}]})["tax_years"][1]
+    split = run(tax={"owners": share, "schedule": line(408_000)})["tax_years"][1]
+    assert own["deductions"] == split["deductions"] and own["deductions"]["building_cents"] == 408_000
+    assert [o["depreciation_cents"] for o in own["owners"]] == [370_000, 38_000]
+    # Both earn $120,000, so each dollar moved between them is taxed at 32%: 30% and the Medicare levy.
+    moved = 38_000 - 4_080
+    assert [round(a["tax_cents"] - b["tax_cents"]) for a, b in zip(own["owners"], split["owners"], strict=True)] == [round(moved * 0.32), -round(moved * 0.32)]
+    # An owner with no report keeps their share of the whole property's.
+    partly = run(tax={"owners": [share[0] | {"schedule": line(370_000)}, share[1]], "schedule": line(400_000)})["tax_years"][1]
+    assert partly["deductions"]["building_cents"] == 374_000
+    assert "same year twice" in refused(tax={"owners": [share[0] | {"schedule": line(1) * 2}, share[1]]})
+
+
 def check_warning():
     """The page can say when the lender's minimum will pass what is paid today."""
     loan = {"amount_cents": 50_000_000, "repayment_mode": "hold", "repayment_cents": 320_000, "lump_sums": [{"month": 6, "amount_cents": 1_000_000}],
@@ -332,6 +370,8 @@ if __name__ == "__main__":
     check_actuals()
     check_bills()
     check_rent()
+    check_agents()
+    check_owner_reports()
     check_warning()
     check_values()
     check_buying()

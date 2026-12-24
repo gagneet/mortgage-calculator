@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 53,
+  "node_count": 55,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -454,6 +454,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/SettlementInputs.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the settlement statement, entered once and checked",
+      "data_flow": "form fields -> balanceDue(), buyingCosts() -> onChange() -> AnalysisRequest",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/lib/settlement.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/components/Table.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -797,6 +812,21 @@
       "tables": [],
       "tests": [],
       "line_no": 1
+    },
+    {
+      "file": "frontend/lib/settlement.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "whether a settlement statement adds up, and the buying costs it gives",
+      "data_flow": "SettlementInputs -> balanceDue(), buyingCosts() -> AnalysisRequest.purchase",
+      "related": [
+        "frontend/components/SettlementInputs.tsx, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
     }
   ],
   "edges": [
@@ -981,6 +1011,12 @@
       "label": ""
     },
     {
+      "from": "frontend/components/SettlementInputs.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/lib/settlement.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/components/Table.tsx",
       "to": "frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx",
       "type": "related",
@@ -1115,6 +1151,12 @@
     {
       "from": "frontend/lib/scenarios.ts",
       "to": "frontend/app/page.tsx, frontend/components/ScenarioBar.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/settlement.ts",
+      "to": "frontend/components/SettlementInputs.tsx, frontend/lib/api.ts",
       "type": "related",
       "label": ""
     }

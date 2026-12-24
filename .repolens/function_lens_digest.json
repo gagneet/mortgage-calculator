@@ -2,9 +2,9 @@
  "ambiguous_names": [
   "add",
   "analyse",
-  "anonymous@124:24",
-  "anonymous@156:23",
+  "anonymous@154:20",
   "anonymous@174:24",
+  "anonymous@211:15",
   "anonymous@227:20",
   "anonymous@55:17",
   "anonymous@65:29",
@@ -22,6 +22,7 @@
   "full",
   "getItem",
   "line",
+  "missing",
   "others",
   "out",
   "parse",
@@ -33,6 +34,7 @@
   "show",
   "shown",
   "spent",
+  "store",
   "timer",
   "total",
   "value",
@@ -58,18 +60,18 @@
   "frontend/lib/format.ts::dollarsAndCents",
   "frontend/lib/format.ts::shortDollars"
  ],
- "content_sha256": "628092b120ea7dfc5e6c44d2e137920e926eaa5ea38648302b4373b9e608ad61",
+ "content_sha256": "2589d34aff0bb13d5da6204ad0b7247fd8be4f750e8846b0c587482d0e22705d",
  "counts": {
-  "ambiguous_edges": 101,
+  "ambiguous_edges": 106,
   "duplicate_stable_ids": 0,
   "guarded": 0,
-  "javascript": 941,
-  "python": 94,
+  "javascript": 991,
+  "python": 96,
   "routed": 6,
   "stable_ids": 0,
-  "tests_name_ambiguous": 101,
-  "total": 1035,
-  "untested_upper_bound": 936
+  "tests_name_ambiguous": 106,
+  "total": 1087,
+  "untested_upper_bound": 987
  },
  "javascript_parser": "tree-sitter",
  "limits": [

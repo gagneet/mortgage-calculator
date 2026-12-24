@@ -8,6 +8,7 @@ All money is integer cents. The dwelling defaults are indicative starting points
 overrides with their own notices; the land tax scales are the published ones (see LAND_TAX).
 """
 from bisect import bisect_left
+from bisect import bisect_left
 from datetime import date
 from typing import Callable, Mapping, Optional, Sequence
 
@@ -181,7 +182,11 @@ def analyse(
     rent_paid: str,
     vacancy_weeks: float,
     management_rate: float,
+    management_changes: list[dict],
+    management_actuals: Mapping[int, int],
+    management_forecast: str,
     letting_fee_weeks: float,
+    renewal_fee_weeks: float,
     new_tenant_every_years: int,
     rent_growth_rate: float,
     cost_lines: list[dict],
@@ -212,11 +217,18 @@ def analyse(
     ), np.zeros(term, dtype=np.int64))
     costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate, as_of) for line in cost_lines}
     management, land_tax, letting = (np.zeros(term, dtype=np.int64) for _ in range(3))
+    # ponytail: a new agent starts with the first month of ownership that begins on or after the date. Split that month if it matters.
+    fee_rates, new_rates = np.full(term, management_rate), []
+    for change in sorted(management_changes, key=lambda c: c["date"]):
+        new_rates.append(bisect_left(starts, change["date"]))
+        fee_rates[new_rates[-1]:] = change["rate"]
     yearly_tax = np.zeros(term)  # land tax at each month's yearly rate
     for first in range(0, term, 12):
         year = slice(first, first + 12)
         count = len(starts[year])
-        management[year] = spread_by(round(int(rent[year].sum()) * management_rate), rent[year])
+        here = fee_rates[year]
+        fee = sum(int(rent[year][here == rate].sum()) * rate for rate in np.unique(here).tolist())
+        management[year] = spread_by(round(fee), rent[year] * (here / (here.max() or 1)))
         if not land_tax_applies:
             continue
         if land_tax_override_cents is not None:
@@ -231,10 +243,12 @@ def analyse(
         here = tax_years == name
         land_tax[here] = spread_by(round(yearly_tax[here].sum() / 12), yearly_tax[here])
     land_tax = with_actuals(land_tax, land_tax_actuals, tax_years, forecast=land_tax_forecast, now=this_tax_year)
+    management = with_actuals(management, management_actuals, tax_years, forecast=management_forecast, now=this_tax_year, resets=new_rates)
     let = rented_share(starts, ends, rented_from)
-    if letting_fee_weeks and let.any():
-        for month in range(int(np.argmax(let > 0)), term, new_tenant_every_years * 12):
-            letting[month] = round(sum(weekly_rent(each, starts[month], month // 12, rent_growth_rate) for each in rents) * letting_fee_weeks)
+    if let.any():
+        for lease, month in enumerate(range(int(np.argmax(let > 0)), term, 12)):
+            weeks = renewal_fee_weeks if lease % new_tenant_every_years else letting_fee_weeks
+            letting[month] = round(sum(weekly_rent(each, starts[month], month // 12, rent_growth_rate) for each in rents) * weeks)
     bank_fees = np.zeros(term, dtype=np.int64)
     for loan, part in zip(loans, parts, strict=True):
         bank_fees[:len(part["rows"])] += loan["bank_fee_monthly_cents"]

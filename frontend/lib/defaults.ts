@@ -63,11 +63,13 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
     ],
     income: {
       weekly_rent_cents: 55_000, actuals: {}, forecast: "actual", other_rents: [], paid: "monthly", rent_changes: [], first_payment_date: null, vacancy_weeks: 2, management_rate: 0.07,
+      management_changes: [], management_actuals: {}, management_forecast: "actual", renewal_fee_weeks: 0,
       letting_fee_weeks: 0, new_tenant_every_years: 2, growth_rate: 0.03,
     },
     cost_lines: USUAL_COSTS.map((id) => costLine(id, USUAL_LABELS[id], typicalCost(options, "apartment", id))),
     land_tax: { applies: true, annual_cents: null, actuals: {}, forecast: "actual" },
     cost_growth_rate: 0.03,
+    settlement: null,
     purchase: {
       stamp_duty_cents: null,
       legal_cents: 180_000,

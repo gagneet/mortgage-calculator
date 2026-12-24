@@ -77,7 +77,11 @@ def analyse_property(request: AnalysisRequest) -> dict:
         rent_paid=income.paid,
         vacancy_weeks=income.vacancy_weeks,
         management_rate=income.management_rate,
+        management_changes=[c.model_dump() for c in income.management_changes],
+        management_actuals=income.management_actuals,
+        management_forecast=income.management_forecast,
         letting_fee_weeks=income.letting_fee_weeks,
+        renewal_fee_weeks=income.renewal_fee_weeks,
         new_tenant_every_years=income.new_tenant_every_years,
         rent_growth_rate=income.growth_rate,
         cost_lines=lines,
@@ -94,7 +98,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
     duty_estimate = stamp_duty_cents(prop.state, prop.price_cents)
     result["stamp_duty_estimate_cents"] = duty_estimate
     tax = request.tax.model_dump(exclude={"interest_method"})
-    alone = {"share": 1.0, "other_income_cents": tax.pop("other_income_cents")}
+    alone = {"share": 1.0, "other_income_cents": tax.pop("other_income_cents"), "schedule": []}
     result |= after_tax(
         ledger=ledger,
         value_on=value_on,

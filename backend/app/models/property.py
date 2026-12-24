@@ -13,6 +13,7 @@ from app.calculations.ledger import tax_year
 from app.calculations.loan import due_dates, month_before, month_of
 
 Cents = Annotated[int, Field(ge=0, le=100_000_000_000)]  # up to $1 billion
+Adjustment = Annotated[int, Field(ge=-100_000_000, le=100_000_000_000)]  # negative when it is in the buyer's favour
 Rate = Annotated[float, Field(ge=0, lt=1, allow_inf_nan=False)]
 Growth = Annotated[float, Field(ge=-0.2, le=0.2, allow_inf_nan=False)]
 Forecast = Literal["actual", "planned", "actual_unfinished"]  # what later years follow: the latest whole year, the plan, or any latest year
@@ -188,6 +189,13 @@ class RentChange(Strict):
     weekly_cents: Cents
 
 
+class FeeChange(Strict):
+    """A new management rate from a day, such as when the agent changes."""
+
+    date: Date = Field(ge=Date(1980, 1, 1), le=Date(2250, 1, 1))
+    rate: Rate
+
+
 class Income(Strict):
     """Rent before vacancies and the manager's share of what is collected."""
 
@@ -201,14 +209,20 @@ class Income(Strict):
     letting_fee_weeks: float = Field(0, ge=0, le=12, allow_inf_nan=False, description="Weeks of rent for each new tenant")
     new_tenant_every_years: int = Field(1, ge=1, le=40)
     vacancy_weeks: float = Field(2, ge=0, le=52, allow_inf_nan=False)
-    management_rate: Rate = 0.07
+    renewal_fee_weeks: float = Field(0, ge=0, le=12, allow_inf_nan=False, description="Weeks of rent for each year the tenant stays")
+    management_rate: Rate = Field(0.07, description="Share of the rent collected, with GST")
+    management_changes: list[FeeChange] = Field(default_factory=list, max_length=30)
+    management_actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the management fee really paid")
+    management_forecast: Forecast = "actual"
     growth_rate: Growth = 0.03
 
     @model_validator(mode="after")
     def one_change_a_day(self) -> Self:
-        """Two rents can't start on one day."""
+        """Two rents or two rates can't start on one day."""
         if len({c.date for c in self.rent_changes}) != len(self.rent_changes):
             raise ValueError("Two rent changes have the same date")
+        if len({c.date for c in self.management_changes}) != len(self.management_changes):
+            raise ValueError("Two management rates start on the same date")
         return self
 
 
@@ -286,7 +300,7 @@ class Purchase(Strict):
     inspection_cents: Cents = 0
     registration_cents: Cents = 0
     searches_cents: Cents = Field(0, description="Certificates and title searches")
-    adjustments_cents: Cents = Field(0, description="Rates, water and strata the seller had paid in advance")
+    adjustments_cents: Adjustment = Field(0, description="Rates, water and strata the seller had paid in advance, less any owing")
     building_work_cents: Cents = Field(0, description="Structural improvements before the first tenant")
     removable_items_cents: Cents = Field(0, description="Improvements that can be removed, such as blinds")
     building_work_in_report: bool = Field(False, description="The surveyor's report already claims the building work")
@@ -299,13 +313,6 @@ class Purchase(Strict):
     new_build: bool = Field(False, description="A newly built home that adds to supply, bought by its first owner")
 
 
-class Owner(Strict):
-    """One owner's legal share and other income."""
-
-    share: float = Field(gt=0, le=1, allow_inf_nan=False)
-    other_income_cents: Cents = 0
-
-
 class DepreciationYear(Strict):
     """One line of a quantity surveyor's report, with the claim under each method."""
 
@@ -313,6 +320,21 @@ class DepreciationYear(Strict):
     diminishing_cents: Cents = 0
     prime_cents: Cents = 0
     building_cents: Optional[Cents] = Field(None, description="The building part of either claim")
+
+
+class Owner(Strict):
+    """One owner's legal share and other income."""
+
+    share: float = Field(gt=0, le=1, allow_inf_nan=False)
+    other_income_cents: Cents = 0
+    schedule: list[DepreciationYear] = Field(default_factory=list, max_length=60, description="The owner's own report, at their share")
+
+    @model_validator(mode="after")
+    def one_line_a_year(self) -> Self:
+        """A report has one line a year."""
+        if len({y.tax_year for y in self.schedule}) != len(self.schedule):
+            raise ValueError("An owner's depreciation schedule has the same year twice")
+        return self
 
 
 class Tax(Strict):

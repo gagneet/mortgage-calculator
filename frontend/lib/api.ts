@@ -98,6 +98,21 @@ export interface CostChange {
   times_a_year: CostLine["times_a_year"];
 }
 
+/** The lines of a settlement statement. Kept with the property and never sent to the API. */
+export interface Settlement {
+  price_cents: number;
+  deposits: { date: string; amount_cents: number }[];
+  /** Adjustments are negative when they are in the buyer's favour. */
+  rates_cents: number;
+  water_cents: number;
+  strata_cents: number;
+  certificate_cents: number;
+  platform_cents: number;
+  changes_cents: number;
+  allowance_cents: number;
+  balance_due_cents: number;
+}
+
 /** A named cost. The amount is for a whole year, however many bills it is paid in. */
 export interface CostLine {
   id: string;
@@ -147,6 +162,10 @@ export interface AnalysisRequest {
     first_payment_date: string | null;
     vacancy_weeks: number;
     management_rate: number;
+    management_changes: { date: string; rate: number }[];
+    management_actuals: Actuals;
+    management_forecast: Forecast;
+    renewal_fee_weeks: number;
     letting_fee_weeks: number;
     new_tenant_every_years: number;
     growth_rate: number;
@@ -154,6 +173,7 @@ export interface AnalysisRequest {
   cost_lines: CostLine[];
   land_tax: { applies: boolean; annual_cents: number | null; actuals: Actuals; forecast: Forecast };
   cost_growth_rate: number;
+  settlement: Settlement | null;
   purchase: {
     stamp_duty_cents: number | null;
     legal_cents: number;
@@ -174,7 +194,8 @@ export interface AnalysisRequest {
   };
   tax: {
     other_income_cents: number;
-    owners: { share: number; other_income_cents: number }[];
+    /** An owner's own report replaces their share of the property's. Properties saved before it existed have none. */
+    owners: { share: number; other_income_cents: number; schedule?: DepreciationYear[] }[];
     construction_cost_cents: number;
     building_age_years: number;
     fixtures_cents: number;
@@ -252,7 +273,7 @@ export interface TaxYear {
   value_high_cents?: number;
   interest_so_far_cents: number;
   actual: boolean;
-  owners: { share: number; tax_cents: number; waiting_losses_cents: number }[];
+  owners: { share: number; tax_cents: number; waiting_losses_cents: number; depreciation_cents: number }[];
   deductions: {
     running_costs_cents: number;
     interest_cents: number;
@@ -398,8 +419,11 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
+/** What is sent. The settlement statement stays in the browser. */
+export const requestBody = (body: unknown) => JSON.stringify(body, (key, value) => (key === "settlement" ? undefined : value));
+
 const post = (path: string, body: unknown, signal?: AbortSignal) =>
-  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: requestBody(body), signal });
 
 /** Load the form choices. Rejects with an AbortError when cancelled. */
 export const getOptions = async (signal: AbortSignal): Promise<Options> => (await send("options", { signal })).json();

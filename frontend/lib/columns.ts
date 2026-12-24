@@ -156,7 +156,7 @@ export const repaymentColumns = (daily: boolean): Column<MonthRow>[] => [
 ];
 
 const WORKED_OUT: Record<string, string> = {
-  rent: "Rent", management: "Property manager", letting: "Letting fees", land_tax: "Land tax", bank_fees: "Bank fees",
+  rent: "Rent", management: "Property manager", letting: "Letting and renewals", land_tax: "Land tax", bank_fees: "Bank fees",
   interest: "Loan interest", principal: "Loan principal", lump_sum: "Lump sums", net: "Net",
 };
 

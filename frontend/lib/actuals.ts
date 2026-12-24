@@ -9,7 +9,9 @@ import { taxYearOf } from "./dates";
 export function plannedCents(inputs: AnalysisRequest, id: string, year: number): number {
   const owned = Math.max(0, year - taxYearOf(inputs.purchase.settlement_date));
   const { income } = inputs;
-  if (id === "rent") return income.weekly_rent_cents * (52 - income.vacancy_weeks) * (1 + income.growth_rate) ** owned;
+  const rent = income.weekly_rent_cents * (52 - income.vacancy_weeks) * (1 + income.growth_rate) ** owned;
+  if (id === "rent") return rent;
+  if (id === "management") return rent * income.management_rate;
   const line = inputs.cost_lines.find((each) => each.id === id);
   return line ? line.amount_cents * (1 + (line.growth_rate ?? inputs.cost_growth_rate)) ** Math.max(0, owned + 2 - line.grows_from_year) : 0;
 }

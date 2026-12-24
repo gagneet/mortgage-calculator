@@ -137,20 +137,32 @@ def after_tax(
     def building_claim(cost: float, first: int, end: int, limit: int) -> float:
         return cost / (BUILDING_LIFE_YEARS * 12) * max(0, min(end, limit) - max(first, idle))
 
-    if schedule:
+    def reported(report: list[dict]) -> list[tuple[float, float]]:
         # Without a split, the whole claim is treated as building, which comes off the cost base on sale.
-        chosen = {y["tax_year"]: (y["diminishing_cents" if diminishing else "prime_cents"], y["building_cents"]) for y in schedule}
-        claims = []
+        chosen = {y["tax_year"]: (y["diminishing_cents" if diminishing else "prime_cents"], y["building_cents"]) for y in report}
+        out = []
         for name, _ in spans:
             claim, part = chosen.get(name, (0, None))
             part = claim if part is None else min(part, claim)
-            claims.append((part, claim - part))
+            out.append((part, claim - part))
+        return out
+
+    if schedule:
+        claims = reported(schedule)
     else:
         fixtures = _depreciate(fixtures_cents if new_build else 0, asset_life_years, diminishing, in_use)
         claims = [
             (building_claim(construction_cost_cents, last + 1 - count, last + 1, building_months), fixture)
             for last, count, fixture in zip(lasts.tolist(), counts.tolist(), fixtures, strict=True)
         ]
+    # An owner's own report is used as it is. An owner without one claims their share of the whole property's.
+    # ponytail: a sale still splits the cost base by share, so owners whose claims differ need their accountant's figure.
+    extra = [[0.0] * len(owners) for _ in spans]  # what each owner claims beyond their share
+    if any(o["schedule"] for o in owners):
+        each_owner = [reported(o["schedule"]) if o["schedule"] else [(b * o["share"], f * o["share"]) for b, f in claims] for o in owners]
+        claims = [(sum(c[0] for c in year), sum(c[1] for c in year)) for year in zip(*each_owner, strict=True)]
+        extra = [[sum(own[k]) - sum(claims[k]) * o["share"] for own, o in zip(each_owner, owners, strict=True)] for k in range(len(spans))]
+        schedule = [*schedule, *(year for o in owners for year in o["schedule"])]
     # What the report already covers isn't claimed again, though it was still paid for.
     work_claimed = 0 if schedule and building_work_in_report else building_work_cents
     items_claimed = 0 if schedule and removable_items_in_report else removable_items_cents
@@ -191,7 +203,8 @@ def after_tax(
         net = rent[index] - sum(deductions.values())
         quarantined = losses_are_quarantined(name, contract_date, new_build)
         waiting_before = waiting
-        taxed = [_rental_tax(o["other_income_cents"], name, net * o["share"], w, quarantined) for o, w in zip(owners, waiting_before, strict=True)]
+        taxed = [_rental_tax(o["other_income_cents"], name, net * o["share"] - more, w, quarantined)
+                 for o, w, more in zip(owners, waiting_before, extra[index], strict=True)]
         tax = sum(each[1] for each in taxed)
         waiting = [each[2] for each in taxed]
         cash = before_tax[index]
@@ -230,9 +243,9 @@ def after_tax(
 
         sale_tax = -tax
         taxable_gain = 0.0
-        for owner, held in zip(owners, waiting_before, strict=True):
+        for owner, held, more in zip(owners, waiting_before, extra[index], strict=True):
             share, income = owner["share"], owner["other_income_cents"]
-            added, sale_year_tax, losses = _rental_tax(income, name, (net - unclaimed) * share, held, quarantined)
+            added, sale_year_tax, losses = _rental_tax(income, name, (net - unclaimed) * share - more, held, quarantined)
             sale = min(
                 (gain_tax(income + added, old * share, new * share, name, rental_losses=losses, discount=discount) for old, new in gains),
                 key=lambda option: option["tax"])
@@ -266,7 +279,9 @@ def after_tax(
             "taxable_cents": net,
             "tax_cents": tax,
             "waiting_losses_cents": sum(waiting),
-            "owners": [{"share": o["share"], "tax_cents": each[1], "waiting_losses_cents": each[2]} for o, each in zip(owners, taxed, strict=True)],
+            "owners": [{"share": o["share"], "tax_cents": each[1], "waiting_losses_cents": each[2],
+                        "depreciation_cents": (building + fixture + furniture[index]) * o["share"] + more}
+                       for o, each, more in zip(owners, taxed, extra[index], strict=True)],
             "before_tax_cents": cash,
             "after_tax_cents": cash - tax,
             "cumulative_cents": cumulative,

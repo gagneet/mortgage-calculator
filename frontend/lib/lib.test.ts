@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { looksOneOff, plannedCents } from "./actuals";
-import { fieldError, type Months, type Options } from "./api";
+import { fieldError, requestBody, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
 import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQuarter } from "./dates";
 import { startingInputs } from "./defaults";
@@ -14,6 +14,7 @@ import { monthTable, rowsOf } from "./months";
 import { parseBills, parseCents, parseDate, parseDepreciation, parseNumber, parseStatement, parseTaxYear } from "./paste";
 import { savingsPlan } from "./savings";
 import { load, migrate, parse, save } from "./scenarios";
+import { balanceDue, buyingCosts, newSettlement } from "./settlement";
 
 const options = { dwellings: [{ id: "apartment", annual_costs: { strata_cents: 400_000 } }] } as unknown as Options;
 const defaults = startingInputs(options, "2026-12-24");
@@ -47,6 +48,26 @@ describe("scenarios", () => {
     vi.stubGlobal("localStorage", { getItem: () => JSON.stringify([scenario, { broken: true }]) });
     expect(load(defaults)).toHaveLength(1);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("settlement", () => {
+  const statement = {
+    ...newSettlement(60_000_000), deposits: [{ date: "2024-01-10", amount_cents: 1_000_000 }, { date: "2024-03-10", amount_cents: 2_000_000 }],
+    rates_cents: 70_000, water_cents: -10_000, strata_cents: 30_000, certificate_cents: 20_000, platform_cents: 10_000, changes_cents: 1_000_000, allowance_cents: 1_500_000,
+  };
+  it("adds up, and fills each cost once", () => {
+    expect(balanceDue(statement)).toBe(56_620_000);
+    expect(buyingCosts(statement)).toEqual({ searches_cents: 30_000, adjustments_cents: 90_000, building_work_cents: 1_000_000, rebate_cents: 1_500_000 });
+    const real = JSON.parse(readFileSync("../backend/tests/fixtures/real_life.json", "utf8")).settlement;
+    expect(balanceDue(real)).toBe(real.balance_due_cents);
+  });
+  it("is saved with the property and never sent", () => {
+    const own = { ...scenario, inputs: { ...defaults, settlement: statement } };
+    expect(parse(JSON.stringify(own), defaults).inputs.settlement).toEqual(statement);
+    const sent = JSON.parse(requestBody(own.inputs));
+    expect("settlement" in sent).toBe(false);
+    expect(sent.purchase.settlement_date).toBe(defaults.purchase.settlement_date);
   });
 });
 
