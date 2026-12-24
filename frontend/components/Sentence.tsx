@@ -40,18 +40,18 @@ export default function Sentence({ options, inputs, analysis, onChange, onDetail
   const now = analysis.reality;
   const owns = analysis.as_of.started || inputs.loans[0].statement !== null;
 
-  if (isDetailed(inputs)) {
+  if (isDetailed(inputs, analysis.as_of.started)) {
     return (
       <p className="sentence sentence-read">
-        I {owns ? "own" : "am buying"} {HOMES[property.dwelling]} in {PLACES[property.state]}, bought in {monthName(purchase.settlement_date)} for {dollars(property.price_cents)}.
-        It rents for <strong>{dollars(now.weekly_rent_cents)}</strong> a week. I owe <strong>{dollars(now.balance_cents)}</strong> at <strong>{percent(now.annual_rate)}</strong> and
+        {owns ? <>I own {HOMES[property.dwelling]} in {PLACES[property.state]}, bought in {monthName(purchase.settlement_date)}</> : <>I&apos;m buying {HOMES[property.dwelling]} in {PLACES[property.state]}, settling in {monthName(purchase.settlement_date)}</>} for {dollars(property.price_cents)}.
+        It {owns ? "rents" : "would rent"} for <strong>{dollars(now.weekly_rent_cents)}</strong> a week. I {owns ? "owe" : "would owe"} <strong>{dollars(now.balance_cents)}</strong> at <strong>{percent(now.annual_rate)}</strong> and
         pay <strong>{dollars(now.repayment_cents)}</strong> a month.{" "}
         <button type="button" className="text-button" onClick={onDetails}>Change this</button>
       </p>
     );
   }
 
-  const own = owningOf(inputs);
+  const own = owningOf(inputs, today(), now.balance_cents);
   const setOwn = (change: Partial<Owning>) => onChange(asOwner(inputs, { ...own, ...change }, today()));
   const pickHome = (dwelling: DwellingId) => onChange({
     ...inputs,

@@ -30,6 +30,8 @@ export interface Reality {
   repayment_cents: number;
   needed_cents: number;
   months_left: number;
+  /** Whether any part of the loan is in its interest-only period. */
+  interest_only: boolean;
   /** Rent less costs and repayments, before tax. Negative when it comes out of the owner's pocket. */
   cash_cents: number;
   depreciation_cents: number;

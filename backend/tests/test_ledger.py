@@ -398,6 +398,47 @@ def check_reality():
     assert run(loan={"amount_cents": 0}, as_of="2026-07-20")["reality"]["repayment_cents"] == 0
 
 
+def check_reality_loans():
+    """The loan on the reality check: parts, interest-only, fortnightly payments, a new rate, and the owner's own words."""
+    part = BASE["loan"] | {"amount_cents": 25_000_000}
+    split = run(loans=[part, part | {"term_months": 120}], as_of="2024-07-10")["reality"]
+    assert split["needed_cents"] == split["repayment_cents"] == monthly_payment(25_000_000, 0.06, 360) + monthly_payment(25_000_000, 0.06, 120)
+    for day in ("2025-02-20", "2025-03-20"):  # the same in a short month and a long one
+        now = run(loan={"interest_only_months": 60, "interest_basis": "daily", "offset_cents": 8_000_000}, as_of=day)["reality"]
+        assert now["interest_only"] and now["principal_cents"] == 0 and now["interest_cents"] == 2_400_000 and now["needed_cents"] == monthly_payment(48_000_000, 0.06, 300)
+    halves = run(loan={"frequency": "fortnightly"}, as_of="2024-06-10")["reality"]
+    assert abs(halves["repayment_cents"] * 12 - monthly_payment(48_000_000, 0.06, 360) * 13) <= 12
+    # A change since the last repayment is today's rate everywhere, before the next repayment.
+    moved = run(loan={"rate_changes": [{"date": "2026-01-10", "rate": 0.07}]}, as_of="2026-01-20")
+    assert moved["reality"]["annual_rate"] == moved["standing"]["annual_rate"] == moved["stress"][0]["annual_rate"] == moved["as_of"]["annual_rate"] == 0.07
+    assert moved["reality"]["needed_cents"] > moved["reality"]["repayment_cents"] + 1000
+    assert run(loan={"rate_changes": [{"date": "2026-01-25", "rate": 0.07}]}, as_of="2026-01-20")["reality"]["annual_rate"] == 0.06
+    said = {"statement": {"opened": "2026-01-20", "opening_cents": 46_000_000, "rows": []}, "repayment_mode": "hold", "repayment_cents": 250_000}
+    assert run(loan=said, as_of="2026-01-20")["reality"]["repayment_cents"] == 250_000  # less than the loan needs, but it's what is paid
+    # A trial rate dated after the statement's own change in that month is used.
+    rows = [{"date": "2026-01-04", "type": "repayment", "amount_cents": 300_000}, {"date": "2026-01-10", "type": "rate_change", "rate": 0.07}]
+    tried = run(loan={"statement": {"opened": "2025-12-10", "opening_cents": 46_000_000, "rows": rows}, "rate_changes": [{"date": "2026-01-20", "rate": 0.09}]}, as_of="2026-01-20")
+    assert tried["months"]["annual_rate"][19] == 0.09
+
+
+def check_reality_costs():
+    """A part year never stands in for a whole one, the newest real amount wins, and break-even covers the fees that follow the rent."""
+    line = {"id": "strata", "label": "Strata", "amount_cents": 480_000, "times_a_year": 4}
+    def strata(day: str, **more) -> int:
+        return next(c["cents"] for c in run(cost_lines=[line | more], as_of=day)["reality"]["costs"] if c["id"] == "strata")
+    assert strata("2025-10-10", actuals={2025: 500_000, 2026: 125_000}) == 500_000  # 2025-26 isn't over
+    assert strata("2024-08-10", actuals={2024: 30_000}) == 480_000  # owned for 26 days of it
+    bills = [{"date": day, "amount_cents": 130_000} for day in ("2025-07-10", "2025-10-10", "2026-01-10", "2026-04-10", "2026-07-10")]
+    assert strata("2026-08-10", actuals={2025: 400_000}, bills=bills) == 520_000
+    fees = {"letting_fee_weeks": 2, "new_tenant_every_years": 2, "renewal_fee_weeks": 1}
+    now = run(income=fees | {"weekly_rent_cents": 55_000}, as_of="2026-01-10")["reality"]
+    assert next(c["cents"] for c in now["costs"] if c["id"] == "letting") == 82_500
+    assert abs(run(income=fees | {"weekly_rent_cents": now["rent_to_break_even_cents"]}, as_of="2026-01-10")["reality"]["cash_cents"]) < 100
+    # An ordinary year has a whole year's depreciation, even in the months after settlement.
+    built = {"purchase": {"settlement_date": "2026-04-24"}, "loan": {"start_date": "2026-05-24"}, "tax": {"construction_cost_cents": 30_000_000}}
+    assert run(**built, as_of="2026-06-10")["reality"]["depreciation_cents"] == 750_000
+
+
 def check_tax_rate():
     """A tax rate can stand in for income, for one owner or for each."""
     tax = {"other_income_cents": 0, "tax_rate": 0.32}
@@ -521,6 +562,8 @@ if __name__ == "__main__":
     check_standing()
     check_regular_payment()
     check_reality()
+    check_reality_loans()
+    check_reality_costs()
     check_tax_rate()
     check_values()
     check_buying()

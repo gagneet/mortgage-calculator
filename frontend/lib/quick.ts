@@ -2,15 +2,24 @@
 // Layer: frontend
 // Data flow: Sentence -> quick edits -> AnalysisRequest -> analyse()
 // Related: frontend/components/Sentence.tsx, frontend/components/views/RealityView.tsx
-import type { AnalysisRequest, CostLine } from "./api";
+import type { AnalysisRequest, CostLine, Loan } from "./api";
 import { addMonths, daysBefore } from "./dates";
 import { newLoan } from "./defaults";
 
 const TERM = 360;
 
-/** Whether the owner has entered more than the sentence holds, so the sentence only reads it back. */
-export const isDetailed = ({ loans, income }: AnalysisRequest): boolean =>
-  loans.length > 1 || loans[0].rate_changes.length > 0 || loans[0].lump_sums.length > 0 || (loans[0].statement?.rows.length ?? 0) > 0 || income.rent_changes.length > 0;
+// What the sentence sets or carries over. Anything else on a loan was entered under All details, and the sentence would lose it.
+const HELD = new Set<keyof Loan>(["amount_cents", "annual_rate", "start_date", "fees_cents", "bank_fee_monthly_cents", "repayment_mode", "repayment_cents", "statement"]);
+
+/** Whether the property holds more than the sentence does, so the sentence only reads it back. `started` is whether a repayment has been made. */
+export function isDetailed({ loans: [loan, ...rest], income, purchase }: AnalysisRequest, started: boolean): boolean {
+  const plain = newLoan(loan.amount_cents, loan.start_date);
+  const more = (Object.keys(plain) as (keyof Loan)[]).some((key) => !HELD.has(key) && JSON.stringify(loan[key]) !== JSON.stringify(plain[key]));
+  if (rest.length || income.rent_changes.length || (loan.statement?.rows.length ?? 0) > 0) return true;
+  if (!started && loan.statement === null) return false; // a buyer's answers change single fields, so nothing is lost
+  const told = loan.repayment_mode === "hold" && loan.repayment_cents > 0;
+  return more || !told || purchase.first_rented_date !== null || (purchase.contract_date !== null && purchase.contract_date !== purchase.settlement_date);
+}
 
 /** What goes in from the buyer's own pocket towards the price. */
 export const depositOf = ({ property, loans }: AnalysisRequest): number => property.price_cents - loans.reduce((sum, loan) => sum + loan.amount_cents, 0);
@@ -29,10 +38,10 @@ export interface Owning {
   pay_cents: number;
 }
 
-/** Read the four answers back from a saved property. */
-export const owningOf = ({ loans: [loan], purchase }: AnalysisRequest): Owning => ({
+/** Read the four answers back from a saved property. An answer from an earlier day has been paid down since, to `balance_cents`. */
+export const owningOf = ({ loans: [loan], purchase }: AnalysisRequest, today: string, balance_cents: number): Owning => ({
   bought: purchase.settlement_date,
-  owed_cents: loan.statement?.opening_cents ?? loan.amount_cents,
+  owed_cents: loan.statement?.opened === today ? loan.statement.opening_cents : loan.statement || loan.start_date < today ? balance_cents : loan.amount_cents,
   rate: loan.annual_rate,
   pay_cents: loan.repayment_cents,
 });
@@ -54,7 +63,7 @@ export function asOwner(inputs: AnalysisRequest, answers: Owning, today: string)
     ...inputs,
     purchase: { ...inputs.purchase, settlement_date: answers.bought, contract_date: answers.bought, first_rented_date: null },
     loans: [{
-      ...newLoan(Math.round(answers.owed_cents / left), start), annual_rate: answers.rate, bank_fee_monthly_cents: old.bank_fee_monthly_cents,
+      ...newLoan(Math.round(answers.owed_cents / left), start), annual_rate: answers.rate, fees_cents: old.fees_cents, bank_fee_monthly_cents: old.bank_fee_monthly_cents,
       repayment_mode: "hold", repayment_cents: answers.pay_cents,
       statement: made ? { opened: today, opening_cents: answers.owed_cents, rows: [] } : null,
     }],

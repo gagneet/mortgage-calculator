@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 60,
+  "node_count": 64,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -71,6 +71,21 @@
       "data_flow": "POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents() -> Ledger",
       "related": [
         "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/reality.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "one ordinary year at today's figures and rules, with nothing growing",
+      "data_flow": "AnalysisRequest, analysis -> reality() -> POST /api/property/analyse",
+      "related": [
+        "backend/app/data/rules.json, backend/app/calculations/reference.py, frontend/components/views/RealityView.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -469,6 +484,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/components/Sentence.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the whole first screen's questions as one sentence",
+      "data_flow": "Sentence -> quick edits -> page inputs",
+      "related": [
+        "frontend/lib/quick.ts, frontend/components/views/RealityView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/components/SettlementInputs.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -577,7 +607,7 @@
       "file": "frontend/components/views/FinishIn.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "what to pay a month to finish the loan in a chosen number of years",
+      "description": "what to pay a month for every year the loan could finish in",
       "data_flow": "Analysis.finish_in -> FinishIn -> WhatIfView",
       "related": [
         "backend/app/calculations/payoff.py, frontend/components/views/WhatIfView.tsx"
@@ -611,6 +641,21 @@
       "data_flow": "Analysis -> Overview -> page",
       "related": [
         "frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/RealityView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the reality check: today's rent, rate, costs and rules, with nothing growing",
+      "data_flow": "Analysis.reality, Options.reference.rules -> RealityView -> page",
+      "related": [
+        "backend/app/calculations/reality.py, backend/app/data/rules.json, frontend/components/Sentence.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -682,7 +727,7 @@
       "file": "frontend/components/views/WhatIfView.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "try rates and payments without changing the saved property",
+      "description": "pay the loan off sooner: pick a finish date or an extra amount, and read one answer",
       "data_flow": "AnalysisRequest + trial -> analyse() -> WhatIfView -> page",
       "related": [
         "frontend/components/views/FinishIn.tsx, frontend/lib/whatif.ts, frontend/app/page.tsx"
@@ -844,6 +889,21 @@
       "line_no": 1
     },
     {
+      "file": "frontend/lib/quick.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the few answers the reality check asks for, kept in the ordinary saved property",
+      "data_flow": "Sentence -> quick edits -> AnalysisRequest -> analyse()",
+      "related": [
+        "frontend/components/Sentence.tsx, frontend/components/views/RealityView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
       "file": "frontend/lib/savings.ts",
       "tag": "property-analysis",
       "layer": "frontend",
@@ -932,6 +992,12 @@
     {
       "from": "backend/app/calculations/property.py",
       "to": "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/reality.py",
+      "to": "backend/app/data/rules.json, backend/app/calculations/reference.py, frontend/components/views/RealityView.tsx",
       "type": "related",
       "label": ""
     },
@@ -1092,6 +1158,12 @@
       "label": ""
     },
     {
+      "from": "frontend/components/Sentence.tsx",
+      "to": "frontend/lib/quick.ts, frontend/components/views/RealityView.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/components/SettlementInputs.tsx",
       "to": "frontend/components/InputPanel.tsx, frontend/lib/settlement.ts",
       "type": "related",
@@ -1148,6 +1220,12 @@
     {
       "from": "frontend/components/views/Overview.tsx",
       "to": "frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/RealityView.tsx",
+      "to": "backend/app/calculations/reality.py, backend/app/data/rules.json, frontend/components/Sentence.tsx",
       "type": "related",
       "label": ""
     },
@@ -1238,6 +1316,12 @@
     {
       "from": "frontend/lib/paste.ts",
       "to": "frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/quick.ts",
+      "to": "frontend/components/Sentence.tsx, frontend/components/views/RealityView.tsx",
       "type": "related",
       "label": ""
     },

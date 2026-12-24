@@ -5,8 +5,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Analysis, AnalysisRequest, Options } from "@/lib/api";
+import { addMonths } from "@/lib/dates";
 import { typicalCost } from "@/lib/defaults";
-import { dollars, duration, monthName, percent } from "@/lib/format";
+import { dollars, dollarsAndCents, duration, monthName, percent } from "@/lib/format";
 import { isTypical } from "@/lib/quick";
 import Sentence, { PLACES } from "../Sentence";
 
@@ -50,8 +51,8 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
   const typical = new Set(inputs.cost_lines.filter((line) => isTypical(line, typicalCost(options, dwelling, line.id))).map((line) => line.id));
   const guessed = now.costs.some((cost) => typical.has(cost.id));
   const landGuessed = inputs.property.land_value_cents === null && inputs.property.block_value_cents === null && inputs.land_tax.annual_cents === null && !(analysis.as_of.tax_year in inputs.land_tax.actuals);
-  const ends = analysis.standing?.term_ends ?? analysis.loan.paid_off;
   const totalInterest = now.needed_cents * now.months_left - now.balance_cents;
+  const lent = inputs.loans.length === 1 && !now.interest_only; // the parts of a split loan end at different times
   const short = now.needed_cents - now.repayment_cents;
   const borrowed = analysis.loan.lvr;
   const rate = `${percent(now.annual_rate)}`;
@@ -69,7 +70,7 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
           {now.losses_wait
             ? "Tax doesn’t help here: from 1 July 2027 a loss on this home can’t reduce the tax on your wages."
             : now.tax_cents < 0
-              ? <>After your tax return it&apos;s about <strong>{week(-now.after_tax_cents)} a week</strong>. You pay the full amount first and get the rest back at tax time.</>
+              ? now.after_tax_cents >= 0 ? <>After your tax return it&apos;s about <strong>{week(now.after_tax_cents)} a week</strong> in your pocket.</> : <>After your tax return it&apos;s about <strong>{week(-now.after_tax_cents)} a week</strong>. You pay the full amount first and get the rest back at tax time.</>
               : now.tax_cents > 0 && <>After tax it&apos;s about <strong>{week(Math.abs(now.after_tax_cents))} a week</strong> {now.after_tax_cents < 0 ? "out of your pocket" : "in your pocket"}.</>}
           {" "}This is today&apos;s rent, rate and costs. Nothing is assumed to grow.
         </p>
@@ -82,7 +83,7 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
           <tbody>
             <tr className="font-semibold"><th scope="row" className="py-1.5 text-left">Rent</th><td>{week(now.rent_cents)}</td><td>{dollars(now.rent_cents)}</td></tr>
             <tr className="border-t border-line"><th scope="row" className="py-1.5 text-left font-normal">Loan interest at {rate}</th><td>{week(now.interest_cents)}</td><td>{dollars(now.interest_cents)}</td></tr>
-            <tr><th scope="row" className="py-1.5 text-left font-normal">Loan paid off <span className="hint">this part becomes yours</span></th><td>{week(now.principal_cents)}</td><td>{dollars(now.principal_cents)}</td></tr>
+            <tr><th scope="row" className="py-1.5 text-left font-normal">{now.principal_cents < 0 ? "Interest added to the loan" : <>Loan paid off <span className="hint">this part becomes yours</span></>}</th><td>{week(now.principal_cents)}</td><td>{dollars(now.principal_cents)}</td></tr>
             {[...now.costs].sort((a, b) => b.cents - a.cents).map((cost) => (
               <tr key={cost.id}>
                 <th scope="row" className="py-1.5 text-left font-normal">{cost.label}{(typical.has(cost.id) || (cost.id === "land_tax" && landGuessed)) && <span className="hint"> {cost.id === "land_tax" ? "from a typical land value" : "typical"}</span>}</th>
@@ -117,8 +118,9 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
           )}
           {now.balance_cents > 0 && (
             <Fact figure={`${dollars(now.needed_cents)} a month`} title={owns ? "What your loan needs" : "What the loan costs"}>
-              {`That clears ${dollars(now.balance_cents)} by ${ends ? monthName(ends) : "the end of its term"} if the rate stays at ${rate}. You’d pay ${dollars(totalInterest)} in interest along the way.`}
-              {owns && short > 100 && ` You pay ${dollars(now.repayment_cents)}, which is ${dollars(short)} short, so expect the minimum to go up.`}
+              {`That clears ${dollars(now.balance_cents)} by ${monthName(analysis.standing?.term_ends ?? addMonths(analysis.as_of.date, now.months_left))} if the rate stays at ${rate}.${lent ? ` You’d pay about ${dollars(Math.max(0, totalInterest))} in interest along the way.` : ""}`}
+              {now.interest_only && ` You’re only paying interest for now, about ${dollars(now.repayment_cents)} a month. This is what it needs once that ends.`}
+              {owns && !now.interest_only && short > 100 && ` You pay ${dollars(now.repayment_cents)}, which is ${dollars(short)} short, so expect the minimum to go up.`}
               {owns && analysis.standing && short < -100 && analysis.standing.finishes && ` You pay ${dollars(now.repayment_cents)}, so you’d finish in ${monthName(analysis.standing.finishes)}.`}
             </Fact>
           )}
@@ -129,12 +131,12 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
             </Fact>
           )}
           {now.weekly_rent_cents > 0 && (
-            <Fact figure={now.rent_rise.cap_rate === null ? `Every ${rule.every_months} months` : `${dollars(now.rent_rise.most_cents!)} a week`} source={rule.source}
+            <Fact figure={now.rent_rise.cap_rate === null ? `Every ${rule.every_months} months` : `${dollarsAndCents(now.rent_rise.most_cents!)} a week`} source={rule.source}
               title={now.rent_rise.cap_rate === null ? "How often the rent can go up" : "The most the rent could go up"}>
               {now.rent_rise.cap_rate === null
                 ? `${PLACES[state].replace(/^the/, "The")} allows one rise every ${rule.every_months} months with ${rule.notice}’ notice. It sets no limit on the amount, but a tenant can challenge one that’s too high.`
-                : `The ACT allows one rise every ${rule.every_months} months with ${rule.notice}’ notice, up to 110% of the rise in Canberra rents. Over the year to ${monthName(`${rules.canberra_rents.month}-01`)} that makes ${percent(now.rent_rise.cap_rate)}. The tenant or the tribunal can agree to more.`}
-              {owns && now.rent_rise.allowed_from && ` The earliest date is ${day(now.rent_rise.allowed_from)}, with notice by ${day(now.rent_rise.notice_by!)}.`}
+                : `The ACT allows one rise every ${rule.every_months} months with ${rule.notice}’ notice, up to 110% of the rise in Canberra rents since the last increase. Over the year to ${monthName(`${rules.canberra_rents.month}-01`)} that makes ${percent(now.rent_rise.cap_rate)}. The tenant or the tribunal can agree to more.`}
+              {owns && now.rent_rise.allowed_from && ` ${inputs.income.rent_changes.length ? "The" : "If it hasn’t gone up in the last year, the"} earliest date is ${day(now.rent_rise.allowed_from)}, with notice by ${day(now.rent_rise.notice_by!)}.`}
               {" "}No rise is counted above.
             </Fact>
           )}
@@ -143,7 +145,7 @@ export default function RealityView({ options, inputs, analysis, onChange, onDet
               You {owns ? "get" : "expect"} {dollars(now.weekly_rent_cents)}. Each week the place sits empty costs you that {dollars(now.weekly_rent_cents)} as well.
             </Fact>
           )}
-          <Fact figure={dollars(-now.tax_cents)} title={now.losses_wait ? "Tax back from a loss" : now.tax_cents <= 0 ? "Tax you get back in an ordinary year" : "Tax to pay in an ordinary year"}
+          <Fact figure={dollars(Math.abs(now.tax_cents))} title={now.losses_wait ? "Tax back from a loss" : now.tax_cents <= 0 ? "Tax you get back in an ordinary year" : "Tax to pay in an ordinary year"}
             source="https://www.ato.gov.au/negativegearing">
             {now.losses_wait
               ? "An established home contracted after 12 May 2026 keeps its losses for later rental profits or the sale. A new home’s loss can still reduce the tax on your wages. Choose “a new” at the top to compare."

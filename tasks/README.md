@@ -1,9 +1,6 @@
 # Tasks
 
-T154 and T155 are built on `feat/reality-check` and waiting to be merged. T101 to T153 are done, and their files are in [archive/](archive/).
-
-- [T154](T154-reality-check.md): a facts-only first screen, with as little to enter as possible.
-- [T155](T155-pay-it-off-sooner.md): one slider and one answer for paying the loan off sooner.
+Nothing is open. T101 to T155 are done, and their files are in [archive/](archive/).
 
 - **T1xx files**: what was wrong, the tests, how it was built and, where it differs from the plan, "As built".
 - [archive/DESIGN.md](archive/DESIGN.md): the screens, and where every workbook table and column went.
@@ -79,3 +76,5 @@ T101 to T134 were written at commit `a61a465` by comparing an investment propert
 | [T151](archive/T151-early-bills.md) | P2 | Bug | A bill due a few days early is counted twice |
 | [T152](archive/T152-what-if.md) | P1 | Missing | Facts on one side, guesses on the other |
 | [T153](archive/T153-tax-rate.md) | P1 | Missing | A tax rate instead of an income |
+| [T154](archive/T154-reality-check.md) | P1 | Missing | A facts-only first screen, with as little to enter as possible |
+| [T155](archive/T155-pay-it-off-sooner.md) | P1 | UX | One slider and one answer for paying the loan off sooner |

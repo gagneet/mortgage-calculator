@@ -1,6 +1,6 @@
 # T155: One slider and one answer for paying the loan off sooner
 
-**Status:** in-progress · **Priority:** P1 · **Type:** UX
+**Status:** done · **Priority:** P1 · **Type:** UX
 
 The What if view asked for a rate table, a payment and a lump sum, then answered in two tables.
 

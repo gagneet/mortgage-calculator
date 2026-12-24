@@ -22,21 +22,19 @@ def _rent_now(income: Any, today: date) -> tuple[int, Optional[date]]:
     return weekly + sum(each.weekly_cents for each in income.other_rents), past[-1].date if past else None
 
 
-def _cost_now(line: Any, today: date) -> int:
-    """A year of one cost at its latest known amount: a new amount, a real year, a year of bills, or what was entered."""
+def _cost_now(line: Any, settled: date, today: date) -> int:
+    """A year of one cost at its latest known amount: a new amount, a whole real year, a year of bills, or what was entered."""
     if line.end_date and line.end_date < today:
         return 0
-    changes = [c for c in line.changes if c.date <= today]
-    if changes:
-        return max(changes, key=lambda c: c.date).amount_cents
-    real = [year for year, cents in line.actuals.items() if cents and year <= tax_year(today)]
-    if real:
-        return line.actuals[max(real)]
+    known = [(c.date, c.amount_cents) for c in line.changes if c.date <= today]
+    # A tax year counts once it is over, and only when it was owned from its first day.
+    known += [(date(year - 1, 7, 1), cents) for year, cents in line.actuals.items() if cents and year < tax_year(today) and date(year - 1, 7, 1) >= settled]
     year_ago = today - timedelta(days=365)
     bills = [b for b in line.bills if not b.one_off and b.date <= today]
-    if bills and min(b.date for b in bills) <= year_ago:
-        return sum(b.amount_cents for b in bills if b.date > year_ago)
-    return line.amount_cents
+    recent = sum(b.amount_cents for b in bills if b.date > year_ago)
+    if recent and min(b.date for b in bills) <= year_ago:
+        known.append((year_ago, recent))
+    return max(known, key=lambda each: each[0])[1] if known else line.amount_cents
 
 
 def _tax_back(owners: list, taxable: float, year: int) -> float:
@@ -62,7 +60,7 @@ def reality(request: Any, result: Mapping, lines: list, land_value_cents: int, t
     entered. The tax is for an ordinary year, so stamp duty and other once-only claims are left out.
     """
     state, law = request.property.state, rules()
-    now, months = result["as_of"], result["months"]
+    now = result["as_of"]
     started = now["started"]
     year = tax_year(today)
     weekly, last_rise = _rent_now(request.income, today)
@@ -70,7 +68,9 @@ def reality(request: Any, result: Mapping, lines: list, land_value_cents: int, t
 
     fees = sorted((c for c in request.income.management_changes if c.date <= today), key=lambda c: c.date)
     management = round(rent * (fees[-1].rate if fees else request.income.management_rate))
-    letting = round(weekly * request.income.letting_fee_weeks / request.income.new_tenant_every_years)
+    stay = request.income.new_tenant_every_years
+    fee_weeks = (request.income.letting_fee_weeks + request.income.renewal_fee_weeks * (stay - 1)) / stay
+    letting = round(weekly * fee_weeks)
     tax_input = request.land_tax
     if not tax_input.applies:
         land_tax = 0
@@ -80,30 +80,28 @@ def reality(request: Any, result: Mapping, lines: list, land_value_cents: int, t
         land_tax = tax_input.annual_cents
     else:
         land_tax = land_tax_cents(state, land_value_cents, request.property.unit_entitlement or 1.0, year)
-    costs = [{"id": line.id, "label": line.label, "cents": _cost_now(line, today)} for line in lines]
-    costs += [{"id": "management", "label": "Property manager", "cents": management}, {"id": "letting", "label": "Finding tenants", "cents": letting},
+    costs = [{"id": line.id, "label": line.label, "cents": _cost_now(line, request.settled, today)} for line in lines]
+    costs += [{"id": "management", "label": "Property manager", "cents": management}, {"id": "letting", "label": "Finding and keeping tenants", "cents": letting},
               {"id": "land_tax", "label": "Land tax", "cents": land_tax},
               {"id": "bank_fees", "label": "Bank fees", "cents": sum(part.bank_fee_monthly_cents for part in request.parts) * 12}]
     costs = [each for each in costs if each["cents"]]
     spent = sum(each["cents"] for each in costs)
 
-    # The loan at today's balance and rate. `next_one` is the next repayment's place in the ledger.
-    owed, rate = now["balance_cents"], now["annual_rate"]
-    next_one = now["month"] if started else 0
-    left = max(0, max(part.term_months for part in request.parts) - next_one)
-    if not owed or not left or next_one >= len(months["interest_cents"]):
-        owed = left = 0
-    standing = result["standing"]
-    offset = min(owed, sum(part.offset_cents + part.offset_monthly_cents * next_one for part in request.parts))
-    interest = round((owed - offset) * rate)
-    usual = months["interest_cents"][next_one] + months["principal_cents"][next_one] if owed else 0
-    paying = standing["paying_cents"] if standing else usual
-    needed = monthly_payment(owed, rate, left) if owed else 0
+    # The loan at today's balance and rate, part by part: each has its own rate, term and offset.
+    owing = result["loans_today"]
+    owed, rate = sum(p["balance_cents"] for p in owing), now["annual_rate"]
+    interest = round(sum((p["balance_cents"] - p["offset_cents"]) * p["annual_rate"] for p in owing))
+    paying = sum(p["paying_cents"] for p in owing)
     repaid = paying * 12
     buffer = law["lender_test"]["buffer"]
 
+    def needs(rise: float = 0) -> int:
+        """The repayment that clears every part on time, once any interest-only period is over."""
+        return sum(monthly_payment(p["balance_cents"], p["annual_rate"] + rise, p["months_to_repay"]) for p in owing)
+
     cash = rent - spent - repaid
-    current = next((y for y in result["tax_years"] if y["tax_year"] == year + (0 if started else 1)), result["tax_years"][-1])
+    # The first whole year from now, because a year that is only part owned claims less.
+    current = next((y for y in result["tax_years"] if y["tax_year"] >= year and y["months"] == 12), result["tax_years"][-1])
     depreciation = current["deductions"]["building_cents"] + current["deductions"]["fixtures_cents"]
     taxable = rent - spent - interest - depreciation
     bought = request.purchase
@@ -120,17 +118,17 @@ def reality(request: Any, result: Mapping, lines: list, land_value_cents: int, t
     return {
         "weekly_rent_cents": weekly, "rent_cents": rent, "costs": costs, "total_costs_cents": spent,
         "balance_cents": owed, "annual_rate": rate, "interest_cents": interest, "principal_cents": repaid - interest, "repayment_cents": paying,
-        "needed_cents": needed, "months_left": left,
+        "needed_cents": needs(), "months_left": max((p["months_left"] for p in owing), default=0), "interest_only": any(p["interest_only"] for p in owing),
         "cash_cents": cash, "depreciation_cents": depreciation, "taxable_cents": taxable, "tax_cents": round(tax), "losses_wait": trapped,
         "after_tax_cents": cash - round(tax),
-        # What the rent would have to be, with the manager's share of it, for nothing to come out of your pocket.
-        "rent_to_break_even_cents": round((spent - management + repaid) / WEEKS_PER_YEAR / (1 - min(0.9, management / rent))) if rent else None,
-        "rate_step": RATE_STEP, "step_cents": monthly_payment(owed, rate + RATE_STEP, left) - needed if owed else 0,
-        "tested_rate": rate + buffer, "tested_cents": monthly_payment(owed, rate + buffer, left) if owed else 0,
+        # What the rent would have to be, with the manager's and letting fees that grow with it, for nothing to come out of your pocket.
+        "rent_to_break_even_cents": round((spent - management - letting + repaid) / WEEKS_PER_YEAR / (1 - min(0.9, (management + letting) / rent))) if rent else None,
+        "rate_step": RATE_STEP, "step_cents": needs(RATE_STEP) - needs(),
+        "tested_rate": rate + buffer, "tested_cents": needs(buffer),
         "rent_rise": {
             "since": since and since.isoformat(), "allowed_from": allowed and allowed.isoformat(),
             "notice_by": allowed and (allowed - timedelta(days=rule["notice_days"])).isoformat(),
-            "cap_rate": cap, "most_cents": None if cap is None else round(weekly * cap),
+            "cap_rate": cap, "most_cents": None if cap is None else int(weekly * cap),  # never above the limit
         },
     }
 

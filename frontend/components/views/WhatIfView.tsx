@@ -61,7 +61,7 @@ export default function WhatIfView({ analysis, inputs }: { analysis: Analysis; i
     return (
       <div className="space-y-4">
         <h1 id="view-heading" tabIndex={-1} className="headline">Nothing left to pay off</h1>
-        <p className="text-lg">{loan.paid_off ? "The loan has less than two years to go." : "This property has no loan."}</p>
+        <p className="text-lg">{loan.paid_off ? "The loan has a year or less to go." : "This property has no loan."}</p>
       </div>
     );
   }
