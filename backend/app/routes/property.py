@@ -70,7 +70,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
         settled=settled,
         rented_from=bought.first_rented_date or settled,
         as_of=request.as_of or date.today(),
-        rents=[{"weekly_cents": income.weekly_rent_cents, "actuals": income.actuals}, *(r.model_dump() for r in income.other_rents)],
+        rents=[{"weekly_cents": income.weekly_rent_cents, "actuals": income.actuals, "forecast": income.forecast}, *(r.model_dump() for r in income.other_rents)],
         rent_paid=income.paid,
         vacancy_weeks=income.vacancy_weeks,
         management_rate=income.management_rate,
@@ -126,7 +126,8 @@ def reconcile_statement(loan: Loan) -> dict:
                 "annual_rate": loan.annual_rate, "ignored_redraws": [], "ahead_cents": 0}
     said = loan.statement
     known_rates = sorted((c.date, c.rate) for c in loan.rate_changes if c.date and c.date <= said.opened)
-    result = reconcile(said.opening_cents, said.opened, known_rates[-1][1] if known_rates else loan.annual_rate, [r.model_dump() for r in said.rows])
+    result = reconcile(said.opening_cents, said.opened, known_rates[-1][1] if known_rates else loan.annual_rate,
+                       [r.model_dump() for r in said.rows], due_dates(loan.start_date, loan.term_months))
     # Ahead of the bank's minimum: what would be owed if only the required repayments had been made.
     changes = [c.model_dump() for c in loan.rate_changes]
     told = [{"date": r.date, "rate": r.rate} for r in said.rows if r.type == "rate_change"]

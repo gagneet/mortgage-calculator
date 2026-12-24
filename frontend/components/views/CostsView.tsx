@@ -5,7 +5,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Actuals, Analysis, AnalysisRequest } from "@/lib/api";
+import { looksOneOff, plannedCents } from "@/lib/actuals";
+import type { Actuals, Analysis, AnalysisRequest, Forecast } from "@/lib/api";
 import { lineLabel, type Column } from "@/lib/columns";
 import { download, toCsv } from "@/lib/export";
 import { dollars, monthName, taxYearName } from "@/lib/format";
@@ -129,14 +130,21 @@ export default function CostsView({ analysis, inputs, onChange, year, onYear }: 
 
   const line = inputs.cost_lines.find((each) => each.id === editing);
   const actuals = editing === "rent" ? inputs.income.actuals : line?.actuals;
+  const forecast = editing === "rent" ? inputs.income.forecast : line?.forecast;
+  const change = (part: { actuals?: Actuals; forecast?: Forecast }) =>
+    onChange(editing === "rent"
+      ? { ...inputs, income: { ...inputs.income, ...part } }
+      : { ...inputs, cost_lines: inputs.cost_lines.map((each) => (each.id === editing ? { ...each, ...part } : each)) });
   const setActual = (cents: number | null) => {
     const next: Actuals = { ...actuals };
     if (cents === null) delete next[year];
     else next[year] = cents;
-    onChange(editing === "rent"
-      ? { ...inputs, income: { ...inputs.income, actuals: next } }
-      : { ...inputs, cost_lines: inputs.cost_lines.map((each) => (each.id === editing ? { ...each, actuals: next } : each)) });
+    change({ actuals: next });
   };
+  const real = actuals?.[year];
+  const running = year >= now.tax_year;
+  const nextYear = rows.some((row) => row.tax_year === year + 1) && editing
+    ? Math.abs(monthTable(months, year + 1).lines.find((each) => each.id === editing)?.total ?? 0) : null;
 
   return (
     <div className="space-y-12">
@@ -150,7 +158,7 @@ export default function CostsView({ analysis, inputs, onChange, year, onYear }: 
       <section aria-labelledby="months-heading" className="space-y-6">
         <h2 id="months-heading">Income and costs by month</h2>
         <MonthsChart name={name} starts={starts} rent={rent.cents} out={out} />
-        <p className="max-w-[62ch] text-slate">Bills show in the month they fall due. Choose the name of a line to enter what {name} really came to. Later years then grow from it.</p>
+        <p className="max-w-[62ch] text-slate">Bills show in the month they fall due. Choose the name of a line to enter what {name} really came to. Later years then grow from it, unless you say it was a one-off.</p>
         {editing && actuals && (
           <div className="flex flex-wrap items-center gap-3 border-l-4 border-wattle bg-white px-4 py-3" role="group" aria-label={`Real amount for ${label(editing)}`}>
             <span>{label(editing)} in {name}</span>
@@ -158,6 +166,21 @@ export default function CostsView({ analysis, inputs, onChange, year, onYear }: 
               value={actuals[year] ?? Math.abs(lines.find((each) => each.id === editing)?.total ?? 0)} onChange={setActual} />
             {actuals[year] !== undefined && <button type="button" className="text-button" onClick={() => setActual(null)}>Go back to the estimate</button>}
             <button type="button" className="action" onClick={() => setEditing(null)}>Done</button>
+            {real !== undefined && (
+              <div className="w-full">
+                <CheckField label="Use the latest real amount for later years" checked={forecast !== "planned"} onChange={(on) => change({ forecast: on ? "actual" : "planned" })} />
+                {running && forecast !== "planned" && (
+                  <CheckField label={`Count ${name} even though it hasn't ended`} checked={forecast === "actual_unfinished"} onChange={(on) => change({ forecast: on ? "actual_unfinished" : "actual" })} />
+                )}
+                {nextYear !== null && <p role="status">{taxYearName(year + 1)} is then {dollars(nextYear)}.</p>}
+                {forecast !== "planned" && looksOneOff(real, plannedCents(inputs, editing, year)) && (
+                  <p className="mt-2">
+                    That&apos;s more than one and a half times the plan. Was this a one-off?{" "}
+                    <button type="button" className="text-button" onClick={() => change({ forecast: "planned" })}>Yes, keep my plan for later years</button>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
         <Grid caption={`Income and costs by month, ${name}`} file={`months-${year - 1}-${year}`} heads={starts.map((start) => monthName(start))} lines={[...named, ...missing]} net={net} sums onEdit={setEditing} />

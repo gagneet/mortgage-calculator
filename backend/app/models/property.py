@@ -14,6 +14,7 @@ from app.calculations.loan import due_dates, month_before, month_of
 Cents = Annotated[int, Field(ge=0, le=100_000_000_000)]  # up to $1 billion
 Rate = Annotated[float, Field(ge=0, lt=1, allow_inf_nan=False)]
 Growth = Annotated[float, Field(ge=-0.2, le=0.2, allow_inf_nan=False)]
+Forecast = Literal["actual", "planned", "actual_unfinished"]  # what later years follow: the latest whole year, the plan, or any latest year
 
 
 class Strict(BaseModel):
@@ -167,6 +168,7 @@ class Rent(Strict):
     label: str = Field("Rent", min_length=1, max_length=60)
     weekly_cents: Cents
     actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
+    forecast: Forecast = "actual"
 
 
 class Income(Strict):
@@ -174,6 +176,7 @@ class Income(Strict):
 
     weekly_rent_cents: Cents = 0
     actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
+    forecast: Forecast = "actual"
     other_rents: list[Rent] = Field(default_factory=list, max_length=10)
     paid: Literal["weekly", "fortnightly", "monthly"] = "monthly"
     letting_fee_weeks: float = Field(0, ge=0, le=12, allow_inf_nan=False, description="Weeks of rent for each new tenant")
@@ -204,6 +207,7 @@ class CostLine(Strict):
     growth_rate: Optional[Growth] = Field(None, description="Defaults to cost_growth_rate")
     grows_from_year: int = Field(2, ge=2, le=40, description="First year of ownership that costs more")
     actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the amount really paid")
+    forecast: Forecast = "actual"
 
 
 RESERVED_COSTS = {"management", "letting", "land_tax", "bank_fees"}  # worked out, not entered

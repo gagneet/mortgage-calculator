@@ -2,7 +2,9 @@
 // Layer: test
 // Data flow: test cases -> lib/*
 // Related: frontend/lib/scenarios.ts, frontend/lib/paste.ts, frontend/lib/export.ts, frontend/lib/savings.ts
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { looksOneOff, plannedCents } from "./actuals";
 import { fieldError, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
 import { addMonths, repaymentDate, taxYearOf } from "./dates";
@@ -70,6 +72,42 @@ describe("pasting", () => {
     const one = parseStatement("Transaction Date,Amount,Details\n2024-07-04,-2465.75,INTEREST\n2024-07-04,2997.76,PAYMENT\n2024-07-06,-2997.76,Payment dishonoured");
     expect(one.rows.map((r) => r.type)).toEqual(["interest", "repayment", "dishonour"]);
     expect(parseStatement("a,b\n1,2").problems[0]).toContain("headings");
+  });
+});
+
+const real = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/real_life.json", import.meta.url), "utf8"));
+
+describe("the bank's own file", () => {
+  const file = (...lines: string[]) => parseStatement(['"Transaction Date","Description","Amount","Balance"', ...lines].join("\n"));
+  it("reads rates in the text, drops balances that are all zero, and puts interest first", () => {
+    const { rows, notes, problems } = file('"05/07/2026","Repayment/payment","3200","0"', '"05/07/2026","Interest Charged","-2500","0"',
+      '"20/06/2026","We Confirm Changes to Your New Minimum Required Repayment Amount","0","0"',
+      '"15/06/2026","Change in Interest Rate on 13/06/26 to 6.250% Per Annum","0","0"');
+    expect(rows).toEqual([
+      { date: "2026-06-13", type: "rate_change", amount_cents: 0, rate: 0.0625, balance_cents: null },
+      { date: "2026-07-05", type: "interest", amount_cents: 250_000, rate: null, balance_cents: null },
+      { date: "2026-07-05", type: "repayment", amount_cents: 320_000, rate: null, balance_cents: null },
+    ]);
+    expect(problems).toEqual([]);
+    expect(notes).toEqual(["This file has no balances, so check the last one yourself.", "20/06/2026 We Confirm Changes to Your New Minimum Required Repayment Amount"]);
+  });
+  it("keeps real balances, even a last one of $0", () => {
+    const { rows, notes } = file('"05/07/2026","Repayment/payment","3200","0"', '"05/06/2026","Repayment/payment","3200","3200"');
+    expect(rows.map((r) => r.balance_cents)).toEqual([320_000, 0]);
+    expect(notes).toEqual([]);
+  });
+  it("reads a whole made-up file, newest first", () => {
+    const rows = real.request.loan.statement.rows.map((r: object) => ({ rate: null, balance_cents: null, ...r }));
+    expect(parseStatement(real.csv).rows).toEqual(rows);
+  });
+});
+
+describe("real amounts", () => {
+  it("spots an amount far over the plan", () => {
+    const planned = plannedCents(defaults, "strata", 2027);
+    expect(planned).toBe(400_000);
+    expect([looksOneOff(620_000, planned), looksOneOff(590_000, planned), looksOneOff(5, 0)]).toEqual([true, false, false]);
+    expect(plannedCents(defaults, "rent", 2027)).toBe(55_000 * 50);
   });
 });
 

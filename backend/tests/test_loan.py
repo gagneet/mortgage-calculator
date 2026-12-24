@@ -147,6 +147,17 @@ def check_statement():
     bounced = [*rows, {"date": rows[-1]["date"], "type": "dishonour", "amount_cents": rows[-1]["amount_cents"]}]
     assert reconcile(50_000_000, DRAWN, 0.06, bounced)["balance_cents"] == good["balance_cents"] + rows[-1]["amount_cents"]
 
+    # Listed on Sunday 5 July 2026, it still counts for Saturday the 4th. An extra payment counts from its own day.
+    sunday = date(2026, 7, 5)
+    listed = [{"date": sunday, "type": "interest", "amount_cents": 246_575}, {"date": sunday, "type": "repayment", "amount_cents": 320_000},
+              {"date": sunday, "type": "extra", "amount_cents": 100_000}]
+    months, late = known_months(50_000_000, date(2026, 6, 4), listed, due_dates(START, 360), 50_000_000)
+    assert months[25] == {"interest_cents": 246_575, "payment_cents": 320_000, "closing_cents": 49_926_575, "instalments": 1}
+    assert late == [{"date": sunday, "amount_cents": 100_000}]
+    assert reconcile(50_000_000, date(2026, 6, 4), 0.06, listed, due_dates(START, 360))["rows"][0]["difference_cents"] == 0
+    # A statement that opens on the day itself keeps the Sunday lines with that month too.
+    assert known_months(50_000_000, date(2026, 7, 4), listed, due_dates(START, 360), 50_000_000)[0][25] == {"closing_cents": 49_926_575}
+
     # $20,000 ahead at the last row, and missed repayments still clear the loan by the end of its term.
     loan = Loan(amount_cents=50_000_000, annual_rate=0.06, term_months=360, start_date=START, interest_basis="daily", statement={
         "opened": DRAWN, "opening_cents": 50_000_000, "rows": [*rows, {"date": date(2024, 12, 20), "type": "extra", "amount_cents": 2_000_000}]})

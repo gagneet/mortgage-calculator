@@ -96,8 +96,12 @@ class Ledger:
         }
 
 
-def with_actuals(planned: np.ndarray, actuals: Mapping[int, int], tax_years: np.ndarray) -> np.ndarray:
-    """Replace a tax year's planned total with the real one, and carry the difference on to later years."""
+def with_actuals(planned: np.ndarray, actuals: Mapping[int, int], tax_years: np.ndarray, *, forecast: str = "actual", now: int) -> np.ndarray:
+    """Replace a tax year's planned total with the real one, and carry the difference on to later years.
+
+    A year carries on only when it says something about the next one: twelve months owned, over by the tax year `now`,
+    and not $0. "actual_unfinished" also uses a year that hasn't ended, and "planned" never carries on.
+    """
     out = planned.copy()
     for year, amount in sorted(actuals.items()):
         here = tax_years == year
@@ -105,13 +109,14 @@ def with_actuals(planned: np.ndarray, actuals: Mapping[int, int], tax_years: np.
             continue
         before = int(out[here].sum())
         out[here] = spread_by(amount, out[here])
-        if before:
+        over = year < now or forecast == "actual_unfinished"
+        if before and amount and forecast != "planned" and over and int(here.sum()) == 12:
             later = tax_years > year
             out[later] = np.rint(out[later] * (amount / before)).astype(np.int64)
     return out
 
 
-def cost_months(line: Mapping, starts: Sequence[date], tax_years: np.ndarray, default_growth: float) -> np.ndarray:
+def cost_months(line: Mapping, starts: Sequence[date], tax_years: np.ndarray, default_growth: float, now: int) -> np.ndarray:
     """One cost line by month. `amount_cents` is a whole year's cost, paid `times_a_year` from `due_month`."""
     growth = default_growth if line.get("growth_rate") is None else line["growth_rate"]
     times = line.get("times_a_year", 12)
@@ -126,7 +131,7 @@ def cost_months(line: Mapping, starts: Sequence[date], tax_years: np.ndarray, de
         else:
             hits = [first + k for k in range(count) if starts[first + k].month in due]
             out[hits] = spread(round(yearly), times)[:len(hits)]
-    return with_actuals(out, line.get("actuals") or {}, tax_years)
+    return with_actuals(out, line.get("actuals") or {}, tax_years, forecast=line.get("forecast", "actual"), now=now)
 
 
 def rented_share(starts: Sequence[date], ends: Sequence[date], rented_from: date) -> np.ndarray:
@@ -139,7 +144,7 @@ def rented_share(starts: Sequence[date], ends: Sequence[date], rented_from: date
 
 def rent_months(
     rent: Mapping, starts: Sequence[date], ends: Sequence[date], tax_years: np.ndarray, *,
-    vacancy_weeks: float, growth_rate: float, paid: str, rented_from: date,
+    vacancy_weeks: float, growth_rate: float, paid: str, rented_from: date, now: int,
 ) -> np.ndarray:
     """One rent by month, after vacancies. Weekly and fortnightly rent lands on its payment dates."""
     count = len(starts)
@@ -157,7 +162,7 @@ def rent_months(
         # Payments before each edge; the difference is how many land in the month.
         so_far = np.maximum(0, -(-(edges - offset) // step))
         out = np.rint(np.diff(so_far) * yearly / 52 * (step // 7)).astype(np.int64)
-    return with_actuals(out, rent.get("actuals") or {}, tax_years)
+    return with_actuals(out, rent.get("actuals") or {}, tax_years, forecast=rent.get("forecast", "actual"), now=now)
 
 
 def interest_by_accrual(interest: np.ndarray, starts: Sequence[date], ends: Sequence[date], daily: bool) -> np.ndarray:

@@ -28,6 +28,7 @@ flowchart LR
         n_frontend_components_views_SellingView_tsx["SellingView.tsx<br/><small>the result of selling in any year</small>"]
         n_frontend_components_views_TaxView_tsx["TaxView.tsx<br/><small>what tax changes in each year</small>"]
         n_frontend_components_views_TrackView_tsx["TrackView.tsx<br/><small>the bank's statement against the plan</small>"]
+        n_frontend_lib_actuals_ts["actuals.ts<br/><small>what a real amount says about later years</small>"]
         n_frontend_lib_api_ts["api.ts<br/><small>types and requests for the analysis API</small>"]
         n_frontend_lib_columns_ts["columns.ts<br/><small>what each report column holds and how it is writte…</small>"]
         n_frontend_lib_dates_ts["dates.ts<br/><small>ISO dates without time zones</small>"]
@@ -88,7 +89,7 @@ flowchart LR
 
     %% ── Node style classes ───────────────────────────
     classDef frontendClass fill:#bbf7d0,stroke:#9ca3af,color:#14532d
-    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_CostInputs_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_LoanInputs_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_ReportTable_tsx,n_frontend_components_ScenarioBar_tsx,n_frontend_components_Table_tsx,n_frontend_components_TaxInputs_tsx,n_frontend_components_YearPicker_tsx,n_frontend_components_views_CompareView_tsx,n_frontend_components_views_CostsView_tsx,n_frontend_components_views_DepositPlan_tsx,n_frontend_components_views_LoanView_tsx,n_frontend_components_views_Overview_tsx,n_frontend_components_views_SellingView_tsx,n_frontend_components_views_TaxView_tsx,n_frontend_components_views_TrackView_tsx,n_frontend_lib_api_ts,n_frontend_lib_columns_ts,n_frontend_lib_dates_ts,n_frontend_lib_defaults_ts,n_frontend_lib_export_ts,n_frontend_lib_format_ts,n_frontend_lib_months_ts,n_frontend_lib_paste_ts,n_frontend_lib_savings_ts,n_frontend_lib_scenarios_ts frontendClass
+    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_CostInputs_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_LoanInputs_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_ReportTable_tsx,n_frontend_components_ScenarioBar_tsx,n_frontend_components_Table_tsx,n_frontend_components_TaxInputs_tsx,n_frontend_components_YearPicker_tsx,n_frontend_components_views_CompareView_tsx,n_frontend_components_views_CostsView_tsx,n_frontend_components_views_DepositPlan_tsx,n_frontend_components_views_LoanView_tsx,n_frontend_components_views_Overview_tsx,n_frontend_components_views_SellingView_tsx,n_frontend_components_views_TaxView_tsx,n_frontend_components_views_TrackView_tsx,n_frontend_lib_actuals_ts,n_frontend_lib_api_ts,n_frontend_lib_columns_ts,n_frontend_lib_dates_ts,n_frontend_lib_defaults_ts,n_frontend_lib_export_ts,n_frontend_lib_format_ts,n_frontend_lib_months_ts,n_frontend_lib_paste_ts,n_frontend_lib_savings_ts,n_frontend_lib_scenarios_ts frontendClass
     classDef routerClass fill:#bfdbfe,stroke:#9ca3af,color:#1e3a5f
     class n_backend_app_routes_property_py routerClass
     classDef domainClass fill:#e9d5ff,stroke:#9ca3af,color:#4c1d95

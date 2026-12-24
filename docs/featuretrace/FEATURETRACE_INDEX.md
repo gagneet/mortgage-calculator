@@ -5,7 +5,7 @@
 
 | Tag | Files | Layers | Toggles | Collections |
 |-----|-------|--------|---------|-------------|
-| `property-analysis` | 52 | domain, frontend, model, router, test | — | — |
+| `property-analysis` | 53 | domain, frontend, model, router, test | — | — |
 
 ## Layer Legend
 

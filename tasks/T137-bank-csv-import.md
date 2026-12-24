@@ -1,6 +1,6 @@
 # T137: CommBank's home loan CSV imports as a $0 balance
 
-Status: todo · Priority: P0 · Type: Bug · Area: `frontend/lib/paste.ts` `parseStatement`, `backend/app/calculations/tracker.py` `known_months`
+Status: done · Priority: P0 · Type: Bug · Area: `frontend/lib/paste.ts` `parseStatement`, `backend/app/calculations/tracker.py` `known_months`
 
 ## What's wrong
 Tested with a real CommBank home loan export:
@@ -20,12 +20,12 @@ Use this made-up file:
 "15/06/2026","Change in Interest Rate on 13/06/26 to 6.250% Per Annum","0","0"
 ```
 
-- [ ] Three rows: a `rate_change` on 2026-06-13 at 0.0625, then interest $2,500, then repayment $3,200.
-- [ ] `balance_cents` is null on every row, with the note "This file has no balances, so check the last one yourself".
-- [ ] A file with real balances still uses them, including a final $0 on a loan that was paid off.
-- [ ] With repayments due on the 4th, the 5 July rows count towards July.
-- [ ] "We Confirm Changes to Your New Minimum Required Repayment Amount" is listed as a note, not dropped silently.
-- [ ] A dishonoured payment and its replacement still cancel out.
+- [x] Three rows: a `rate_change` on 2026-06-13 at 0.0625, then interest $2,500, then repayment $3,200.
+- [x] `balance_cents` is null on every row, with the note "This file has no balances, so check the last one yourself".
+- [x] A file with real balances still uses them, including a final $0 on a loan that was paid off.
+- [x] With repayments due on the 4th, the 5 July rows count towards July.
+- [x] "We Confirm Changes to Your New Minimum Required Repayment Amount" is listed as a note, not dropped silently.
+- [x] A dishonoured payment and its replacement still cancel out.
 
 ## Implementation
 1. `parseStatement`: after reading, if every balance is 0 or blank, set them all to null and add a note.
@@ -36,3 +36,6 @@ Use this made-up file:
 
 ## Notes
 PDF statements from the same bank do show balances and use the due date, so typed-in rows and imported rows can differ by a day.
+
+## As built
+Only interest and repayments move back to the due date. Extra payments, redraws and dishonours count from their own day, because they change the interest from that day. `/reconcile` uses the same rule, so weekend rows aren't marked as wrong interest.

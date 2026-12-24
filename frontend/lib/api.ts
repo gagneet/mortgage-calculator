@@ -73,6 +73,9 @@ export interface Loan {
 /** Real amounts by the calendar year each tax year ends in. */
 export type Actuals = Record<string, number>;
 
+/** What later years follow: the latest whole year's real amount, the plan, or any latest real amount. */
+export type Forecast = "actual" | "planned" | "actual_unfinished";
+
 /** A named cost. The amount is for a whole year, however many bills it is paid in. */
 export interface CostLine {
   id: string;
@@ -83,6 +86,7 @@ export interface CostLine {
   growth_rate: number | null;
   grows_from_year: number;
   actuals: Actuals;
+  forecast: Forecast;
 }
 
 /** One line of a quantity surveyor's report. */
@@ -111,6 +115,7 @@ export interface AnalysisRequest {
   income: {
     weekly_rent_cents: number;
     actuals: Actuals;
+    forecast: Forecast;
     other_rents: { label: string; weekly_cents: number; actuals: Actuals }[];
     paid: "weekly" | "fortnightly" | "monthly";
     vacancy_weeks: number;

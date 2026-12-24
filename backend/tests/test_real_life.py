@@ -134,8 +134,8 @@ def owners_reports():
 if __name__ == "__main__":
     check_loan()
     check_totals()
-    pending("T137", weekend_dates)
-    pending("T136", zero_year)
+    weekend_dates()
+    zero_year()
     pending("T138", work_in_report)
     pending("T140", changing_levies)
     pending("T141", rent_by_date)

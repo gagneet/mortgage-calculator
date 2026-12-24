@@ -41,13 +41,15 @@ function Import({ onUse }: { onUse: (rows: StatementRow[]) => void }) {
           <p>
             {read.rows.length} rows found.{read.problems.length > 0 && ` Couldn't read ${read.problems.length}: ${read.problems.slice(0, 2).join("; ")}`}
           </p>
+          {read.notes?.slice(0, 5).map((note, i) => <p key={i} className="text-slate">{note}</p>)}
+          {(read.notes?.length ?? 0) > 5 && <p className="text-slate">And {read.notes!.length - 5} more lines with no amount.</p>}
           {read.rows.length > 0 && (
             <>
               <table className="my-2 text-sm">
                 <caption className="text-left">The first {Math.min(10, read.rows.length)}</caption>
                 <tbody>
                   {read.rows.slice(0, 10).map((row, i) => (
-                    <tr key={i}><td className="pr-4">{day(row.date)}</td><td className="pr-4">{TYPES[row.type]}</td><td className="text-right">{dollarsAndCents(row.amount_cents)}</td></tr>
+                    <tr key={i}><td className="pr-4">{day(row.date)}</td><td className="pr-4">{TYPES[row.type]}</td><td className="text-right">{row.rate === null ? dollarsAndCents(row.amount_cents) : percent(row.rate)}</td></tr>
                   ))}
                 </tbody>
               </table>

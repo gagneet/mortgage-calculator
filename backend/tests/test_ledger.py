@@ -119,7 +119,7 @@ def check_costs():
         {"id": "pest", "label": "Pest", "amount_cents": 30_000, "times_a_year": 1, "due_month": 3, "growth_rate": 0, "actuals": {2027: 50_000}},
         {"id": "pool", "label": "Pool", "amount_cents": 120_000, "grows_from_year": 5},
     ]
-    result = run(cost_lines=lines, income={"paid": "fortnightly", "vacancy_weeks": 0, "growth_rate": 0, "letting_fee_weeks": 1, "new_tenant_every_years": 2})
+    result = run(cost_lines=lines, income={"paid": "fortnightly", "vacancy_weeks": 0, "growth_rate": 0, "letting_fee_weeks": 1, "new_tenant_every_years": 2}, as_of="2027-08-01")
     months = result["months"]
     paid = [start[5:7] for start, cents in zip(months["start"], months["costs"]["strata_cents"]) if cents]
     assert set(paid) == {"08", "11", "02", "05"} and result["years"][0]["costs"]["strata_cents"] == 400_000
@@ -132,6 +132,24 @@ def check_costs():
     real = run(income={"actuals": {2025: 2_000_000}, "other_rents": [{"label": "Room", "weekly_cents": 10_000}]})
     assert real["tax_years"][1]["rent_cents"] == 2_000_000 + run(income={"weekly_rent_cents": 10_000})["tax_years"][1]["rent_cents"]
     assert "its own name" in refused(cost_lines=[lines[0], lines[0]]) and "its own name" in refused(cost_lines=[lines[0] | {"id": "management"}])
+
+
+def check_actuals():
+    """A real amount changes later years only when it says something about them."""
+    rent = {"weekly_rent_cents": 50_000, "vacancy_weeks": 0, "growth_rate": 0}
+    later = "2028-08-01"
+    got = [y["rent_cents"] for y in run(income=rent | {"actuals": {2025: 0}}, as_of=later)["tax_years"][:4]]
+    assert got == [216_667, 0, 2_600_000, 2_600_000], got
+
+    def water(as_of: str = later, **more) -> list[int]:
+        line = {"id": "water", "label": "Water", "amount_cents": 120_000, "growth_rate": 0, "actuals": {2025: 300_000}} | more
+        return [y["costs"]["water_cents"] for y in run(cost_lines=[line], as_of=as_of)["tax_years"][:4]]
+
+    assert water() == [10_000, 300_000, 300_000, 300_000]  # the default, as before
+    assert water(forecast="planned") == [10_000, 300_000, 120_000, 120_000]
+    assert water(actuals={2024: 90_000}) == [90_000, 120_000, 120_000, 120_000]  # one month of ownership
+    assert water(as_of="2025-05-01") == [10_000, 300_000, 120_000, 120_000]  # not over yet
+    assert water(as_of="2025-05-01", forecast="actual_unfinished") == [10_000, 300_000, 300_000, 300_000]
 
 
 def check_values():
@@ -214,6 +232,7 @@ if __name__ == "__main__":
     check_today()
     check_land_tax()
     check_costs()
+    check_actuals()
     check_values()
     check_buying()
     check_tax()

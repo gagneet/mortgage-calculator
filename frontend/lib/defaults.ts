@@ -16,7 +16,7 @@ export const USUAL_LABELS: Record<(typeof USUAL_COSTS)[number], string> = {
 
 /** A cost line with nothing entered yet. */
 export const costLine = (id: string, label: string, amount_cents = 0): CostLine => ({
-  id, label, amount_cents, times_a_year: 12, due_month: 7, growth_rate: null, grows_from_year: 2, actuals: {},
+  id, label, amount_cents, times_a_year: 12, due_month: 7, growth_rate: null, grows_from_year: 2, actuals: {}, forecast: "actual",
 });
 
 /** The typical yearly amount of a usual cost for a dwelling type. Undefined for a cost the user added. */
@@ -59,7 +59,7 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       { ...newLoan(46_000_000, addMonths(now, 1)), fees_cents: 18_400, bank_fee_monthly_cents: 1_000 },
     ],
     income: {
-      weekly_rent_cents: 55_000, actuals: {}, other_rents: [], paid: "monthly", vacancy_weeks: 2, management_rate: 0.07,
+      weekly_rent_cents: 55_000, actuals: {}, forecast: "actual", other_rents: [], paid: "monthly", vacancy_weeks: 2, management_rate: 0.07,
       letting_fee_weeks: 0, new_tenant_every_years: 2, growth_rate: 0.03,
     },
     cost_lines: USUAL_COSTS.map((id) => costLine(id, USUAL_LABELS[id], typicalCost(options, "apartment", id))),

@@ -194,12 +194,14 @@ def analyse(
     parts = [_loan_part(loan, ends, settled) for loan in loans]
     tax_years = np.array([tax_year(day) for day in starts])
     loan_years = np.arange(term) // 12 + 1
+    this_tax_year = tax_year(as_of)
 
     rent = sum((
-        rent_months(each, starts, ends, tax_years, vacancy_weeks=vacancy_weeks, growth_rate=rent_growth_rate, paid=rent_paid, rented_from=rented_from)
+        rent_months(each, starts, ends, tax_years, vacancy_weeks=vacancy_weeks, growth_rate=rent_growth_rate, paid=rent_paid,
+                    rented_from=rented_from, now=this_tax_year)
         for each in rents
     ), np.zeros(term, dtype=np.int64))
-    costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate) for line in cost_lines}
+    costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate, this_tax_year) for line in cost_lines}
     management, land_tax, letting = (np.zeros(term, dtype=np.int64) for _ in range(3))
     for first in range(0, term, 12):
         year = slice(first, first + 12)

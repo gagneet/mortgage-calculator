@@ -9,7 +9,7 @@
 
 | Aspect | Detail |
 |--------|--------|
-| Files in chain | 52 |
+| Files in chain | 53 |
 
 ---
 
@@ -248,7 +248,18 @@
 
 ---
 
-**Step 22** — `frontend/lib/api.ts`
+**Step 22** — `frontend/lib/actuals.ts`
+
+> what a real amount says about later years
+
+**Data flow:** a cost line or rent -&gt; plannedCents(), looksOneOff() -&gt; CostsView
+
+**Related files:**
+- `frontend/components/views/CostsView.tsx, backend/app/calculations/ledger.py`
+
+---
+
+**Step 23** — `frontend/lib/api.ts`
 
 > types and requests for the analysis API
 
@@ -259,7 +270,7 @@
 
 ---
 
-**Step 23** — `frontend/lib/columns.ts`
+**Step 24** — `frontend/lib/columns.ts`
 
 > what each report column holds and how it is written
 
@@ -270,7 +281,7 @@
 
 ---
 
-**Step 24** — `frontend/lib/dates.ts`
+**Step 25** — `frontend/lib/dates.ts`
 
 > ISO dates without time zones
 
@@ -281,7 +292,7 @@
 
 ---
 
-**Step 25** — `frontend/lib/defaults.ts`
+**Step 26** — `frontend/lib/defaults.ts`
 
 > the inputs a new property starts with
 
@@ -292,7 +303,7 @@
 
 ---
 
-**Step 26** — `frontend/lib/export.ts`
+**Step 27** — `frontend/lib/export.ts`
 
 > reports as CSV files
 
@@ -303,7 +314,7 @@
 
 ---
 
-**Step 27** — `frontend/lib/format.ts`
+**Step 28** — `frontend/lib/format.ts`
 
 > the only place that turns cents into dollars
 
@@ -314,7 +325,7 @@
 
 ---
 
-**Step 28** — `frontend/lib/months.ts`
+**Step 29** — `frontend/lib/months.ts`
 
 > cut the monthly ledger into rows and tax years
 
@@ -325,7 +336,7 @@
 
 ---
 
-**Step 29** — `frontend/lib/paste.ts`
+**Step 30** — `frontend/lib/paste.ts`
 
 > read amounts, dates and tables pasted from a spreadsheet or bank
 
@@ -336,7 +347,7 @@
 
 ---
 
-**Step 30** — `frontend/lib/savings.ts`
+**Step 31** — `frontend/lib/savings.ts`
 
 > whether the deposit is ready by settlement
 
@@ -347,7 +358,7 @@
 
 ---
 
-**Step 31** — `frontend/lib/scenarios.ts`
+**Step 32** — `frontend/lib/scenarios.ts`
 
 > save, open and share properties in this browser
 
@@ -360,7 +371,7 @@
 
 ### 🔌 Router Layer
 
-**Step 32** — `backend/app/routes/property.py`
+**Step 33** — `backend/app/routes/property.py`
 
 > the options, analyse, reconcile, export and compare endpoints
 
@@ -373,7 +384,7 @@
 
 ### 🏛 Domain Layer
 
-**Step 33** — `backend/app/calculations/export.py`
+**Step 34** — `backend/app/calculations/export.py`
 
 > the analysis as an Excel file
 
@@ -384,7 +395,7 @@
 
 ---
 
-**Step 34** — `backend/app/calculations/ledger.py`
+**Step 35** — `backend/app/calculations/ledger.py`
 
 > one row a month, behind every report
 
@@ -395,7 +406,7 @@
 
 ---
 
-**Step 35** — `backend/app/calculations/loan.py`
+**Step 36** — `backend/app/calculations/loan.py`
 
 > loan repayments, interest and payoff date
 
@@ -406,7 +417,7 @@
 
 ---
 
-**Step 36** — `backend/app/calculations/property.py`
+**Step 37** — `backend/app/calculations/property.py`
 
 > holding costs by dwelling and state, and the yearly projection
 
@@ -417,7 +428,7 @@
 
 ---
 
-**Step 37** — `backend/app/calculations/reference.py`
+**Step 38** — `backend/app/calculations/reference.py`
 
 > cash rate and inflation history with their sources
 
@@ -428,7 +439,7 @@
 
 ---
 
-**Step 38** — `backend/app/calculations/refinance.py`
+**Step 39** — `backend/app/calculations/refinance.py`
 
 > compare the current loan with other offers
 
@@ -439,7 +450,7 @@
 
 ---
 
-**Step 39** — `backend/app/calculations/returns.py`
+**Step 40** — `backend/app/calculations/returns.py`
 
 > cash to buy, tax each year, and the result of selling in any year
 
@@ -450,7 +461,7 @@
 
 ---
 
-**Step 40** — `backend/app/calculations/tax.py`
+**Step 41** — `backend/app/calculations/tax.py`
 
 > stamp duty, income tax and capital gains tax rules
 
@@ -461,7 +472,7 @@
 
 ---
 
-**Step 41** — `backend/app/calculations/tracker.py`
+**Step 42** — `backend/app/calculations/tracker.py`
 
 > check bank statement rows and project from the real balance
 
@@ -472,7 +483,7 @@
 
 ---
 
-**Step 42** — `backend/app/calculations/value.py`
+**Step 43** — `backend/app/calculations/value.py`
 
 > what the property is worth on any day
 
@@ -485,7 +496,7 @@
 
 ### 📐 Model Layer
 
-**Step 43** — `backend/app/models/property.py`
+**Step 44** — `backend/app/models/property.py`
 
 > request validation, in cents
 
@@ -498,7 +509,7 @@
 
 ### 🧪 Test Layer
 
-**Step 44** — `backend/tests/bench.py`
+**Step 45** — `backend/tests/bench.py`
 
 > how long one analysis takes
 
@@ -509,7 +520,7 @@
 
 ---
 
-**Step 45** — `backend/tests/test_engine.py`
+**Step 46** — `backend/tests/test_engine.py`
 
 > engine, land tax and API checks
 
@@ -520,7 +531,7 @@
 
 ---
 
-**Step 46** — `backend/tests/test_ledger.py`
+**Step 47** — `backend/tests/test_ledger.py`
 
 > the monthly ledger, dates, costs, values, owners and depreciation reports
 
@@ -531,7 +542,7 @@
 
 ---
 
-**Step 47** — `backend/tests/test_loan.py`
+**Step 48** — `backend/tests/test_loan.py`
 
 > loan options: held repayments, lump sums, daily interest, offset and statements
 
@@ -542,7 +553,7 @@
 
 ---
 
-**Step 48** — `backend/tests/test_parity.py`
+**Step 49** — `backend/tests/test_parity.py`
 
 > the yearly report against a whole workbook
 
@@ -553,7 +564,7 @@
 
 ---
 
-**Step 49** — `backend/tests/test_real_life.py`
+**Step 50** — `backend/tests/test_real_life.py`
 
 > a made-up property with the awkward parts of a real one
 
@@ -564,7 +575,7 @@
 
 ---
 
-**Step 50** — `backend/tests/test_reports.py`
+**Step 51** — `backend/tests/test_reports.py`
 
 > loan comparison, Excel export and reference data checks
 
@@ -575,7 +586,7 @@
 
 ---
 
-**Step 51** — `backend/tests/test_tax.py`
+**Step 52** — `backend/tests/test_tax.py`
 
 > stamp duty, income tax, capital gains and return checks
 
@@ -586,7 +597,7 @@
 
 ---
 
-**Step 52** — `frontend/lib/lib.test.ts`
+**Step 53** — `frontend/lib/lib.test.ts`
 
 > checks for saving, pasting, exporting and the savings plan
 
