@@ -1,0 +1,61 @@
+# @featuretrace:property-analysis — loan comparison, Excel export and reference data checks
+# Layer: test
+# Data flow: test cases -> compare_loans(), export_workbook(), options()
+# Related: backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py
+"""Comparison, export and reference data checks. Run from backend/: python -m tests.test_reports"""
+from datetime import date
+from io import BytesIO
+
+from openpyxl import load_workbook
+
+from app.calculations.loan import amortise, summarise
+from app.models.property import AnalysisRequest, CompareRequest
+from app.routes.property import compare_loans, export_workbook, options
+
+
+def check_compare():
+    """Switching pays off when the saving passes its cost, and a longer term is never a saving."""
+    asked = {"balance_cents": 50_000_000, "months_left": 300, "current": {"name": "Now", "annual_rate": 0.065}, "offers": [
+        {"name": "Cheaper", "annual_rate": 0.06, "upfront_cents": 30_000, "yearly_cents": 12_000, "cashback_cents": 100_000},
+        {"name": "Longer", "annual_rate": 0.065, "term_months": 360},
+        {"name": "Fixed", "annual_rate": 0.055, "fixed_months": 24, "revert_rate": 0.07}], "switching": {"discharge_cents": 35_000, "break_cents": 200_000}}
+    now, cheaper, longer, fixed = compare_loans(CompareRequest(**asked))
+    assert now["once_cents"] == 0 and now["pays_for_itself_month"] is None and cheaper["once_cents"] == 165_000
+    interest = summarise(amortise(50_000_000, 0.06, 300, date.today()))["total_interest_cents"]
+    assert abs(cheaper["cost_full_cents"] - (interest + 12_000 * 25 + 165_000)) <= 1
+    # About $208 a month of interest less $10 of fees, against $1,650.
+    assert cheaper["pays_for_itself_month"] == 9 and cheaper["saved_full_cents"] == now["cost_full_cents"] - cheaper["cost_full_cents"]
+    assert longer["monthly_cents"] < now["monthly_cents"] and longer["cost_full_cents"] > now["cost_full_cents"]
+    assert longer["longer_term"] and longer["pays_for_itself_month"] is None
+    assert fixed["highest_payment_cents"] > fixed["monthly_cents"] and cheaper["fortnightly_cents"] == round(cheaper["monthly_cents"] * 12 / 26)
+
+
+def check_export():
+    """Five sheets of real numbers, with text that looks like a formula made safe."""
+    request = AnalysisRequest(
+        property={"dwelling": "unit", "state": "NSW", "price_cents": 50_000_000}, loan={"amount_cents": 40_000_000, "annual_rate": 0.06, "term_months": 24},
+        income={"weekly_rent_cents": 50_000}, cost_lines=[{"id": "x", "label": "=HYPERLINK(1)", "amount_cents": 12_345}])
+    book = load_workbook(BytesIO(export_workbook(request).body))
+    assert book.sheetnames == ["Inputs", "Yearly", "Tax", "Selling", "Repayments"]
+    inputs = {row[0]: row[1] for row in book["Inputs"].iter_rows(values_only=True)}
+    assert inputs["Property: price"] == 500_000 and "'=HYPERLINK(1)" in inputs.values()
+    assert book["Repayments"].max_row == 25 and all(cell.data_type != "f" for page in book for row in page.iter_rows() for cell in row)
+    assert min(row[0] for row in book["Yearly"].iter_rows(min_row=2, min_col=9, max_col=9, values_only=True)) < 0
+
+
+def check_reference():
+    """The history is in order, and somebody has checked it in the last 13 months."""
+    data = options()["reference"]
+    days = [row["date"] for row in data["cash_rate"]["rows"]]
+    assert days == sorted(set(days)) and all(0 <= row["rate"] < 0.2 for row in data["cash_rate"]["rows"])
+    assert [a["years"] for a in data["inflation"]["averages"]] == [10, 20, 30] and all(0.01 < a["rate"] < 0.06 for a in data["inflation"]["averages"])
+    for part in ("cash_rate", "inflation"):
+        age = (date.today() - date.fromisoformat(data[part]["checked"])).days
+        assert age <= 395, f"{part} was last checked {age} days ago: update backend/app/data from its source"
+
+
+if __name__ == "__main__":
+    check_compare()
+    check_export()
+    check_reference()
+    print("report checks passed")

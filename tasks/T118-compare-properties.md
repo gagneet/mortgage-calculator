@@ -1,15 +1,15 @@
 # T118: Compare properties and deposits side by side
 
-Status: todo · Priority: P2 · Type: Missing · Area: `frontend/app`, uses the existing `/analyse`
+Status: done · Priority: P2 · Type: Missing · Area: `frontend/app`, uses the existing `/analyse`
 
 ## What's wrong
 One property at a time. Buyers compare several, and the same one at different deposits, such as 20% principal and interest against 12% interest-only.
 
 ## Acceptance tests (write first)
-- [ ] Pick two to four saved scenarios and see cash to buy, weekly cost before and after tax, yields, and profit at one chosen year.
-- [ ] "Duplicate and change the deposit" in one step.
-- [ ] Differences from the first column are shown.
-- [ ] Works at 375 px wide.
+- [x] Pick two to four saved scenarios and see cash to buy, weekly cost before and after tax, yields, and profit at one chosen year.
+- [x] "Duplicate and change the deposit" in one step.
+- [x] Differences from the first column are shown.
+- [x] Works at 375 px wide.
 
 ## Implementation
 1. No new calculation. `Promise.all` of `/analyse` for each chosen scenario. Four take about 70 ms of server time.

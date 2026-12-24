@@ -1,16 +1,16 @@
 # T115: Offset account
 
-Status: todo · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `backend/app/calculations/returns.py`
+Status: done · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `backend/app/calculations/returns.py`
 
 ## What's wrong
 No offset balance, although the previous app had one. An offset also differs from paying extra for an investor: the money stays available, and the deductible debt isn't reduced.
 
 ## Acceptance tests (write first)
-- [ ] `loan.offset_cents` with an optional monthly deposit.
-- [ ] Reference loan, constant $20,000 offset: 330 months, total interest $489,152.77 (within $5).
-- [ ] Interest never goes below zero when the offset is larger than the loan.
-- [ ] Offset money is counted as the owner's cash, not as a cost, in the sale result.
-- [ ] A redraw used for private spending is flagged as making part of the interest non-deductible.
+- [x] `loan.offset_cents` with an optional monthly deposit.
+- [x] Reference loan, constant $20,000 offset: 330 months, total interest $489,152.77 (within $5).
+- [x] Interest never goes below zero when the offset is larger than the loan.
+- [x] Offset money is counted as the owner's cash, not as a cost, in the sale result.
+- [x] A redraw used for private spending is flagged as making part of the interest non-deductible.
 
 ## Implementation
 1. `Loan.offset_cents` and `offset_monthly_cents`. The engine has a constant offset; add the monthly deposit as `offset += offset_monthly_cents` after each repayment.

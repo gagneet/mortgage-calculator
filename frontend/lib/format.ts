@@ -1,7 +1,7 @@
 // @featuretrace:property-analysis — the only place that turns cents into dollars
 // Layer: frontend
 // Data flow: API cents -> dollars(), dollarsAndCents() -> page
-// Related: frontend/components/Results.tsx, frontend/components/RentLedger.tsx
+// Related: frontend/components/ReportTable.tsx, frontend/components/RentLedger.tsx
 // The API speaks integer cents. Dollars exist only here and in the text boxes.
 const whole = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
 const exact = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" });

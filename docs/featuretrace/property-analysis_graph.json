@@ -1,8 +1,38 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 19,
+  "node_count": 51,
   "nodes": [
+    {
+      "file": "backend/app/calculations/export.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "the analysis as an Excel file",
+      "data_flow": "POST /api/property/export -> workbook() -> .xlsx bytes",
+      "related": [
+        "backend/app/routes/property.py, backend/tests/test_reports.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/ledger.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "one row a month, behind every report",
+      "data_flow": "analyse() -> Ledger -> total_by() -> years, tax_years, months",
+      "related": [
+        "backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
     {
       "file": "backend/app/calculations/loan.py",
       "tag": "property-analysis",
@@ -10,7 +40,7 @@
       "description": "loan repayments, interest and payoff date",
       "data_flow": "analyse() -> amortise() -> summarise()",
       "related": [
-        "backend/app/calculations/property.py, backend/tests/test_engine.py"
+        "backend/app/calculations/property.py, backend/app/calculations/tracker.py, backend/tests/test_loan.py"
       ],
       "toggle": null,
       "collections": [],
@@ -23,9 +53,39 @@
       "tag": "property-analysis",
       "layer": "domain",
       "description": "holding costs by dwelling and state, and the yearly projection",
-      "data_flow": "POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents()",
+      "data_flow": "POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents() -> Ledger",
       "related": [
-        "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py"
+        "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/reference.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "cash rate and inflation history with their sources",
+      "data_flow": "backend/app/data/*.json -> reference_data() -> GET /api/property/options",
+      "related": [
+        "backend/app/routes/property.py, backend/tests/test_reports.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/refinance.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "compare the current loan with other offers",
+      "data_flow": "POST /api/property/compare-loans -> compare() -> amortise()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_reports.py"
       ],
       "toggle": null,
       "collections": [],
@@ -38,7 +98,7 @@
       "tag": "property-analysis",
       "layer": "domain",
       "description": "cash to buy, tax each year, and the result of selling in any year",
-      "data_flow": "analyse_property() -> after_tax() -> total_tax(), gain_tax()",
+      "data_flow": "analyse_property() -> after_tax() -> person(), total_tax(), gain_tax()",
       "related": [
         "backend/app/calculations/tax.py, backend/app/calculations/property.py, backend/tests/test_tax.py"
       ],
@@ -56,6 +116,36 @@
       "data_flow": "after_tax() -> total_tax(), gain_tax(); analyse_property() -> stamp_duty_cents()",
       "related": [
         "backend/app/calculations/returns.py, backend/tests/test_tax.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/tracker.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "check bank statement rows and project from the real balance",
+      "data_flow": "POST /api/property/reconcile -> reconcile(); analyse() -> known_months() -> amortise()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_loan.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/app/calculations/value.py",
+      "tag": "property-analysis",
+      "layer": "domain",
+      "description": "what the property is worth on any day",
+      "data_flow": "analyse(), after_tax() -> value_path() -> value on a day",
+      "related": [
+        "backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py"
       ],
       "toggle": null,
       "collections": [],
@@ -82,10 +172,25 @@
       "file": "backend/app/routes/property.py",
       "tag": "property-analysis",
       "layer": "router",
-      "description": "GET /api/property/options and POST /api/property/analyse",
-      "data_flow": "page -> analyse_property() -> analyse(), after_tax()",
+      "description": "the options, analyse, reconcile, export and compare endpoints",
+      "data_flow": "page -> analyse_property() -> value_path(), analyse(), after_tax()",
       "related": [
         "backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/bench.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "how long one analysis takes",
+      "data_flow": "analyse_property() -> timings",
+      "related": [
+        "docs/decisions/engine-language.md"
       ],
       "toggle": null,
       "collections": [],
@@ -101,6 +206,66 @@
       "data_flow": "test cases -> analyse_property(), amortise(), land_tax_cents()",
       "related": [
         "backend/app/calculations/loan.py, backend/app/calculations/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_ledger.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "the monthly ledger, dates, costs, values, owners and depreciation reports",
+      "data_flow": "test cases -> analyse_property(), value_path(), spread()",
+      "related": [
+        "backend/app/calculations/ledger.py, backend/app/calculations/value.py, backend/app/calculations/returns.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_loan.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "loan options: held repayments, lump sums, daily interest, offset and statements",
+      "data_flow": "test cases -> amortise(), reconcile(), known_months()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/calculations/tracker.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_parity.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "the yearly report against a whole workbook",
+      "data_flow": "parity fixture -> analyse_property() -> tax_years",
+      "related": [
+        "backend/app/calculations/ledger.py, backend/app/calculations/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_reports.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "loan comparison, Excel export and reference data checks",
+      "data_flow": "test cases -> compare_loans(), export_workbook(), options()",
+      "related": [
+        "backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py"
       ],
       "toggle": null,
       "collections": [],
@@ -127,10 +292,10 @@
       "file": "frontend/app/page.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "the page: inputs, recalculation and results",
-      "data_flow": "InputPanel -> analyse() -> Results",
+      "description": "the page: saved properties, inputs, recalculation and views",
+      "data_flow": "InputPanel -> analyse() -> views; every edit -> scenarios.save()",
       "related": [
-        "frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts"
+        "frontend/components/InputPanel.tsx, frontend/components/views/Overview.tsx, frontend/lib/api.ts, frontend/lib/scenarios.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -142,10 +307,25 @@
       "file": "frontend/components/Charts.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "charts over the loan term",
-      "data_flow": "Analysis.years -> Charts -> page",
+      "description": "every chart",
+      "data_flow": "Analysis.tax_years, Analysis.months -> charts -> views",
       "related": [
-        "frontend/components/Results.tsx, frontend/lib/format.ts"
+        "frontend/components/views/Overview.tsx, frontend/lib/format.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/CostInputs.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "rent, named costs and land tax",
+      "data_flow": "form fields -> onChange() -> income, cost_lines, land_tax",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/lib/defaults.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -172,10 +352,10 @@
       "file": "frontend/components/Fields.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "the slider, text box and dropdown controls",
-      "data_flow": "typed dollars or percent -> onChange() -> cents or percent",
+      "description": "the text box, slider, dropdown, date and editable table controls",
+      "data_flow": "typed dollars, percent or date -> onChange() -> cents, percent or ISO date",
       "related": [
-        "frontend/components/InputPanel.tsx"
+        "frontend/components/InputPanel.tsx, frontend/lib/paste.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -190,7 +370,22 @@
       "description": "every input for an analysis",
       "data_flow": "form fields -> onChange() -> AnalysisRequest",
       "related": [
-        "frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts"
+        "frontend/app/page.tsx, frontend/components/LoanInputs.tsx, frontend/components/CostInputs.tsx, frontend/components/TaxInputs.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/LoanInputs.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the loan's inputs, for one part of it",
+      "data_flow": "form fields -> onChange() -> AnalysisRequest.loans",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/components/Fields.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -203,9 +398,9 @@
       "tag": "property-analysis",
       "layer": "frontend",
       "description": "what the weekly rent covers and where it runs out",
-      "data_flow": "Analysis.years[0] -> RentLedger -> page",
+      "data_flow": "one Analysis.years row -> RentLedger -> Overview",
       "related": [
-        "frontend/components/Results.tsx, frontend/lib/format.ts"
+        "frontend/components/views/Overview.tsx, frontend/lib/format.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -214,13 +409,13 @@
       "line_no": 1
     },
     {
-      "file": "frontend/components/Results.tsx",
+      "file": "frontend/components/ReportTable.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "the results side of the page",
-      "data_flow": "Analysis -> Results -> page",
+      "description": "the report table: column groups, open rows, totals, phone layout and CSV",
+      "data_flow": "Column[], rows -> ReportTable -> views",
       "related": [
-        "frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx"
+        "frontend/lib/columns.ts, frontend/lib/export.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -229,13 +424,13 @@
       "line_no": 1
     },
     {
-      "file": "frontend/components/Returns.tsx",
+      "file": "frontend/components/ScenarioBar.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "cash to buy, tax each year, and the result of selling",
-      "data_flow": "Analysis.upfront, Analysis.tax_years -> Returns -> page",
+      "description": "name, save, open, export and import properties",
+      "data_flow": "ScenarioBar -> page -> scenarios.save()",
       "related": [
-        "frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py"
+        "frontend/lib/scenarios.ts, frontend/app/page.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -247,10 +442,160 @@
       "file": "frontend/components/Table.tsx",
       "tag": "property-analysis",
       "layer": "frontend",
-      "description": "the figure, table and signed amount used across the results",
-      "data_flow": "cents -> signed(), Figure, DataTable -> page",
+      "description": "the figure, simple lines and signed amount used across the results",
+      "data_flow": "cents -> signed(), Figure, Lines -> views",
       "related": [
-        "frontend/components/Results.tsx, frontend/components/Returns.tsx"
+        "frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/TaxInputs.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "owners, income and depreciation",
+      "data_flow": "form fields or a pasted report -> onChange() -> AnalysisRequest.tax",
+      "related": [
+        "frontend/components/InputPanel.tsx, frontend/lib/paste.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/YearPicker.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "choose a year, with previous and next",
+      "data_flow": "YearPicker -> onChange() -> Overview, CostsView, TaxView, SellingView",
+      "related": [
+        "frontend/app/page.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/CompareView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "compare saved properties, loans, and plan the deposit",
+      "data_flow": "Scenario[] -> analyse() -> Properties; offers -> compareLoans() -> Loans",
+      "related": [
+        "frontend/components/views/DepositPlan.tsx, backend/app/calculations/refinance.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/CostsView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "one year's income and costs by month, and all years side by side",
+      "data_flow": "Analysis.months -> monthTable() -> CostsView; real amounts -> onChange()",
+      "related": [
+        "frontend/lib/months.ts, frontend/components/Charts.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/DepositPlan.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "savings against what is due before settlement",
+      "data_flow": "savings and payments -> savingsPlan() -> DepositPlan",
+      "related": [
+        "frontend/lib/savings.ts, frontend/components/views/CompareView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/LoanView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the loan as planned and as paid",
+      "data_flow": "Analysis.loan, Analysis.months -> LoanView -> page",
+      "related": [
+        "frontend/lib/columns.ts, frontend/components/Charts.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/Overview.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what it costs, the cash to buy, and every year",
+      "data_flow": "Analysis -> Overview -> page",
+      "related": [
+        "frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/SellingView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the result of selling in any year",
+      "data_flow": "Analysis.tax_years[].sale -> SellingView -> page",
+      "related": [
+        "frontend/lib/columns.ts, backend/app/calculations/returns.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/TaxView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what tax changes in each year",
+      "data_flow": "Analysis.tax_years -> TaxView -> page",
+      "related": [
+        "frontend/lib/columns.ts, backend/app/calculations/returns.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/views/TrackView.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the bank's statement against the plan",
+      "data_flow": "statement rows -> reconcile() -> TrackView; rows -> onChange() -> AnalysisRequest.loans",
+      "related": [
+        "backend/app/calculations/tracker.py, frontend/lib/paste.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -263,9 +608,69 @@
       "tag": "property-analysis",
       "layer": "frontend",
       "description": "types and requests for the analysis API",
-      "data_flow": "page -> analyse() -> POST /api/property/analyse",
+      "data_flow": "page -> analyse(), reconcile(), compareLoans() -> POST /api/property/*",
       "related": [
         "frontend/app/page.tsx, backend/app/routes/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/columns.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "what each report column holds and how it is written",
+      "data_flow": "TaxYear[], MonthRow[] -> Column[] -> ReportTable, toCsv()",
+      "related": [
+        "frontend/components/ReportTable.tsx, frontend/lib/export.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/dates.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "ISO dates without time zones",
+      "data_flow": "ISO date -> addMonths(), repaymentMonth() -> inputs and tables",
+      "related": [
+        "frontend/lib/defaults.ts, frontend/components/LoanInputs.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/defaults.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "the inputs a new property starts with",
+      "data_flow": "GET /api/property/options -> startingInputs() -> page, scenarios",
+      "related": [
+        "frontend/app/page.tsx, frontend/lib/scenarios.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/export.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "reports as CSV files",
+      "data_flow": "Column[], rows -> toCsv() -> download()",
+      "related": [
+        "frontend/lib/columns.ts, frontend/components/ReportTable.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -280,7 +685,82 @@
       "description": "the only place that turns cents into dollars",
       "data_flow": "API cents -> dollars(), dollarsAndCents() -> page",
       "related": [
-        "frontend/components/Results.tsx, frontend/components/RentLedger.tsx"
+        "frontend/components/ReportTable.tsx, frontend/components/RentLedger.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/lib.test.ts",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "checks for saving, pasting, exporting and the savings plan",
+      "data_flow": "test cases -> lib/*",
+      "related": [
+        "frontend/lib/scenarios.ts, frontend/lib/paste.ts, frontend/lib/export.ts, frontend/lib/savings.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/months.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "cut the monthly ledger into rows and tax years",
+      "data_flow": "Analysis.months -> rowsOf(), monthTable() -> LoanView, CostsView",
+      "related": [
+        "backend/app/calculations/ledger.py, frontend/components/views/CostsView.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/paste.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "read amounts, dates and tables pasted from a spreadsheet or bank",
+      "data_flow": "pasted text or CSV -> parseStatement(), parseDepreciation() -> preview",
+      "related": [
+        "frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/savings.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "whether the deposit is ready by settlement",
+      "data_flow": "savings and payments -> savingsPlan() -> DepositPlan",
+      "related": [
+        "frontend/components/views/DepositPlan.tsx"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/lib/scenarios.ts",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "save, open and share properties in this browser",
+      "data_flow": "page -> save() -> localStorage; file -> parse() -> page",
+      "related": [
+        "frontend/app/page.tsx, frontend/components/ScenarioBar.tsx"
       ],
       "toggle": null,
       "collections": [],
@@ -291,14 +771,38 @@
   ],
   "edges": [
     {
+      "from": "backend/app/calculations/export.py",
+      "to": "backend/app/routes/property.py, backend/tests/test_reports.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/ledger.py",
+      "to": "backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "backend/app/calculations/loan.py",
-      "to": "backend/app/calculations/property.py, backend/tests/test_engine.py",
+      "to": "backend/app/calculations/property.py, backend/app/calculations/tracker.py, backend/tests/test_loan.py",
       "type": "related",
       "label": ""
     },
     {
       "from": "backend/app/calculations/property.py",
-      "to": "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py",
+      "to": "backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/reference.py",
+      "to": "backend/app/routes/property.py, backend/tests/test_reports.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/refinance.py",
+      "to": "backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_reports.py",
       "type": "related",
       "label": ""
     },
@@ -315,6 +819,18 @@
       "label": ""
     },
     {
+      "from": "backend/app/calculations/tracker.py",
+      "to": "backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_loan.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/app/calculations/value.py",
+      "to": "backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "backend/app/models/property.py",
       "to": "backend/app/routes/property.py",
       "type": "related",
@@ -327,8 +843,38 @@
       "label": ""
     },
     {
+      "from": "backend/tests/bench.py",
+      "to": "docs/decisions/engine-language.md",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "backend/tests/test_engine.py",
       "to": "backend/app/calculations/loan.py, backend/app/calculations/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_ledger.py",
+      "to": "backend/app/calculations/ledger.py, backend/app/calculations/value.py, backend/app/calculations/returns.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_loan.py",
+      "to": "backend/app/calculations/loan.py, backend/app/calculations/tracker.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_parity.py",
+      "to": "backend/app/calculations/ledger.py, backend/app/calculations/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_reports.py",
+      "to": "backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py",
       "type": "related",
       "label": ""
     },
@@ -340,13 +886,19 @@
     },
     {
       "from": "frontend/app/page.tsx",
-      "to": "frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts",
+      "to": "frontend/components/InputPanel.tsx, frontend/components/views/Overview.tsx, frontend/lib/api.ts, frontend/lib/scenarios.ts",
       "type": "related",
       "label": ""
     },
     {
       "from": "frontend/components/Charts.tsx",
-      "to": "frontend/components/Results.tsx, frontend/lib/format.ts",
+      "to": "frontend/components/views/Overview.tsx, frontend/lib/format.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/CostInputs.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/lib/defaults.ts",
       "type": "related",
       "label": ""
     },
@@ -358,37 +910,103 @@
     },
     {
       "from": "frontend/components/Fields.tsx",
-      "to": "frontend/components/InputPanel.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/lib/paste.ts",
       "type": "related",
       "label": ""
     },
     {
       "from": "frontend/components/InputPanel.tsx",
-      "to": "frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts",
+      "to": "frontend/app/page.tsx, frontend/components/LoanInputs.tsx, frontend/components/CostInputs.tsx, frontend/components/TaxInputs.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/LoanInputs.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/components/Fields.tsx",
       "type": "related",
       "label": ""
     },
     {
       "from": "frontend/components/RentLedger.tsx",
-      "to": "frontend/components/Results.tsx, frontend/lib/format.ts",
+      "to": "frontend/components/views/Overview.tsx, frontend/lib/format.ts",
       "type": "related",
       "label": ""
     },
     {
-      "from": "frontend/components/Results.tsx",
-      "to": "frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx",
+      "from": "frontend/components/ReportTable.tsx",
+      "to": "frontend/lib/columns.ts, frontend/lib/export.ts",
       "type": "related",
       "label": ""
     },
     {
-      "from": "frontend/components/Returns.tsx",
-      "to": "frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py",
+      "from": "frontend/components/ScenarioBar.tsx",
+      "to": "frontend/lib/scenarios.ts, frontend/app/page.tsx",
       "type": "related",
       "label": ""
     },
     {
       "from": "frontend/components/Table.tsx",
-      "to": "frontend/components/Results.tsx, frontend/components/Returns.tsx",
+      "to": "frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/TaxInputs.tsx",
+      "to": "frontend/components/InputPanel.tsx, frontend/lib/paste.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/YearPicker.tsx",
+      "to": "frontend/app/page.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/CompareView.tsx",
+      "to": "frontend/components/views/DepositPlan.tsx, backend/app/calculations/refinance.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/CostsView.tsx",
+      "to": "frontend/lib/months.ts, frontend/components/Charts.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/DepositPlan.tsx",
+      "to": "frontend/lib/savings.ts, frontend/components/views/CompareView.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/LoanView.tsx",
+      "to": "frontend/lib/columns.ts, frontend/components/Charts.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/Overview.tsx",
+      "to": "frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/SellingView.tsx",
+      "to": "frontend/lib/columns.ts, backend/app/calculations/returns.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/TaxView.tsx",
+      "to": "frontend/lib/columns.ts, backend/app/calculations/returns.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/views/TrackView.tsx",
+      "to": "backend/app/calculations/tracker.py, frontend/lib/paste.ts",
       "type": "related",
       "label": ""
     },
@@ -399,8 +1017,62 @@
       "label": ""
     },
     {
+      "from": "frontend/lib/columns.ts",
+      "to": "frontend/components/ReportTable.tsx, frontend/lib/export.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/dates.ts",
+      "to": "frontend/lib/defaults.ts, frontend/components/LoanInputs.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/defaults.ts",
+      "to": "frontend/app/page.tsx, frontend/lib/scenarios.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/export.ts",
+      "to": "frontend/lib/columns.ts, frontend/components/ReportTable.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
       "from": "frontend/lib/format.ts",
-      "to": "frontend/components/Results.tsx, frontend/components/RentLedger.tsx",
+      "to": "frontend/components/ReportTable.tsx, frontend/components/RentLedger.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/lib.test.ts",
+      "to": "frontend/lib/scenarios.ts, frontend/lib/paste.ts, frontend/lib/export.ts, frontend/lib/savings.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/months.ts",
+      "to": "backend/app/calculations/ledger.py, frontend/components/views/CostsView.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/paste.ts",
+      "to": "frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/savings.ts",
+      "to": "frontend/components/views/DepositPlan.tsx",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/lib/scenarios.ts",
+      "to": "frontend/app/page.tsx, frontend/components/ScenarioBar.tsx",
       "type": "related",
       "label": ""
     }

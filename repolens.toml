@@ -23,6 +23,9 @@ python_roots = ["backend/app"]
 # Public by design; the reason says what makes that safe.
 [scan.security.public_routes]
 '^/api/property/analyse$' = "Pure calculation: it validates the body, stores nothing and reads no user data."
+'^/api/property/reconcile$' = "Pure calculation: it checks the statement rows in the body and stores nothing."
+'^/api/property/export$' = "Pure calculation: it returns the body's analysis as a file and stores nothing."
+'^/api/property/compare-loans$' = "Pure calculation: it compares the loans in the body and stores nothing."
 
 [docs]
 python_roots = ["backend"]

@@ -7,30 +7,56 @@
 flowchart LR
 
     subgraph n_frontend["🖥 Frontend"]
-        n_frontend_app_page_tsx["page.tsx<br/><small>the page: inputs, recalculation and results</small>"]
-        n_frontend_components_Charts_tsx["Charts.tsx<br/><small>charts over the loan term</small>"]
+        n_frontend_app_page_tsx["page.tsx<br/><small>the page: saved properties, inputs, recalculation …</small>"]
+        n_frontend_components_Charts_tsx["Charts.tsx<br/><small>every chart</small>"]
+        n_frontend_components_CostInputs_tsx["CostInputs.tsx<br/><small>rent, named costs and land tax</small>"]
         n_frontend_components_DwellingPicker_tsx["DwellingPicker.tsx<br/><small>choose the dwelling type</small>"]
-        n_frontend_components_Fields_tsx["Fields.tsx<br/><small>the slider, text box and dropdown controls</small>"]
+        n_frontend_components_Fields_tsx["Fields.tsx<br/><small>the text box, slider, dropdown, date and editable …</small>"]
         n_frontend_components_InputPanel_tsx["InputPanel.tsx<br/><small>every input for an analysis</small>"]
+        n_frontend_components_LoanInputs_tsx["LoanInputs.tsx<br/><small>the loan's inputs, for one part of it</small>"]
         n_frontend_components_RentLedger_tsx["RentLedger.tsx<br/><small>what the weekly rent covers and where it runs out</small>"]
-        n_frontend_components_Results_tsx["Results.tsx<br/><small>the results side of the page</small>"]
-        n_frontend_components_Returns_tsx["Returns.tsx<br/><small>cash to buy, tax each year, and the result of sell…</small>"]
-        n_frontend_components_Table_tsx["Table.tsx<br/><small>the figure, table and signed amount used across th…</small>"]
+        n_frontend_components_ReportTable_tsx["ReportTable.tsx<br/><small>the report table: column groups, open rows, totals…</small>"]
+        n_frontend_components_ScenarioBar_tsx["ScenarioBar.tsx<br/><small>name, save, open, export and import properties</small>"]
+        n_frontend_components_Table_tsx["Table.tsx<br/><small>the figure, simple lines and signed amount used ac…</small>"]
+        n_frontend_components_TaxInputs_tsx["TaxInputs.tsx<br/><small>owners, income and depreciation</small>"]
+        n_frontend_components_YearPicker_tsx["YearPicker.tsx<br/><small>choose a year, with previous and next</small>"]
+        n_frontend_components_views_CompareView_tsx["CompareView.tsx<br/><small>compare saved properties, loans, and plan the depo…</small>"]
+        n_frontend_components_views_CostsView_tsx["CostsView.tsx<br/><small>one year's income and costs by month, and all year…</small>"]
+        n_frontend_components_views_DepositPlan_tsx["DepositPlan.tsx<br/><small>savings against what is due before settlement</small>"]
+        n_frontend_components_views_LoanView_tsx["LoanView.tsx<br/><small>the loan as planned and as paid</small>"]
+        n_frontend_components_views_Overview_tsx["Overview.tsx<br/><small>what it costs, the cash to buy, and every year</small>"]
+        n_frontend_components_views_SellingView_tsx["SellingView.tsx<br/><small>the result of selling in any year</small>"]
+        n_frontend_components_views_TaxView_tsx["TaxView.tsx<br/><small>what tax changes in each year</small>"]
+        n_frontend_components_views_TrackView_tsx["TrackView.tsx<br/><small>the bank's statement against the plan</small>"]
         n_frontend_lib_api_ts["api.ts<br/><small>types and requests for the analysis API</small>"]
+        n_frontend_lib_columns_ts["columns.ts<br/><small>what each report column holds and how it is writte…</small>"]
+        n_frontend_lib_dates_ts["dates.ts<br/><small>ISO dates without time zones</small>"]
+        n_frontend_lib_defaults_ts["defaults.ts<br/><small>the inputs a new property starts with</small>"]
+        n_frontend_lib_export_ts["export.ts<br/><small>reports as CSV files</small>"]
         n_frontend_lib_format_ts["format.ts<br/><small>the only place that turns cents into dollars</small>"]
+        n_frontend_lib_months_ts["months.ts<br/><small>cut the monthly ledger into rows and tax years</small>"]
+        n_frontend_lib_paste_ts["paste.ts<br/><small>read amounts, dates and tables pasted from a sprea…</small>"]
+        n_frontend_lib_savings_ts["savings.ts<br/><small>whether the deposit is ready by settlement</small>"]
+        n_frontend_lib_scenarios_ts["scenarios.ts<br/><small>save, open and share properties in this browser</small>"]
     end
     style n_frontend fill:#bbf7d0,color:#14532d
 
     subgraph n_router["🔌 Router"]
-        n_backend_app_routes_property_py["property.py<br/><small>GET /api/property/options and POST /api/property/a…</small>"]
+        n_backend_app_routes_property_py["property.py<br/><small>the options, analyse, reconcile, export and compar…</small>"]
     end
     style n_router fill:#bfdbfe,color:#1e3a5f
 
     subgraph n_domain["🏛 Domain"]
+        n_backend_app_calculations_export_py{{"export.py<br/><small>the analysis as an Excel file</small>"}}
+        n_backend_app_calculations_ledger_py{{"ledger.py<br/><small>one row a month, behind every report</small>"}}
         n_backend_app_calculations_loan_py{{"loan.py<br/><small>loan repayments, interest and payoff date</small>"}}
         n_backend_app_calculations_property_py{{"property.py<br/><small>holding costs by dwelling and state, and the yearl…</small>"}}
+        n_backend_app_calculations_reference_py{{"reference.py<br/><small>cash rate and inflation history with their sources</small>"}}
+        n_backend_app_calculations_refinance_py{{"refinance.py<br/><small>compare the current loan with other offers</small>"}}
         n_backend_app_calculations_returns_py{{"returns.py<br/><small>cash to buy, tax each year, and the result of sell…</small>"}}
         n_backend_app_calculations_tax_py{{"tax.py<br/><small>stamp duty, income tax and capital gains tax rules</small>"}}
+        n_backend_app_calculations_tracker_py{{"tracker.py<br/><small>check bank statement rows and project from the rea…</small>"}}
+        n_backend_app_calculations_value_py{{"value.py<br/><small>what the property is worth on any day</small>"}}
     end
     style n_domain fill:#e9d5ff,color:#4c1d95
 
@@ -40,8 +66,14 @@ flowchart LR
     style n_model fill:#a5f3fc,color:#164e63
 
     subgraph n_test["🧪 Test"]
+        n_backend_tests_bench_py["bench.py<br/><small>how long one analysis takes</small>"]
         n_backend_tests_test_engine_py["test_engine.py<br/><small>engine, land tax and API checks</small>"]
+        n_backend_tests_test_ledger_py["test_ledger.py<br/><small>the monthly ledger, dates, costs, values, owners a…</small>"]
+        n_backend_tests_test_loan_py["test_loan.py<br/><small>loan options: held repayments, lump sums, daily in…</small>"]
+        n_backend_tests_test_parity_py["test_parity.py<br/><small>the yearly report against a whole workbook</small>"]
+        n_backend_tests_test_reports_py["test_reports.py<br/><small>loan comparison, Excel export and reference data c…</small>"]
         n_backend_tests_test_tax_py["test_tax.py<br/><small>stamp duty, income tax, capital gains and return c…</small>"]
+        n_frontend_lib_lib_test_ts["lib.test.ts<br/><small>checks for saving, pasting, exporting and the savi…</small>"]
     end
     style n_test fill:#e5e7eb,color:#374151
 
@@ -50,17 +82,18 @@ flowchart LR
     %% ── Related (weak) edges ─────────────────────────
     n_backend_app_models_property_py -.- n_backend_app_routes_property_py
     n_frontend_components_DwellingPicker_tsx -.- n_frontend_components_InputPanel_tsx
-    n_frontend_components_Fields_tsx -.- n_frontend_components_InputPanel_tsx
+    n_frontend_components_YearPicker_tsx -.- n_frontend_app_page_tsx
+    n_frontend_lib_savings_ts -.- n_frontend_components_views_DepositPlan_tsx
 
     %% ── Node style classes ───────────────────────────
     classDef frontendClass fill:#bbf7d0,stroke:#9ca3af,color:#14532d
-    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_Results_tsx,n_frontend_components_Returns_tsx,n_frontend_components_Table_tsx,n_frontend_lib_api_ts,n_frontend_lib_format_ts frontendClass
+    class n_frontend_app_page_tsx,n_frontend_components_Charts_tsx,n_frontend_components_CostInputs_tsx,n_frontend_components_DwellingPicker_tsx,n_frontend_components_Fields_tsx,n_frontend_components_InputPanel_tsx,n_frontend_components_LoanInputs_tsx,n_frontend_components_RentLedger_tsx,n_frontend_components_ReportTable_tsx,n_frontend_components_ScenarioBar_tsx,n_frontend_components_Table_tsx,n_frontend_components_TaxInputs_tsx,n_frontend_components_YearPicker_tsx,n_frontend_components_views_CompareView_tsx,n_frontend_components_views_CostsView_tsx,n_frontend_components_views_DepositPlan_tsx,n_frontend_components_views_LoanView_tsx,n_frontend_components_views_Overview_tsx,n_frontend_components_views_SellingView_tsx,n_frontend_components_views_TaxView_tsx,n_frontend_components_views_TrackView_tsx,n_frontend_lib_api_ts,n_frontend_lib_columns_ts,n_frontend_lib_dates_ts,n_frontend_lib_defaults_ts,n_frontend_lib_export_ts,n_frontend_lib_format_ts,n_frontend_lib_months_ts,n_frontend_lib_paste_ts,n_frontend_lib_savings_ts,n_frontend_lib_scenarios_ts frontendClass
     classDef routerClass fill:#bfdbfe,stroke:#9ca3af,color:#1e3a5f
     class n_backend_app_routes_property_py routerClass
     classDef domainClass fill:#e9d5ff,stroke:#9ca3af,color:#4c1d95
-    class n_backend_app_calculations_loan_py,n_backend_app_calculations_property_py,n_backend_app_calculations_returns_py,n_backend_app_calculations_tax_py domainClass
+    class n_backend_app_calculations_export_py,n_backend_app_calculations_ledger_py,n_backend_app_calculations_loan_py,n_backend_app_calculations_property_py,n_backend_app_calculations_reference_py,n_backend_app_calculations_refinance_py,n_backend_app_calculations_returns_py,n_backend_app_calculations_tax_py,n_backend_app_calculations_tracker_py,n_backend_app_calculations_value_py domainClass
     classDef modelClass fill:#a5f3fc,stroke:#9ca3af,color:#164e63
     class n_backend_app_models_property_py modelClass
     classDef testClass fill:#e5e7eb,stroke:#9ca3af,color:#374151
-    class n_backend_tests_test_engine_py,n_backend_tests_test_tax_py testClass
+    class n_backend_tests_bench_py,n_backend_tests_test_engine_py,n_backend_tests_test_ledger_py,n_backend_tests_test_loan_py,n_backend_tests_test_parity_py,n_backend_tests_test_reports_py,n_backend_tests_test_tax_py,n_frontend_lib_lib_test_ts testClass
 ```

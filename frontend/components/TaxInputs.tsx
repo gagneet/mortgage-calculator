@@ -1,0 +1,126 @@
+// @featuretrace:property-analysis — owners, income and depreciation
+// Layer: frontend
+// Data flow: form fields or a pasted report -> onChange() -> AnalysisRequest.tax
+// Related: frontend/components/InputPanel.tsx, frontend/lib/paste.ts
+"use client";
+
+import { useState } from "react";
+import type { AnalysisRequest, DepreciationYear } from "@/lib/api";
+import { dollars, taxYearName } from "@/lib/format";
+import { parseDepreciation } from "@/lib/paste";
+import { EditableTable, NumberBox, NumberField, SelectField } from "./Fields";
+
+type Tax = AnalysisRequest["tax"];
+interface Props {
+  tax: Tax;
+  newBuild: boolean;
+  onChange: (change: Partial<Tax>) => void;
+}
+
+/** The last owner's share is whatever the others leave. */
+function withLastShare(owners: Tax["owners"]): Tax["owners"] {
+  const others = owners.slice(0, -1).reduce((sum, owner) => sum + owner.share, 0);
+  return owners.map((owner, i) => (i === owners.length - 1 ? { ...owner, share: Math.max(0.0001, Math.round((1 - others) * 1e4) / 1e4) } : owner));
+}
+
+function Owners({ tax, onChange }: Omit<Props, "newBuild">) {
+  const { owners } = tax;
+  const set = (next: Tax["owners"]) => onChange({ owners: next.length > 1 ? withLastShare(next) : [], other_income_cents: next[0]?.other_income_cents ?? tax.other_income_cents });
+  const spent = (index: number) => owners.slice(0, -1).reduce((sum, owner, i) => sum + (i === index ? 0 : owner.share), 0);
+  return (
+    <>
+      <SelectField label="Who owns it" value={owners.length ? "more" : "me"} options={[{ value: "me", label: "Just me" }, { value: "more", label: "More than one person" }]}
+        onChange={(who) => set(who === "me" ? [] : [{ share: 0.5, other_income_cents: tax.other_income_cents }, { share: 0.5, other_income_cents: 0 }])} />
+      {owners.length ? (
+        <>
+          <EditableTable caption="Owners" head={["Share", "Other taxable income"]} rows={owners} max={4}
+            cells={(owner, index) => [
+              index === owners.length - 1
+                ? <span key="s" className="px-2.5">{Math.round(owner.share * 1e4) / 100}%</span>
+                : <NumberBox key="s" label="Share" className="w-20" suffix="%" min={0.01} limit={Math.round((0.9999 - spent(index)) * 1e4) / 100} value={Math.round(owner.share * 1e4) / 100}
+                    onChange={(share) => set(owners.map((o, i) => (i === index ? { ...o, share: share / 100 } : o)))} />,
+              <NumberBox key="i" label="Other taxable income" className="w-36" cents limit={100_000_000} value={owner.other_income_cents}
+                onChange={(other_income_cents) => set(owners.map((o, i) => (i === index ? { ...o, other_income_cents } : o)))} />,
+            ]}
+            onRemove={(index) => set(owners.filter((_, i) => i !== index))}
+            addLabel="Add an owner"
+            onAdd={() => set([...owners.map((o) => ({ ...o, share: Math.floor(o.share * 0.75 * 1e4) / 1e4 })), { share: 0.25, other_income_cents: 0 }])} />
+          <p className="hint">Each owner is taxed on their legal share. Land tax still uses the scale for one person.</p>
+        </>
+      ) : (
+        <NumberField label="Your other taxable income" cents value={tax.other_income_cents} onChange={(other_income_cents) => onChange({ other_income_cents })} max={100_000_000}
+          hint="A year, before this property. It sets your tax rate." />
+      )}
+    </>
+  );
+}
+
+function Report({ schedule, diminishing, onChange }: { schedule: DepreciationYear[]; diminishing: boolean; onChange: (rows: DepreciationYear[]) => void }) {
+  const [text, setText] = useState("");
+  const read = parseDepreciation(text);
+  const total = (name: "diminishing_cents" | "prime_cents") => dollars(schedule.reduce((sum, row) => sum + row[name], 0));
+  const set = (index: number, change: Partial<DepreciationYear>) => onChange(schedule.map((row, i) => (i === index ? { ...row, ...change } : row)));
+  return (
+    <div className="space-y-3">
+      <label className="block text-[0.9375rem]">
+        Paste from your report
+        <textarea className="field-box mt-1 block w-full font-mono text-sm" rows={3} value={text} onChange={(event) => setText(event.target.value)}
+          placeholder={"2024-25\t7,000\t6,000\t5,000"} />
+      </label>
+      <p className="hint">One line a year: the year, diminishing value, prime cost and, if you have it, the building part.</p>
+      {text.trim() && (
+        <div className="hint" role="status">
+          {read.rows.length} {read.rows.length === 1 ? "year" : "years"} found
+          {read.rows.length > 0 && `, ${taxYearName(read.rows[0].tax_year)} to ${taxYearName(read.rows[read.rows.length - 1].tax_year)}, ${dollars(read.rows.reduce((sum, r) => sum + r.diminishing_cents, 0))} by diminishing value`}
+          .{read.problems.length > 0 && ` Couldn't read: ${read.problems.slice(0, 3).join("; ")}.`}
+          {read.rows.length > 0 && (
+            <button type="button" className="text-button block" onClick={() => { onChange(read.rows); setText(""); }}>Use these years</button>
+          )}
+        </div>
+      )}
+      <EditableTable caption="Claims from the report" head={["Year", "Diminishing", "Prime cost"]} rows={schedule} max={60}
+        cells={(row, index) => [
+          <span key="y" className="whitespace-nowrap">{taxYearName(row.tax_year)}</span>,
+          <NumberBox key="d" label="Diminishing value claim" className="w-24" cents limit={10_000_000} value={row.diminishing_cents} onChange={(cents) => set(index, { diminishing_cents: cents })} />,
+          <NumberBox key="p" label="Prime cost claim" className="w-24" cents limit={10_000_000} value={row.prime_cents} onChange={(cents) => set(index, { prime_cents: cents })} />,
+        ]}
+        onRemove={(index) => onChange(schedule.filter((_, i) => i !== index))} />
+      {schedule.length > 0 && (
+        <p className="hint">
+          Totals: {total("diminishing_cents")} diminishing, {total("prime_cents")} prime cost. Check them against your report. The {diminishing ? "diminishing value" : "prime cost"} column
+          is used for every year. {schedule.some((row) => row.building_cents === null) && "With no building part, the whole claim is treated as building, which comes off your cost base when you sell. "}
+          Leave out of Furnishings anything the report already covers.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Owners, their income, and depreciation from an estimate or a surveyor's report. */
+export default function TaxInputs({ tax, newBuild, onChange }: Props) {
+  const [wanted, setWanted] = useState(tax.schedule.length > 0);
+  const report = wanted || tax.schedule.length > 0;
+  return (
+    <>
+      <Owners tax={tax} onChange={onChange} />
+      <SelectField label="Depreciation" value={report ? "report" : "estimate"} options={[{ value: "estimate", label: "Estimate" }, { value: "report", label: "From my report" }]}
+        onChange={(kind) => { setWanted(kind === "report"); if (kind === "estimate") onChange({ schedule: [] }); }} />
+      {report ? (
+        <Report schedule={tax.schedule} diminishing={tax.diminishing} onChange={(schedule) => onChange({ schedule })} />
+      ) : (
+        <>
+          <NumberField label="Original building cost" cents value={tax.construction_cost_cents} onChange={(construction_cost_cents) => onChange({ construction_cost_cents })} max={100_000_000}
+            hint="From a quantity surveyor's report. You claim 2.5% a year until the building is 40 years old." />
+          <NumberField label="Building age" value={tax.building_age_years} onChange={(building_age_years) => onChange({ building_age_years })} max={200} decimals={0} suffix="yrs" />
+          {newBuild && (
+            <NumberField label="New fixtures in the price" cents value={tax.fixtures_cents} onChange={(fixtures_cents) => onChange({ fixtures_cents })} max={10_000_000}
+              hint="Carpet, blinds, oven, air conditioning. Established homes can't claim these." />
+          )}
+        </>
+      )}
+      <SelectField label="Depreciation method" value={tax.diminishing ? "diminishing" : "prime"} options={[{ value: "diminishing", label: "Diminishing value" }, { value: "prime", label: "Prime cost" }]}
+        onChange={(method) => onChange({ diminishing: method === "diminishing" })} hint="Diminishing value claims more in the early years. You can't change method part-way." />
+      <NumberField label="Average life of fixtures and furnishings" value={tax.asset_life_years} onChange={(asset_life_years) => onChange({ asset_life_years })} min={1} max={40} suffix="yrs" />
+    </>
+  );
+}

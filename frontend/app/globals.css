@@ -81,13 +81,124 @@
   .field-box[data-invalid] {
     outline: 2px solid #ff9c8c;
   }
+  .hint {
+    color: var(--color-slate);
+    font-size: 0.875rem;
+  }
+  aside .hint {
+    color: var(--color-mist);
+  }
+  .icon-button {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .action {
+    min-height: 2.5rem;
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--color-slate);
+    border-radius: 4px;
+    background: white;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .action[aria-pressed="true"],
+  .action[aria-current] {
+    background: var(--color-ocean);
+    color: white;
+  }
+  .action:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  input[type="file"]::file-selector-button {
+    min-height: 2.5rem;
+    margin-right: 0.75rem;
+    padding: 0.25rem 0.875rem;
+    border: 1px solid var(--color-slate);
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+  }
+  .sticky-cell {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-line);
+  }
+  thead .sticky-cell {
+    z-index: 3;
+  }
+  aside .text-button {
+    color: var(--color-wattle);
+  }
   .text-button {
     min-height: 1.75rem;
-    color: var(--color-wattle);
+    color: var(--color-ocean);
     font-size: 0.9375rem;
     text-decoration: underline;
     text-underline-offset: 3px;
     cursor: pointer;
+  }
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+  .field-box,
+  .text-button,
+  .icon-button,
+  .action,
+  summary {
+    min-height: 2.75rem;
+  }
+  .icon-button {
+    min-width: 2.75rem;
+  }
+  input[type="range"] {
+    height: 2.75rem;
+  }
+}
+
+@media print {
+  * {
+    print-color-adjust: exact;
+  }
+  html,
+  body,
+  .sticky-cell,
+  thead {
+    background: white !important;
+  }
+  aside,
+  nav,
+  .no-print,
+  input[type="range"] {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tr,
+  figure {
+    break-inside: avoid;
+  }
+  .scroller {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .sticky-cell,
+  thead {
+    position: static !important;
+  }
+  details::details-content {
+    content-visibility: visible;
+    block-size: auto;
   }
 }
 

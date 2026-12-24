@@ -9,7 +9,7 @@
 
 | Aspect | Detail |
 |--------|--------|
-| Files in chain | 19 |
+| Files in chain | 51 |
 
 ---
 
@@ -19,27 +19,38 @@
 
 **Step 1** — `frontend/app/page.tsx`
 
-> the page: inputs, recalculation and results
+> the page: saved properties, inputs, recalculation and views
 
-**Data flow:** InputPanel -&gt; analyse() -&gt; Results
+**Data flow:** InputPanel -&gt; analyse() -&gt; views; every edit -&gt; scenarios.save()
 
 **Related files:**
-- `frontend/components/InputPanel.tsx, frontend/components/Results.tsx, frontend/lib/api.ts`
+- `frontend/components/InputPanel.tsx, frontend/components/views/Overview.tsx, frontend/lib/api.ts, frontend/lib/scenarios.ts`
 
 ---
 
 **Step 2** — `frontend/components/Charts.tsx`
 
-> charts over the loan term
+> every chart
 
-**Data flow:** Analysis.years -&gt; Charts -&gt; page
+**Data flow:** Analysis.tax_years, Analysis.months -&gt; charts -&gt; views
 
 **Related files:**
-- `frontend/components/Results.tsx, frontend/lib/format.ts`
+- `frontend/components/views/Overview.tsx, frontend/lib/format.ts`
 
 ---
 
-**Step 3** — `frontend/components/DwellingPicker.tsx`
+**Step 3** — `frontend/components/CostInputs.tsx`
+
+> rent, named costs and land tax
+
+**Data flow:** form fields -&gt; onChange() -&gt; income, cost_lines, land_tax
+
+**Related files:**
+- `frontend/components/InputPanel.tsx, frontend/lib/defaults.ts`
+
+---
+
+**Step 4** — `frontend/components/DwellingPicker.tsx`
 
 > choose the dwelling type
 
@@ -50,101 +61,310 @@
 
 ---
 
-**Step 4** — `frontend/components/Fields.tsx`
+**Step 5** — `frontend/components/Fields.tsx`
 
-> the slider, text box and dropdown controls
+> the text box, slider, dropdown, date and editable table controls
 
-**Data flow:** typed dollars or percent -&gt; onChange() -&gt; cents or percent
+**Data flow:** typed dollars, percent or date -&gt; onChange() -&gt; cents, percent or ISO date
 
 **Related files:**
-- `frontend/components/InputPanel.tsx`
+- `frontend/components/InputPanel.tsx, frontend/lib/paste.ts`
 
 ---
 
-**Step 5** — `frontend/components/InputPanel.tsx`
+**Step 6** — `frontend/components/InputPanel.tsx`
 
 > every input for an analysis
 
 **Data flow:** form fields -&gt; onChange() -&gt; AnalysisRequest
 
 **Related files:**
-- `frontend/app/page.tsx, frontend/components/Fields.tsx, frontend/components/DwellingPicker.tsx, frontend/lib/api.ts`
+- `frontend/app/page.tsx, frontend/components/LoanInputs.tsx, frontend/components/CostInputs.tsx, frontend/components/TaxInputs.tsx`
 
 ---
 
-**Step 6** — `frontend/components/RentLedger.tsx`
+**Step 7** — `frontend/components/LoanInputs.tsx`
+
+> the loan's inputs, for one part of it
+
+**Data flow:** form fields -&gt; onChange() -&gt; AnalysisRequest.loans
+
+**Related files:**
+- `frontend/components/InputPanel.tsx, frontend/components/Fields.tsx`
+
+---
+
+**Step 8** — `frontend/components/RentLedger.tsx`
 
 > what the weekly rent covers and where it runs out
 
-**Data flow:** Analysis.years[0] -&gt; RentLedger -&gt; page
+**Data flow:** one Analysis.years row -&gt; RentLedger -&gt; Overview
 
 **Related files:**
-- `frontend/components/Results.tsx, frontend/lib/format.ts`
+- `frontend/components/views/Overview.tsx, frontend/lib/format.ts`
 
 ---
 
-**Step 7** — `frontend/components/Results.tsx`
+**Step 9** — `frontend/components/ReportTable.tsx`
 
-> the results side of the page
+> the report table: column groups, open rows, totals, phone layout and CSV
 
-**Data flow:** Analysis -&gt; Results -&gt; page
+**Data flow:** Column[], rows -&gt; ReportTable -&gt; views
 
 **Related files:**
-- `frontend/app/page.tsx, frontend/components/RentLedger.tsx, frontend/components/Charts.tsx`
+- `frontend/lib/columns.ts, frontend/lib/export.ts`
 
 ---
 
-**Step 8** — `frontend/components/Returns.tsx`
+**Step 10** — `frontend/components/ScenarioBar.tsx`
 
-> cash to buy, tax each year, and the result of selling
+> name, save, open, export and import properties
 
-**Data flow:** Analysis.upfront, Analysis.tax_years -&gt; Returns -&gt; page
+**Data flow:** ScenarioBar -&gt; page -&gt; scenarios.save()
 
 **Related files:**
-- `frontend/components/Results.tsx, frontend/components/Table.tsx, backend/app/calculations/returns.py`
+- `frontend/lib/scenarios.ts, frontend/app/page.tsx`
 
 ---
 
-**Step 9** — `frontend/components/Table.tsx`
+**Step 11** — `frontend/components/Table.tsx`
 
-> the figure, table and signed amount used across the results
+> the figure, simple lines and signed amount used across the results
 
-**Data flow:** cents -&gt; signed(), Figure, DataTable -&gt; page
+**Data flow:** cents -&gt; signed(), Figure, Lines -&gt; views
 
 **Related files:**
-- `frontend/components/Results.tsx, frontend/components/Returns.tsx`
+- `frontend/components/ReportTable.tsx, frontend/components/views/Overview.tsx`
 
 ---
 
-**Step 10** — `frontend/lib/api.ts`
+**Step 12** — `frontend/components/TaxInputs.tsx`
+
+> owners, income and depreciation
+
+**Data flow:** form fields or a pasted report -&gt; onChange() -&gt; AnalysisRequest.tax
+
+**Related files:**
+- `frontend/components/InputPanel.tsx, frontend/lib/paste.ts`
+
+---
+
+**Step 13** — `frontend/components/YearPicker.tsx`
+
+> choose a year, with previous and next
+
+**Data flow:** YearPicker -&gt; onChange() -&gt; Overview, CostsView, TaxView, SellingView
+
+**Related files:**
+- `frontend/app/page.tsx`
+
+---
+
+**Step 14** — `frontend/components/views/CompareView.tsx`
+
+> compare saved properties, loans, and plan the deposit
+
+**Data flow:** Scenario[] -&gt; analyse() -&gt; Properties; offers -&gt; compareLoans() -&gt; Loans
+
+**Related files:**
+- `frontend/components/views/DepositPlan.tsx, backend/app/calculations/refinance.py`
+
+---
+
+**Step 15** — `frontend/components/views/CostsView.tsx`
+
+> one year's income and costs by month, and all years side by side
+
+**Data flow:** Analysis.months -&gt; monthTable() -&gt; CostsView; real amounts -&gt; onChange()
+
+**Related files:**
+- `frontend/lib/months.ts, frontend/components/Charts.tsx`
+
+---
+
+**Step 16** — `frontend/components/views/DepositPlan.tsx`
+
+> savings against what is due before settlement
+
+**Data flow:** savings and payments -&gt; savingsPlan() -&gt; DepositPlan
+
+**Related files:**
+- `frontend/lib/savings.ts, frontend/components/views/CompareView.tsx`
+
+---
+
+**Step 17** — `frontend/components/views/LoanView.tsx`
+
+> the loan as planned and as paid
+
+**Data flow:** Analysis.loan, Analysis.months -&gt; LoanView -&gt; page
+
+**Related files:**
+- `frontend/lib/columns.ts, frontend/components/Charts.tsx`
+
+---
+
+**Step 18** — `frontend/components/views/Overview.tsx`
+
+> what it costs, the cash to buy, and every year
+
+**Data flow:** Analysis -&gt; Overview -&gt; page
+
+**Related files:**
+- `frontend/components/RentLedger.tsx, frontend/components/Charts.tsx, frontend/components/ReportTable.tsx`
+
+---
+
+**Step 19** — `frontend/components/views/SellingView.tsx`
+
+> the result of selling in any year
+
+**Data flow:** Analysis.tax_years[].sale -&gt; SellingView -&gt; page
+
+**Related files:**
+- `frontend/lib/columns.ts, backend/app/calculations/returns.py`
+
+---
+
+**Step 20** — `frontend/components/views/TaxView.tsx`
+
+> what tax changes in each year
+
+**Data flow:** Analysis.tax_years -&gt; TaxView -&gt; page
+
+**Related files:**
+- `frontend/lib/columns.ts, backend/app/calculations/returns.py`
+
+---
+
+**Step 21** — `frontend/components/views/TrackView.tsx`
+
+> the bank's statement against the plan
+
+**Data flow:** statement rows -&gt; reconcile() -&gt; TrackView; rows -&gt; onChange() -&gt; AnalysisRequest.loans
+
+**Related files:**
+- `backend/app/calculations/tracker.py, frontend/lib/paste.ts`
+
+---
+
+**Step 22** — `frontend/lib/api.ts`
 
 > types and requests for the analysis API
 
-**Data flow:** page -&gt; analyse() -&gt; POST /api/property/analyse
+**Data flow:** page -&gt; analyse(), reconcile(), compareLoans() -&gt; POST /api/property/*
 
 **Related files:**
 - `frontend/app/page.tsx, backend/app/routes/property.py`
 
 ---
 
-**Step 11** — `frontend/lib/format.ts`
+**Step 23** — `frontend/lib/columns.ts`
+
+> what each report column holds and how it is written
+
+**Data flow:** TaxYear[], MonthRow[] -&gt; Column[] -&gt; ReportTable, toCsv()
+
+**Related files:**
+- `frontend/components/ReportTable.tsx, frontend/lib/export.ts`
+
+---
+
+**Step 24** — `frontend/lib/dates.ts`
+
+> ISO dates without time zones
+
+**Data flow:** ISO date -&gt; addMonths(), repaymentMonth() -&gt; inputs and tables
+
+**Related files:**
+- `frontend/lib/defaults.ts, frontend/components/LoanInputs.tsx`
+
+---
+
+**Step 25** — `frontend/lib/defaults.ts`
+
+> the inputs a new property starts with
+
+**Data flow:** GET /api/property/options -&gt; startingInputs() -&gt; page, scenarios
+
+**Related files:**
+- `frontend/app/page.tsx, frontend/lib/scenarios.ts`
+
+---
+
+**Step 26** — `frontend/lib/export.ts`
+
+> reports as CSV files
+
+**Data flow:** Column[], rows -&gt; toCsv() -&gt; download()
+
+**Related files:**
+- `frontend/lib/columns.ts, frontend/components/ReportTable.tsx`
+
+---
+
+**Step 27** — `frontend/lib/format.ts`
 
 > the only place that turns cents into dollars
 
 **Data flow:** API cents -&gt; dollars(), dollarsAndCents() -&gt; page
 
 **Related files:**
-- `frontend/components/Results.tsx, frontend/components/RentLedger.tsx`
+- `frontend/components/ReportTable.tsx, frontend/components/RentLedger.tsx`
+
+---
+
+**Step 28** — `frontend/lib/months.ts`
+
+> cut the monthly ledger into rows and tax years
+
+**Data flow:** Analysis.months -&gt; rowsOf(), monthTable() -&gt; LoanView, CostsView
+
+**Related files:**
+- `backend/app/calculations/ledger.py, frontend/components/views/CostsView.tsx`
+
+---
+
+**Step 29** — `frontend/lib/paste.ts`
+
+> read amounts, dates and tables pasted from a spreadsheet or bank
+
+**Data flow:** pasted text or CSV -&gt; parseStatement(), parseDepreciation() -&gt; preview
+
+**Related files:**
+- `frontend/components/views/TrackView.tsx, frontend/components/TaxInputs.tsx`
+
+---
+
+**Step 30** — `frontend/lib/savings.ts`
+
+> whether the deposit is ready by settlement
+
+**Data flow:** savings and payments -&gt; savingsPlan() -&gt; DepositPlan
+
+**Related files:**
+- `frontend/components/views/DepositPlan.tsx`
+
+---
+
+**Step 31** — `frontend/lib/scenarios.ts`
+
+> save, open and share properties in this browser
+
+**Data flow:** page -&gt; save() -&gt; localStorage; file -&gt; parse() -&gt; page
+
+**Related files:**
+- `frontend/app/page.tsx, frontend/components/ScenarioBar.tsx`
 
 ---
 
 ### 🔌 Router Layer
 
-**Step 12** — `backend/app/routes/property.py`
+**Step 32** — `backend/app/routes/property.py`
 
-> GET /api/property/options and POST /api/property/analyse
+> the options, analyse, reconcile, export and compare endpoints
 
-**Data flow:** page -&gt; analyse_property() -&gt; analyse(), after_tax()
+**Data flow:** page -&gt; analyse_property() -&gt; value_path(), analyse(), after_tax()
 
 **Related files:**
 - `backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts`
@@ -153,40 +373,84 @@
 
 ### 🏛 Domain Layer
 
-**Step 13** — `backend/app/calculations/loan.py`
+**Step 33** — `backend/app/calculations/export.py`
+
+> the analysis as an Excel file
+
+**Data flow:** POST /api/property/export -&gt; workbook() -&gt; .xlsx bytes
+
+**Related files:**
+- `backend/app/routes/property.py, backend/tests/test_reports.py`
+
+---
+
+**Step 34** — `backend/app/calculations/ledger.py`
+
+> one row a month, behind every report
+
+**Data flow:** analyse() -&gt; Ledger -&gt; total_by() -&gt; years, tax_years, months
+
+**Related files:**
+- `backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py`
+
+---
+
+**Step 35** — `backend/app/calculations/loan.py`
 
 > loan repayments, interest and payoff date
 
 **Data flow:** analyse() -&gt; amortise() -&gt; summarise()
 
 **Related files:**
-- `backend/app/calculations/property.py, backend/tests/test_engine.py`
+- `backend/app/calculations/property.py, backend/app/calculations/tracker.py, backend/tests/test_loan.py`
 
 ---
 
-**Step 14** — `backend/app/calculations/property.py`
+**Step 36** — `backend/app/calculations/property.py`
 
 > holding costs by dwelling and state, and the yearly projection
 
-**Data flow:** POST /api/property/analyse -&gt; analyse() -&gt; amortise(), land_tax_cents()
+**Data flow:** POST /api/property/analyse -&gt; analyse() -&gt; amortise(), land_tax_cents() -&gt; Ledger
 
 **Related files:**
-- `backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py`
+- `backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py`
 
 ---
 
-**Step 15** — `backend/app/calculations/returns.py`
+**Step 37** — `backend/app/calculations/reference.py`
+
+> cash rate and inflation history with their sources
+
+**Data flow:** backend/app/data/*.json -&gt; reference_data() -&gt; GET /api/property/options
+
+**Related files:**
+- `backend/app/routes/property.py, backend/tests/test_reports.py`
+
+---
+
+**Step 38** — `backend/app/calculations/refinance.py`
+
+> compare the current loan with other offers
+
+**Data flow:** POST /api/property/compare-loans -&gt; compare() -&gt; amortise()
+
+**Related files:**
+- `backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_reports.py`
+
+---
+
+**Step 39** — `backend/app/calculations/returns.py`
 
 > cash to buy, tax each year, and the result of selling in any year
 
-**Data flow:** analyse_property() -&gt; after_tax() -&gt; total_tax(), gain_tax()
+**Data flow:** analyse_property() -&gt; after_tax() -&gt; person(), total_tax(), gain_tax()
 
 **Related files:**
 - `backend/app/calculations/tax.py, backend/app/calculations/property.py, backend/tests/test_tax.py`
 
 ---
 
-**Step 16** — `backend/app/calculations/tax.py`
+**Step 40** — `backend/app/calculations/tax.py`
 
 > stamp duty, income tax and capital gains tax rules
 
@@ -197,9 +461,31 @@
 
 ---
 
+**Step 41** — `backend/app/calculations/tracker.py`
+
+> check bank statement rows and project from the real balance
+
+**Data flow:** POST /api/property/reconcile -&gt; reconcile(); analyse() -&gt; known_months() -&gt; amortise()
+
+**Related files:**
+- `backend/app/calculations/loan.py, backend/app/routes/property.py, backend/tests/test_loan.py`
+
+---
+
+**Step 42** — `backend/app/calculations/value.py`
+
+> what the property is worth on any day
+
+**Data flow:** analyse(), after_tax() -&gt; value_path() -&gt; value on a day
+
+**Related files:**
+- `backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py`
+
+---
+
 ### 📐 Model Layer
 
-**Step 17** — `backend/app/models/property.py`
+**Step 43** — `backend/app/models/property.py`
 
 > request validation, in cents
 
@@ -212,7 +498,18 @@
 
 ### 🧪 Test Layer
 
-**Step 18** — `backend/tests/test_engine.py`
+**Step 44** — `backend/tests/bench.py`
+
+> how long one analysis takes
+
+**Data flow:** analyse_property() -&gt; timings
+
+**Related files:**
+- `docs/decisions/engine-language.md`
+
+---
+
+**Step 45** — `backend/tests/test_engine.py`
 
 > engine, land tax and API checks
 
@@ -223,7 +520,51 @@
 
 ---
 
-**Step 19** — `backend/tests/test_tax.py`
+**Step 46** — `backend/tests/test_ledger.py`
+
+> the monthly ledger, dates, costs, values, owners and depreciation reports
+
+**Data flow:** test cases -&gt; analyse_property(), value_path(), spread()
+
+**Related files:**
+- `backend/app/calculations/ledger.py, backend/app/calculations/value.py, backend/app/calculations/returns.py`
+
+---
+
+**Step 47** — `backend/tests/test_loan.py`
+
+> loan options: held repayments, lump sums, daily interest, offset and statements
+
+**Data flow:** test cases -&gt; amortise(), reconcile(), known_months()
+
+**Related files:**
+- `backend/app/calculations/loan.py, backend/app/calculations/tracker.py`
+
+---
+
+**Step 48** — `backend/tests/test_parity.py`
+
+> the yearly report against a whole workbook
+
+**Data flow:** parity fixture -&gt; analyse_property() -&gt; tax_years
+
+**Related files:**
+- `backend/app/calculations/ledger.py, backend/app/calculations/property.py`
+
+---
+
+**Step 49** — `backend/tests/test_reports.py`
+
+> loan comparison, Excel export and reference data checks
+
+**Data flow:** test cases -&gt; compare_loans(), export_workbook(), options()
+
+**Related files:**
+- `backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py`
+
+---
+
+**Step 50** — `backend/tests/test_tax.py`
 
 > stamp duty, income tax, capital gains and return checks
 
@@ -231,5 +572,16 @@
 
 **Related files:**
 - `backend/app/calculations/tax.py, backend/app/calculations/returns.py`
+
+---
+
+**Step 51** — `frontend/lib/lib.test.ts`
+
+> checks for saving, pasting, exporting and the savings plan
+
+**Data flow:** test cases -&gt; lib/*
+
+**Related files:**
+- `frontend/lib/scenarios.ts, frontend/lib/paste.ts, frontend/lib/export.ts, frontend/lib/savings.ts`
 
 ---

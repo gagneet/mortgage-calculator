@@ -1,16 +1,16 @@
 # T114: Interest-only period
 
-Status: todo · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `frontend/components/InputPanel.tsx`
 
 ## What's wrong
 Investor loans often start with one to five interest-only years. This was T014 in the old app and wasn't carried over.
 
 ## Acceptance tests (write first)
-- [ ] `loan.interest_only_months`, default 0, less than the term.
-- [ ] Reference loan, 60 months: $2,500.00 a month, then $3,221.51. Total interest $616,450.99 (within $5).
-- [ ] A rate change during the period changes the interest-only repayment.
-- [ ] The page shows the repayment after the period next to the first one.
-- [ ] The stress table shows both.
+- [x] `loan.interest_only_months`, default 0, less than the term.
+- [x] Reference loan, 60 months: $2,500.00 a month, then $3,221.51. Total interest $616,450.99 (within $5).
+- [x] A rate change during the period changes the interest-only repayment.
+- [x] The page shows the repayment after the period next to the first one.
+- [x] The stress table shows both.
 
 ## Implementation
 1. `Loan.interest_only_months: int = Field(0, ge=0, le=180)`, and less than `term_months`.

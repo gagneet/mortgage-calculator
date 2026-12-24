@@ -1,17 +1,17 @@
 # T125: Separate views instead of one long page
 
-Status: todo · Priority: P1 · Type: UX · Area: `frontend/app/page.tsx`, new `components/Views.tsx`, `Results.tsx`
+Status: done · Priority: P1 · Type: UX · Area: `frontend/app/page.tsx`, new `components/Views.tsx`, `Results.tsx`
 
 ## What's wrong
 Every result is on one page. On a phone, the results start about 5,800 px down, under every input. More reports on the same page would bury the answer further.
 
 ## Acceptance tests (write first)
-- [ ] Views: Overview, Costs, Loan, Tax, Selling. Compare and Track join when T117, T118 and T107 land.
-- [ ] The view is in the address (`?view=loan`), so Back works and a view can be bookmarked. No amounts go in the address.
-- [ ] Changing an input never changes the view or the scroll position.
-- [ ] Under 1024 px, a fixed bottom bar switches between Inputs and Results and shows the weekly cost.
-- [ ] Keyboard: the views are links in a `nav` with `aria-current`. Focus moves to the view's heading.
-- [ ] Works at 320 px wide with no sideways page scroll.
+- [x] Views: Overview, Costs, Loan, Tax, Selling. Compare and Track join when T117, T118 and T107 land.
+- [x] The view is in the address (`?view=loan`), so Back works and a view can be bookmarked. No amounts go in the address.
+- [x] Changing an input never changes the view or the scroll position.
+- [x] Under 1024 px, a fixed bottom bar switches between Inputs and Results and shows the weekly cost.
+- [x] Keyboard: the views are links in a `nav` with `aria-current`. Focus moves to the view's heading.
+- [x] Works at 320 px wide with no sideways page scroll.
 
 ## Implementation
 1. `useSearchParams` and `<Link scroll={false}>`. Next.js needs a `<Suspense>` boundary around `useSearchParams` in a static page, or the build fails.

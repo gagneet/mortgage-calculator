@@ -1,16 +1,16 @@
 # T130: Selling report
 
-Status: todo · Priority: P2 · Type: Report · Area: `Returns.tsx`
+Status: done · Priority: P2 · Type: Report · Area: `Returns.tsx`
 
 ## What's wrong
 The site's selling table is more complete than the workbook's, but it has 12 columns in one row and misses two figures the workbook shows: total cost of holding, and total interest paid by that year.
 
 ## Acceptance tests (write first)
-- [ ] Uses `ReportTable`. First view: Sold in · Sale price · Loan repaid · Tax · Cash in hand · Profit · Return a year · Against savings.
-- [ ] Adds "Cash put in so far" (already in the API) and "Interest paid so far".
-- [ ] Opening a year shows the same breakdown as "How the profit is worked out".
-- [ ] The slider, the table and the chart share one chosen year.
-- [ ] Years already ended are marked and not offered as the default.
+- [x] Uses `ReportTable`. First view: Sold in · Sale price · Loan repaid · Tax · Cash in hand · Profit · Return a year · Against savings.
+- [x] Adds "Cash put in so far" (already in the API) and "Interest paid so far".
+- [x] Opening a year shows the same breakdown as "How the profit is worked out".
+- [x] The slider, the table and the chart share one chosen year.
+- [x] Years already ended are marked and not offered as the default.
 
 ## Implementation
 1. Lift `chosen` out of `Returns` so the chart and table can set it. Clicking a bar or a row selects that year.

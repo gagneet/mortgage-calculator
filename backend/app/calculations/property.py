@@ -1,16 +1,21 @@
 # @featuretrace:property-analysis — holding costs by dwelling and state, and the yearly projection
 # Layer: domain
-# Data flow: POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents()
-# Related: backend/app/routes/property.py, backend/app/calculations/loan.py, backend/tests/test_engine.py
+# Data flow: POST /api/property/analyse -> analyse() -> amortise(), land_tax_cents() -> Ledger
+# Related: backend/app/routes/property.py, backend/app/calculations/loan.py, backend/app/calculations/ledger.py
 """Holding costs by dwelling type and state, and the year-by-year investment projection.
 
 All money is integer cents. The dwelling defaults are indicative starting points that the user
 overrides with their own notices; the land tax scales are the published ones (see LAND_TAX).
 """
+from bisect import bisect_left
 from datetime import date
-from typing import Optional
+from typing import Callable, Mapping, Optional, Sequence
 
-from app.calculations.loan import amortise, monthly_payment, rate_including_fees, summarise
+import numpy as np
+
+from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, rent_months, rented_share, spread, spread_by, tax_year, total_by
+from app.calculations.loan import amortise, due_dates, monthly_payment, rate_including_fees, summarise
+from app.calculations.tracker import known_months
 
 WEEKS_PER_YEAR = 52
 COSTS = ("strata", "council_rates", "water_sewerage", "insurance", "maintenance")
@@ -37,7 +42,9 @@ LAND_TAX = {
     "ACT": {
         "label": "Australian Capital Territory", "period": "from 1 July 2026",
         "source": "https://www.revenue.act.gov.au/rates-and-property-charges/land-tax/how-land-tax-is-calculated",
-        # Base amounts are the variable charge plus the $1,778 fixed charge.
+        # Base amounts are the variable charge plus the fixed one. Only the variable charge is multiplied by a
+        # unit's entitlement: the source says so, and says the opposite for a rented granny flat.
+        "fixed": 1778,
         "bands": [(0, 1778, 0.0054), (150_000, 2588, 0.0064), (275_000, 3388, 0.0124),
                   (1_000_000, 12_378, 0.0125), (2_000_000, 24_878, 0.0126)],
     },
@@ -78,14 +85,78 @@ LAND_TAX = {
 }
 
 
-def land_tax_cents(state: str, land_value_cents: int) -> int:
-    """Annual land tax if this is the owner's only taxable land in the state."""
+def land_tax_cents(state: str, land_value_cents: int, entitlement: float = 1.0) -> int:
+    """Annual land tax if this is the owner's only taxable land in the state.
+
+    For an ACT unit, give the whole block's value and the unit's entitlement.
+    """
     tax = 0.0
     for above, base, rate in LAND_TAX[state]["bands"]:
         if land_value_cents <= above * 100:
             break
         tax = base * 100 + (land_value_cents - above * 100) * rate
-    return round(tax)
+    fixed = LAND_TAX[state].get("fixed", 0) * 100
+    return round(fixed + (tax - fixed) * entitlement) if tax else 0
+
+
+def standard_costs(annual_costs: Mapping[str, int]) -> list[dict]:
+    """The five usual costs as cost lines, spread evenly over the year."""
+    return [{"id": name.removesuffix("_cents"), "amount_cents": cents} for name, cents in annual_costs.items()]
+
+
+def _loan_part(loan: Mapping, due: Sequence[date], funded: date) -> dict:
+    """Every version of one part of the loan: as entered, on required repayments only, and without rate changes."""
+    borrowed, rate, term, start = loan["borrowed_cents"], loan["annual_rate"], loan["term_months"], loan["start_date"]
+    known, lumps, changes = {}, list(loan["lump_sums"]), list(loan["rate_changes"])
+    statement = loan["statement"]
+    if statement:
+        known, late = known_months(statement["opening_cents"], statement["opened"], statement["rows"], due[:term], borrowed)
+        lumps = [x for x in lumps if (x.get("date") or due[min(x["month"], term) - 1]) > statement["opened"]] + late
+        done = max(known, default=0)
+        # Lump sums planned inside the statement's months are already in its rows.
+        lumps = [x for x in lumps if x in late or (bisect_left(due, x["date"]) + 1 if x.get("date") else x["month"]) > done]
+        told = [{"date": r["date"], "rate": r["rate"]} for r in statement["rows"] if r["type"] == "rate_change"]
+        taken = {bisect_left(due, t["date"]) + 1 for t in told}
+        changes = [c for c in changes if (bisect_left(due, c["date"]) + 1 if c.get("date") else c["month"]) not in taken] + told
+    base = {"interest_basis": "daily" if loan["daily"] else "monthly", "interest_only_months": loan["interest_only_months"], "funded": funded}
+    paying = base | {
+        "repayment_mode": loan["repayment_mode"], "repayment_cents": loan["repayment_cents"], "lump_sums": lumps,
+        "frequency": loan["frequency"], "accelerated": loan["accelerated"], "known": known,
+    }
+    offset = {"offset_cents": loan["offset_cents"], "offset_monthly_cents": loan["offset_monthly_cents"]}
+
+    scheduled = amortise(borrowed, rate, term, start, changes, **base)
+    # Each extra run is skipped when it would give the same answer.
+    plain = amortise(borrowed, rate, term, start, **base) if changes else scheduled
+    extra = bool(loan["extra_monthly_cents"] or loan["repayment_cents"] or lumps or known or any(offset.values())
+                 or loan["frequency"] != "monthly" or (loan["repayment_mode"] == "hold" and changes))
+    rows = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying, **offset) if extra else scheduled
+    bare = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying) if any(offset.values()) else rows
+    return {"rows": rows, "scheduled": scheduled, "plain": plain, "offset_saves": sum(r["interest_cents"] for r in bare) - sum(r["interest_cents"] for r in rows)}
+
+
+def _together(parts: list[dict]) -> dict:
+    """Summaries of loan parts added up. The combined loan is clear when its last part is."""
+    if len(parts) == 1:
+        return parts[0]
+    out = {key: sum(p[key] or 0 for p in parts) for key in parts[0]}
+    out["months"] = max(p["months"] for p in parts)
+    if all(p["payment_after_interest_only_cents"] is None for p in parts):
+        out["payment_after_interest_only_cents"] = None
+    else:
+        out["payment_after_interest_only_cents"] = sum(p["payment_after_interest_only_cents"] or p["first_payment_cents"] for p in parts)
+    return out
+
+
+def _column(parts: list[dict], which: str, name: str, months: int, *, hold_last: bool = False) -> np.ndarray:
+    """One figure added over the loan's parts, for every month of the longest term."""
+    out = np.zeros(months, dtype=np.int64)
+    for part in parts:
+        values = [row[name] for row in part[which]]
+        out[:len(values)] += np.array(values, dtype=np.int64)
+        if hold_last and values:
+            out[len(values):] += values[-1]
+    return out
 
 
 def analyse(
@@ -93,104 +164,188 @@ def analyse(
     state: str,
     price_cents: int,
     land_value_cents: int,
-    growth_rate: float,
-    loan_cents: int,
-    annual_rate: float,
-    term_months: int,
-    start: date,
-    loan_fees_cents: int,
-    bank_fee_monthly_cents: int,
-    extra_monthly_cents: int,
-    rate_changes: list[dict],
-    weekly_rent_cents: int,
+    entitlement: float,
+    land_growth_rate: float,
+    value_on: Callable[[date], float],
+    loans: list[dict],
+    settled: date,
+    rented_from: date,
+    as_of: date,
+    rents: list[dict],
+    rent_paid: str,
     vacancy_weeks: float,
     management_rate: float,
+    letting_fee_weeks: float,
+    new_tenant_every_years: int,
     rent_growth_rate: float,
-    annual_costs: dict[str, int],
+    cost_lines: list[dict],
     land_tax_applies: bool,
     land_tax_override_cents: Optional[int],
     cost_growth_rate: float,
-) -> dict:
-    """Project the loan, holding costs, cash flow and equity for every year of the loan term.
+) -> tuple[dict, Ledger]:
+    """Project the loan, holding costs, cash flow and equity for every month of the longest loan term.
 
     Money in and out is integer cents. Income and costs continue after extras clear the loan, and a
     part year at the end is charged pro rata. Figures are before income tax: after_tax() adds it.
     """
-    plain = amortise(loan_cents, annual_rate, term_months, start)
-    scheduled = amortise(loan_cents, annual_rate, term_months, start, rate_changes)
-    rows = amortise(loan_cents, annual_rate, term_months, start, rate_changes, extra_monthly_cents)
+    term = max(loan["term_months"] for loan in loans)
+    ends = due_dates(loans[0]["start_date"], term)
+    starts = due_dates(settled, term)
+    parts = [_loan_part(loan, ends, settled) for loan in loans]
+    tax_years = np.array([tax_year(day) for day in starts])
+    loan_years = np.arange(term) // 12 + 1
 
-    years = []
-    cumulative = 0
-    for index in range(-(-term_months // 12)):
-        months = rows[index * 12:(index + 1) * 12]
-        # Income and costs run for the whole term, even if extras clear the loan early.
-        part = min(12, term_months - index * 12) / 12
-        inflation = (1 + cost_growth_rate) ** index
-        growth = (1 + growth_rate) ** index
-
-        rent = round(weekly_rent_cents * (WEEKS_PER_YEAR - vacancy_weeks) * (1 + rent_growth_rate) ** index * part)
-        costs = {name: round(cents * inflation * part) for name, cents in annual_costs.items()}
-        costs["management_cents"] = round(rent * management_rate)
+    rent = sum((
+        rent_months(each, starts, ends, tax_years, vacancy_weeks=vacancy_weeks, growth_rate=rent_growth_rate, paid=rent_paid, rented_from=rented_from)
+        for each in rents
+    ), np.zeros(term, dtype=np.int64))
+    costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate) for line in cost_lines}
+    management, land_tax, letting = (np.zeros(term, dtype=np.int64) for _ in range(3))
+    for first in range(0, term, 12):
+        year = slice(first, first + 12)
+        count = len(starts[year])
+        management[year] = spread_by(round(int(rent[year].sum()) * management_rate), rent[year])
         if not land_tax_applies:
-            tax = 0
-        elif land_tax_override_cents is not None:
-            tax = land_tax_override_cents * inflation
+            continue
+        if land_tax_override_cents is not None:
+            tax = land_tax_override_cents * (1 + cost_growth_rate) ** (first // 12)
         else:
             # ponytail: today's thresholds are held while land grows; index them if the states start to.
-            tax = land_tax_cents(state, round(land_value_cents * growth))
-        costs["land_tax_cents"] = round(tax * part)
-        costs["bank_fees_cents"] = bank_fee_monthly_cents * len(months)
+            tax = land_tax_cents(state, round(land_value_cents * (1 + land_growth_rate) ** (first // 12)), entitlement)
+        land_tax[year] = spread(round(tax * count / 12), count)
+    let = rented_share(starts, ends, rented_from)
+    if letting_fee_weeks and let.any():
+        weekly = sum(each["weekly_cents"] for each in rents)
+        for month in range(int(np.argmax(let > 0)), term, new_tenant_every_years * 12):
+            letting[month] = round(weekly * letting_fee_weeks * (1 + rent_growth_rate) ** (month // 12))
+    bank_fees = np.zeros(term, dtype=np.int64)
+    for loan, part in zip(loans, parts, strict=True):
+        bank_fees[:len(part["rows"])] += loan["bank_fee_monthly_cents"]
+    costs |= {"management_cents": management, "letting_cents": letting, "land_tax_cents": land_tax, "bank_fees_cents": bank_fees}
 
-        interest = sum(m["interest_cents"] for m in months)
-        principal = sum(m["principal_cents"] for m in months)
-        total_costs = sum(costs.values())
-        cash_flow = rent - total_costs - interest - principal
-        cumulative += cash_flow
-        value = round(price_cents * (1 + growth_rate) ** (index + part))
-        balance = months[-1]["closing_cents"] if months else 0
-        years.append({
-            "year": index + 1,
-            "rent_cents": rent,
-            "costs": costs,
-            "total_costs_cents": total_costs,
-            "interest_cents": interest,
-            "principal_cents": principal,
-            "cash_flow_cents": cash_flow,
-            "cumulative_cash_flow_cents": cumulative,
-            "property_value_cents": value,
-            "loan_balance_cents": balance,
-            "equity_cents": value - balance,
-        })
+    interest = _column(parts, "rows", "interest_cents", term)
+    closing = _column(parts, "rows", "closing_cents", term)
+    owed = [np.array([r["opening_cents"] for r in p["rows"]] + [0] * (term - len(p["rows"]))) for p in parts]
+    rates = [np.array([r["annual_rate"] for r in p["rows"]] + [0.0] * (term - len(p["rows"]))) for p in parts]
+    ledger = Ledger(
+        starts=starts, ends=ends, tax_years=tax_years, loan_years=loan_years, rent=rent, costs=costs, interest=interest, deductible=let,
+        tax_interest=interest_by_accrual(interest, starts, ends, any(loan["daily"] for loan in loans)),
+        principal=_column(parts, "rows", "principal_cents", term),
+        lump_sum=_column(parts, "rows", "lump_sum_cents", term),
+        required=_column(parts, "rows", "required_cents", term),
+        closing=closing,
+        scheduled=_column(parts, "scheduled", "closing_cents", term),
+        offset=_column(parts, "rows", "offset_cents", term, hold_last=True),
+        value=np.array([round(value_on(day)) for day in _month_ends(starts, settled, term)], dtype=np.int64),
+        # Parts at different rates are averaged by what is owed on each.
+        annual_rate=sum(o * r for o, r in zip(owed, rates, strict=True)) / np.maximum(1, sum(owed)),
+        actual=np.array([any(k < len(p["rows"]) and p["rows"][k]["actual"] for p in parts) for k in range(term)]),
+    )
 
+    years = _years(ledger)
+    now = max(0, bisect_left(ends, as_of) - 1)  # the last repayment made, or the first one
+    now = min(now, term - 1)
+    current = years[now // 12]
+    summaries = {
+        name: [summarise(p[which], loan["interest_only_months"]) for p, loan in zip(parts, loans, strict=True)]
+        for name, which in (("without_changes", "plain"), ("scheduled", "scheduled"), ("actual", "rows"))
+    }
+    combined = {name: _together(each) for name, each in summaries.items()}
+    amount = sum(loan["amount_cents"] for loan in loans)
+    borrowed = sum(loan["borrowed_cents"] for loan in loans)
+    including = [rate_including_fees(l["borrowed_cents"], l["annual_rate"], l["term_months"], l["fees_cents"]) for l in loans]
     first = years[0]
+    first_year_part = min(12, term) / 12
     operating_income = first["rent_cents"] - first["total_costs_cents"]
-    first_year_part = min(12, term_months) / 12
-    bank_fees = first["costs"]["bank_fees_cents"]  # a cost of the loan, so it isn't part of the net yield
-    # Repayment if rates moved today; costs and rent stay as they are.
-    stress = []
-    for rise in (0.0, 0.01, 0.02, 0.03):
-        payment = monthly_payment(loan_cents, annual_rate + rise, term_months)
-        stress.append({
-            "annual_rate": annual_rate + rise,
-            "monthly_payment_cents": payment,
-            "annual_cash_flow_cents": round(operating_income / first_year_part) - (payment + extra_monthly_cents) * 12,
-        })
-
     return {
-        "loan": {
-            "without_changes": summarise(plain),
-            "scheduled": summarise(scheduled),
-            "actual": summarise(rows),
-            "rate_including_fees": rate_including_fees(loan_cents, annual_rate, term_months, loan_fees_cents),
-            "lvr": loan_cents / price_cents,
+        "loan": combined | {
+            "rate_including_fees": including[0] if len(loans) == 1 else None,
+            "lvr": amount / price_cents,
+            "lvr_with_fees": borrowed / price_cents,
+            "borrowed_cents": borrowed,
+            "offset_saves_cents": sum(p["offset_saves"] for p in parts),
+            "paid_off": max((p["rows"][-1]["date"] for p in parts if p["rows"]), default=None),
         },
+        "loans": [
+            {name: each[k] for name, each in summaries.items()} | {
+                "rate_including_fees": including[k], "borrowed_cents": loans[k]["borrowed_cents"],
+                "paid_off": p["rows"][-1]["date"] if p["rows"] else None,
+            }
+            for k, p in enumerate(parts)
+        ],
         "yields": {
-            "gross": weekly_rent_cents * WEEKS_PER_YEAR / price_cents,
-            "net": (operating_income + bank_fees) / first_year_part / price_cents,
+            "gross": sum(each["weekly_cents"] for each in rents) * WEEKS_PER_YEAR / price_cents,
+            # Bank fees are a cost of the loan, so they aren't part of the net yield.
+            "net": (operating_income + first["costs"]["bank_fees_cents"]) / first_year_part / price_cents,
         },
         "break_even_year": next((y["year"] for y in years if y["cash_flow_cents"] >= 0), None),
-        "stress": stress,
+        "as_of": {
+            "date": as_of.isoformat(), "started": ends[0] < as_of, "loan_year": now // 12 + 1, "month": now + 1,
+            "tax_year": max(tax_year(as_of), int(tax_years[0])),
+            "balance_cents": int(closing[now]) if ends[0] < as_of else borrowed,
+            "annual_rate": float(ledger.annual_rate[now]),
+        },
+        "stress": _stress(loans, parts, current, min(12, term - now // 12 * 12) / 12, now, ends[0] < as_of),
         "years": years,
-        "schedule": rows,
-    }
+        "months": ledger.as_arrays(),
+    }, ledger
+
+
+def _month_ends(starts: Sequence[date], settled: date, term: int) -> list[date]:
+    """The day each month of ownership ends, counted from settlement."""
+    return [*starts[1:], due_dates(settled, term + 1)[-1]]
+
+
+def _years(ledger: Ledger) -> list[dict]:
+    """Loan years, before tax: sums of the ledger's months, with balances at each year's end."""
+    def by_year(values: np.ndarray) -> list[int]:
+        return list(total_by(ledger.loan_years, values).values())
+
+    rent, interest, principal, lump = (by_year(v) for v in (ledger.rent, ledger.interest, ledger.principal, ledger.lump_sum))
+    costs = {name: by_year(values) for name, values in ledger.costs.items()}
+    flow = by_year(ledger.cash_flow)
+    years, cumulative = [], 0
+    for index in range(len(rent)):
+        last = min((index + 1) * 12, len(ledger.starts)) - 1
+        cumulative += flow[index]
+        value, balance = int(ledger.value[last]), int(ledger.closing[last])
+        years.append({
+            "year": index + 1, "rent_cents": rent[index], "costs": {name: values[index] for name, values in costs.items()},
+            "total_costs_cents": sum(values[index] for values in costs.values()),
+            "interest_cents": interest[index], "principal_cents": principal[index], "lump_sum_cents": lump[index],
+            "cash_flow_cents": flow[index], "cumulative_cash_flow_cents": cumulative,
+            "property_value_cents": value, "loan_balance_cents": balance, "equity_cents": value - balance,
+        })
+    return years
+
+
+def _stress(loans: list[dict], parts: list[dict], year: dict, part_of_year: float, now: int, started: bool) -> list[dict]:
+    """Repayments if rates moved today, on today's balance and the months left. Costs and rent stay as they are."""
+    operating_income = round((year["rent_cents"] - year["total_costs_cents"]) / part_of_year)
+    out = []
+    for rise in (0.0, 0.01, 0.02, 0.03):
+        full = interest_only = paid = 0
+        weighted = owed = 0.0
+        for loan, part in zip(loans, parts, strict=True):
+            rows = part["rows"]
+            if now >= len(rows):
+                continue
+            row, gone = rows[now], now + 1 if started else 0
+            balance = row["closing_cents"] if started else row["opening_cents"]
+            if not balance or gone >= loan["term_months"]:
+                continue
+            rate = row["annual_rate"] + rise
+            still = loan["interest_only_months"] - gone
+            repayment = monthly_payment(balance, rate, loan["term_months"] - max(gone, loan["interest_only_months"]))
+            interest = round(balance * rate / 12)
+            full += repayment
+            interest_only += interest if still > 0 else repayment
+            paid += (interest if still > 0 else repayment) + loan["extra_monthly_cents"]
+            weighted, owed = weighted + balance * rate, owed + balance
+        out.append({
+            "annual_rate": weighted / owed if owed else rise,
+            "monthly_payment_cents": full,
+            "interest_only_payment_cents": interest_only if interest_only != full else None,
+            "annual_cash_flow_cents": operating_income - paid * 12,
+        })
+    return out

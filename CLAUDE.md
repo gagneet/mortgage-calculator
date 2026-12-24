@@ -31,7 +31,7 @@ python -m uvicorn app.main:app --reload --port 8000
 ```
 
 **Backend runs on:** `http://localhost:8000`
-- API docs: `http://localhost:8000/docs` (Swagger UI)
+- The documentation pages are off, because the site is public
 - Health check: `http://localhost:8000/health`
 
 ### Frontend (Next.js)
@@ -63,6 +63,7 @@ npm run lint
 ```bash
 ./check.sh                    # everything below, plus lint, types, npm audit and the repolens gates
 (cd backend && venv/bin/python -m tests.test_engine && venv/bin/python -m tests.test_tax)
+(cd frontend && npm test)     # lib/lib.test.ts
 ```
 
 ### Code guidelines (repolens)
@@ -92,30 +93,40 @@ builds and restarts both services (needs sudo). Service and nginx setup is in RE
 
 ## Architecture
 
-- `backend/app/calculations/loan.py`: amortisation, summaries, rate including fees.
-- `backend/app/calculations/property.py`: `DWELLINGS` (typical costs), `LAND_TAX` (state scales), `analyse()`.
-- `backend/app/calculations/tax.py`: stamp duty, income tax, loss quarantining, capital gains tax. Rules only.
-- `backend/app/calculations/returns.py`: `after_tax()`, by tax year: cash to buy, depreciation, tax, and selling in any year.
-- `backend/app/models/property.py`: request validation. `backend/app/routes/property.py`: the two endpoints.
-- `frontend/lib/api.ts`: types and fetch. `frontend/lib/format.ts`: cents to dollars.
-- `frontend/components/Fields.tsx`: the text box + slider and dropdown controls used everywhere.
-- `frontend/components/InputPanel.tsx`, `RentLedger.tsx`, `Charts.tsx`, `Returns.tsx` (after tax and selling),
-  `Table.tsx`, `Results.tsx`: the page.
+Backend, `backend/app/`:
 
-The page recalculates 150 ms after any change through one `POST /api/property/analyse`. The browser calls `/api`
+- `calculations/loan.py`: `amortise()` and everything about one loan: modes, dates, lump sums, offset, daily interest.
+- `calculations/ledger.py`: one row a month, as `int64` cents. Every yearly table is a sum of these rows.
+- `calculations/value.py`: the one value path. `calculations/property.py`: `DWELLINGS`, `LAND_TAX`, `analyse()`.
+- `calculations/tax.py`: stamp duty, income tax, loss quarantining, capital gains tax. Rules only.
+- `calculations/returns.py`: `after_tax()`, by tax year: cash to buy, depreciation, tax for each owner, and selling.
+- `calculations/tracker.py` (statement), `refinance.py` (offers), `export.py` (Excel), `reference.py` with `data/*.json`.
+- `models/property.py`: request validation. `routes/property.py`: the five endpoints.
+
+Frontend, `frontend/`:
+
+- `app/page.tsx`: saved properties, recalculation and the views, chosen by `?view=`. No amounts go in the address.
+- `components/InputPanel.tsx` with `LoanInputs`, `CostInputs`, `TaxInputs`, built from the controls in `Fields.tsx`.
+- `components/views/`: one file a view. `ReportTable.tsx` draws every table from the columns in `lib/columns.ts`.
+- `lib/api.ts`: types and fetch. `lib/scenarios.ts`: browser storage and files. `lib/paste.ts`: reads pasted numbers,
+  statements and depreciation reports. `lib/format.ts`: cents to dollars.
+
+The page recalculates 150 ms after any change through `POST /api/property/analyse`. The browser calls `/api`
 on its own origin: nginx proxies it in production and the rewrite in `next.config.ts` covers everything else
 (override with `BACKEND_URL`). There is no public API URL variable.
 
 ## Rules
 
 - **Money is integer cents** in the API and engine, in fields named `*_cents`. Dollars exist only in
-  `lib/format.ts` and `Fields.tsx`. Unknown field names are rejected, so an old dollar payload fails with 422.
+  `lib/format.ts`, `lib/paste.ts`, `Fields.tsx` and exported files. Unknown field names are rejected, so an old dollar payload fails with 422.
 - Rates are decimals in the API (0.065) and percentages on screen. Months are 1-based.
 - The required repayment is set at the start and at each rate change, ignoring extras. Extras go on top, so they
   shorten the loan. Never recalculate the repayment from the reduced balance each month.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
   only. `tests/test_engine.py` pins the band edges.
-- `years` in the API are loan years, before tax. `tax_years` run July to June and are after tax. Don't mix them.
+- `years` in the API are years of ownership, before tax. `tax_years` run July to June and are after tax. Don't mix them.
+- A change to the shape of `AnalysisRequest` needs a default in `lib/defaults.ts`, or saved properties stop loading.
+- The checkout is public: test figures are made up. Never commit a real statement, address or the workbook.
 - Tax rules follow Act No. 49 of 2026. Established homes contracted after 12 May 2026 can't offset losses against wages from
   1 July 2027; new builds can. Gains split at 1 July 2027: 50% discount before, indexation and a 30% minimum after.
 - `tax.py` needs updating every July. `tests/test_tax.py` pins it to the government's worked examples.

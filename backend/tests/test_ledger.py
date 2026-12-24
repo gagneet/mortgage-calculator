@@ -1,0 +1,217 @@
+# @featuretrace:property-analysis — the monthly ledger, dates, costs, values, owners and depreciation reports
+# Layer: test
+# Data flow: test cases -> analyse_property(), value_path(), spread()
+# Related: backend/app/calculations/ledger.py, backend/app/calculations/value.py, backend/app/calculations/returns.py
+"""Ledger and input checks. Run from backend/: python -m tests.test_ledger"""
+import gzip
+import json
+from datetime import date
+
+import numpy as np
+from pydantic import ValidationError
+
+from app.calculations.ledger import spread, spread_by
+from app.calculations.property import land_tax_cents
+from app.calculations.value import value_path
+from app.models.property import AnalysisRequest
+from app.routes.property import analyse_property
+
+BASE = {
+    "property": {"dwelling": "apartment", "state": "ACT", "price_cents": 60_000_000},
+    "loan": {"amount_cents": 48_000_000, "annual_rate": 0.06, "term_months": 360, "start_date": "2024-07-04",
+             "fees_cents": 60_000, "bank_fee_monthly_cents": 1000},
+    "income": {"weekly_rent_cents": 55_000},
+    "purchase": {"settlement_date": "2024-06-04"},
+    "tax": {"other_income_cents": 12_000_000},
+    "as_of": "2024-06-04",
+}
+
+
+def run(**changes) -> dict:
+    """Analyse BASE with some sections changed, and check that every report agrees."""
+    body = BASE | {k: BASE.get(k, {}) | v if isinstance(v, dict) else v for k, v in changes.items()}
+    if "loans" in body:
+        body = {k: v for k, v in body.items() if k != "loan"}
+    result = analyse_property(AnalysisRequest(**body))
+    months, taxed = result["months"], result["tax_years"]
+    for name in ("rent_cents", "interest_cents", "principal_cents", "lump_sum_cents"):
+        assert sum(months[name]) == sum(y[name] for y in result["years"]) == sum(y[name] for y in taxed), name
+    for name, values in months["costs"].items():
+        assert sum(values) == sum(y["costs"][name] for y in result["years"]) == sum(y["costs"][name] for y in taxed), name
+    owed = result["loan"]["borrowed_cents"]
+    for y in taxed:
+        assert y["loan_balance_cents"] + y["principal_cents"] + y["lump_sum_cents"] == owed
+        assert y["total_costs_cents"] == sum(y["costs"].values())
+        assert abs(y["after_tax_cents"] - (y["rent_cents"] - y["total_costs_cents"] - y["interest_cents"] - y["principal_cents"]
+                                           - y["lump_sum_cents"] - y["tax_cents"])) <= 1
+        assert abs(sum(o["tax_cents"] for o in y["owners"]) - y["tax_cents"]) <= 2
+        owed = y["loan_balance_cents"]
+    return result
+
+
+def refused(**changes) -> str:
+    """The message when a request is refused."""
+    try:
+        run(**changes)
+    except ValidationError as error:
+        return str(error)
+    raise AssertionError(f"accepted {changes}")
+
+
+def check_months():
+    """Whole cents survive every split, and the months stay small to send."""
+    assert spread(1000, 3).tolist() == [333, 334, 333] and spread_by(100, np.array([1, 0, 2])).tolist() == [33, 0, 67]
+    assert spread_by(10, np.zeros(4)).sum() == 10
+    months = run()["months"]
+    assert len(months["date"]) == 360 and months["date"][0] == "2024-07-04" and months["start"][0] == "2024-06-04"
+    assert len(gzip.compress(json.dumps(months).encode())) < 25_000
+
+
+def check_dates():
+    """Ownership starts at settlement, not at the first repayment."""
+    rows = run()["tax_years"]
+    assert (rows[0]["tax_year"], rows[0]["months"], rows[1]["months"]) == (2024, 1, 12)
+    assert rows[0]["deductions"]["stamp_duty_cents"] > 0 == rows[1]["deductions"]["stamp_duty_cents"]
+    # Daily interest is deducted in the year it accrued: 27 of the 30 days to 4 July are in June.
+    daily = run(loan={"interest_basis": "daily"})["tax_years"][0]
+    assert abs(daily["deductions"]["interest_cents"] - daily["interest_cents"] * 27 / 30) <= 1
+    # No rent and no deductions before it can be rented, but the costs are still paid.
+    waits = run(purchase={"first_rented_date": "2024-08-04"}, tax={"construction_cost_cents": 40_000_000})
+    assert waits["months"]["rent_cents"][:3] == [0, 0, waits["months"]["rent_cents"][2]] and waits["months"]["rent_cents"][2] > 0
+    first = waits["tax_years"][0]
+    assert first["deductions"]["interest_cents"] == first["deductions"]["building_cents"] == 0 < first["interest_cents"]
+    assert "on or before settlement" in refused(purchase={"contract_date": "2024-06-05"})
+    assert "before the first repayment" in refused(purchase={"settlement_date": "2024-07-05"})
+    assert "rented before settlement" in refused(purchase={"first_rented_date": "2024-06-03"})
+
+
+def check_today():
+    """Figures for today use the rate, balance and months left today."""
+    changes = {"rate_changes": [{"month": 13, "rate": 0.05}]}
+    now = run(loan=changes, as_of="2026-08-01")
+    assert now["as_of"]["loan_year"] == 3 and now["as_of"]["tax_year"] == 2027 and now["as_of"]["started"]
+    row = 24
+    assert now["as_of"]["balance_cents"] == now["months"]["closing_cents"][row] and now["stress"][0]["annual_rate"] == 0.05
+    assert abs(now["stress"][0]["monthly_payment_cents"] - now["months"]["required_cents"][row]) <= 1
+    assert run(loan=changes)["as_of"]["loan_year"] == 1
+    both = run(loan={"interest_only_months": 60})["stress"][0]
+    assert both["interest_only_payment_cents"] == 240_000 < both["monthly_payment_cents"]
+
+
+def check_land_tax():
+    """An ACT unit's variable charge comes from the whole block."""
+    assert land_tax_cents("ACT", 500_000_000, 0.01) == 238_700 and land_tax_cents("ACT", 5_000_000) == 204_800
+    unit = {"block_value_cents": 500_000_000, "unit_entitlement": 0.01}
+    assert run(property=unit)["land_tax_estimate_cents"] == 238_700
+    assert "both the block value" in refused(property={"block_value_cents": 1})
+    assert "only for ACT units" in refused(property=unit | {"state": "NSW"})
+    assert "only for ACT units" in refused(property=unit | {"dwelling": "house"})
+
+
+def check_costs():
+    """Bills fall in their month, and a real amount replaces a plan and carries forward."""
+    lines = [
+        {"id": "strata", "label": "Strata", "amount_cents": 400_000, "times_a_year": 4, "due_month": 8},
+        {"id": "pest", "label": "Pest", "amount_cents": 30_000, "times_a_year": 1, "due_month": 3, "growth_rate": 0, "actuals": {2027: 50_000}},
+        {"id": "pool", "label": "Pool", "amount_cents": 120_000, "grows_from_year": 5},
+    ]
+    result = run(cost_lines=lines, income={"paid": "fortnightly", "vacancy_weeks": 0, "growth_rate": 0, "letting_fee_weeks": 1, "new_tenant_every_years": 2})
+    months = result["months"]
+    paid = [start[5:7] for start, cents in zip(months["start"], months["costs"]["strata_cents"]) if cents]
+    assert set(paid) == {"08", "11", "02", "05"} and result["years"][0]["costs"]["strata_cents"] == 400_000
+    by_year = {y["tax_year"]: y["costs"] for y in result["tax_years"]}
+    assert [by_year[y]["pest_cents"] for y in (2026, 2027, 2028)] == [30_000, 50_000, 50_000]
+    assert [y["costs"]["pool_cents"] for y in result["years"][:5]] == [120_000] * 4 + [123_600]
+    assert set(months["rent_cents"]) == {220_000, 330_000} or set(months["rent_cents"]) == {110_000 * 2, 110_000 * 3}
+    letting = [cents for cents in months["costs"]["letting_cents"][:36] if cents]
+    assert letting == [55_000, 55_000]
+    real = run(income={"actuals": {2025: 2_000_000}, "other_rents": [{"label": "Room", "weekly_cents": 10_000}]})
+    assert real["tax_years"][1]["rent_cents"] == 2_000_000 + run(income={"weekly_rent_cents": 10_000})["tax_years"][1]["rent_cents"]
+    assert "its own name" in refused(cost_lines=[lines[0], lines[0]]) and "its own name" in refused(cost_lines=[lines[0] | {"id": "management"}])
+
+
+def check_values():
+    """The value passes through each known one, and one function serves every report."""
+    value = value_path(50_000_000, date(2026, 7, 1), [{"date": date(2027, 7, 1), "value_cents": 45_000_000}], 0.03, {})
+    assert round(value(date(2027, 7, 1))) == 45_000_000 and round(value(date(2028, 7, 1))) == 46_350_000
+    varied = value_path(50_000_000, date(2026, 7, 1), [], 0.03, {2028: 0.10})
+    assert round(varied(date(2028, 7, 1))) == round(50_000_000 * 1.03 * 1.10)
+    result = run(property={"valuations": [{"date": "2025-07-04", "value_cents": 55_000_000}], "growth_range": 0.02})
+    for y in result["tax_years"]:
+        assert abs(y["sale"]["price_cents"] - y["property_value_cents"]) <= 1
+        assert y["value_low_cents"] <= y["property_value_cents"] <= y["value_high_cents"]
+    assert "different dates" in refused(property={"valuations": [{"date": "2024-06-04", "value_cents": 1}]})
+
+
+def check_buying():
+    """Cash to buy is the price and every cost, less the rebate and all that is borrowed."""
+    extras = {"searches_cents": 30_000, "adjustments_cents": 90_000, "building_work_cents": 4_000_000, "removable_items_cents": 500_000,
+              "stamp_duty_cents": 2_000_000, "rebate_cents": 100_000}
+    spent = 60_000_000 + 30_000 + 90_000 + 4_000_000 + 500_000 + 2_000_000 - 100_000 + 60_000 + 800_000
+    for borrowed in (False, True):
+        result = run(purchase=extras, loan={"lmi_cents": 800_000, "lmi_borrowed": borrowed})
+        assert result["cash_needed_cents"] == spent - 48_000_000 - 800_000 * borrowed == sum(result["upfront"].values())
+        assert result["loan"]["lvr"] == 0.8 and (result["loan"]["lvr_with_fees"] > 0.8) == borrowed
+    rows, plain = result["tax_years"], run(purchase={"stamp_duty_cents": 2_000_000}, loan={"lmi_cents": 800_000, "lmi_borrowed": True})["tax_years"]
+    assert rows[0]["deductions"]["running_costs_cents"] == plain[0]["deductions"]["running_costs_cents"] + 90_000
+    assert rows[1]["deductions"]["building_cents"] == 100_000 and plain[1]["deductions"]["building_cents"] == 0
+
+
+def check_tax():
+    """A surveyor's report replaces the estimates, and each owner is taxed on their share."""
+    schedule = [{"tax_year": 2024, "diminishing_cents": 90_000, "prime_cents": 50_000}, {"tax_year": 2025, "diminishing_cents": 700_000, "prime_cents": 600_000, "building_cents": 500_000}]
+    rows = run(tax={"schedule": schedule, "construction_cost_cents": 99_000_000})["tax_years"]
+    assert (rows[0]["deductions"]["building_cents"], rows[0]["deductions"]["fixtures_cents"]) == (90_000, 0)
+    assert (rows[1]["deductions"]["building_cents"], rows[1]["deductions"]["fixtures_cents"]) == (500_000, 200_000)
+    assert rows[2]["deductions"]["building_cents"] == rows[2]["deductions"]["fixtures_cents"] == 0
+    assert run(tax={"schedule": schedule, "diminishing": False})["tax_years"][1]["deductions"]["fixtures_cents"] == 100_000
+    assert "same year twice" in refused(tax={"schedule": [schedule[0], schedule[0]]})
+
+    alone = run()
+    one = run(tax={"owners": [{"share": 1, "other_income_cents": 12_000_000}]})
+    assert one["tax_years"] == alone["tax_years"]
+    two = run(tax={"owners": [{"share": 0.5, "other_income_cents": 12_000_000}] * 2})["tax_years"]
+    assert two[1]["owners"][0] == two[1]["owners"][1] and abs(sum(o["tax_cents"] for o in two[1]["owners"]) - two[1]["tax_cents"]) <= 1
+    uneven = run(tax={"owners": [{"share": 0.5, "other_income_cents": 20_000_000}, {"share": 0.5, "other_income_cents": 0}]})["tax_years"][1]
+    assert uneven["owners"][0]["tax_cents"] < uneven["owners"][1]["tax_cents"] <= 0
+    assert "add to 100%" in refused(tax={"owners": [{"share": 0.5}]})
+
+
+def check_loans():
+    """Loan parts add up, and offset money is the owner's own."""
+    part = BASE["loan"] | {"amount_cents": 40_000_000, "fees_cents": 0}
+    split = run(loans=[part, part | {"amount_cents": 10_000_000, "annual_rate": 0.055, "term_months": 300}])
+    assert [p["actual"]["required_payment_cents"] for p in split["loans"]][0] == 239_821
+    assert run(loans=[part, part | {"amount_cents": 10_000_000, "annual_rate": 0.055}])["loans"][1]["actual"]["required_payment_cents"] == 56_779
+    assert split["loan"]["actual"]["total_interest_cents"] == sum(p["actual"]["total_interest_cents"] for p in split["loans"]) == sum(split["months"]["interest_cents"])
+    assert abs(split["loan"]["lvr"] - 50 / 60) < 1e-9 and split["loan"]["actual"]["months"] == 360
+    assert "same first repayment" in refused(loans=[part, part | {"start_date": "2024-08-04"}])
+    one = run(loans=[BASE["loan"]])
+    assert one == run()
+
+    saved = run(loan={"offset_cents": 2_000_000, "offset_monthly_cents": 10_000})
+    sale = saved["tax_years"][1]["sale"]
+    assert saved["loan"]["offset_saves_cents"] > 0 and sale["offset_cents"] == 2_000_000 + 13 * 10_000
+    assert saved["cash_needed_cents"] == run()["cash_needed_cents"]
+    # The deposits come back, so the gain from an offset is only the interest it saves and the tax on that.
+    better = sale["profit_cents"] - run()["tax_years"][1]["sale"]["profit_cents"]
+    assert 0 < better < 200_000
+
+    tracked = run(loan={"interest_basis": "daily", "statement": {"opened": "2024-06-04", "opening_cents": 48_000_000, "rows": [
+        {"date": "2024-07-04", "type": "interest", "amount_cents": 236_712}, {"date": "2024-07-04", "type": "repayment", "amount_cents": 287_785},
+        {"date": "2024-07-20", "type": "extra", "amount_cents": 1_000_000}]}})
+    assert tracked["months"]["actual_months"] == 1 and tracked["tax_years"][0]["actual"] and not tracked["tax_years"][1]["actual"]
+    assert tracked["months"]["lump_sum_cents"][1] == 1_000_000
+
+
+if __name__ == "__main__":
+    check_months()
+    check_dates()
+    check_today()
+    check_land_tax()
+    check_costs()
+    check_values()
+    check_buying()
+    check_tax()
+    check_loans()
+    print("ledger checks passed")

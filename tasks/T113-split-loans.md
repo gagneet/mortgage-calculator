@@ -1,15 +1,15 @@
 # T113: Split loans
 
-Status: todo · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `backend/app/calculations/property.py`
+Status: done · Priority: P2 · Type: Missing · Area: `backend/app/calculations/loan.py`, `backend/app/models/property.py`, `backend/app/calculations/property.py`
 
 ## What's wrong
 One loan only. Fixed and variable splits, or two accounts at different rates, can't be modelled.
 
 ## Acceptance tests (write first)
-- [ ] `loans: [Loan]`, one to four, each with its own rate, term, changes and extras. The current single `loan` payload still works.
-- [ ] $400,000 at 6% plus $100,000 at 5.5%: required repayments $2,398.21 + $567.79.
-- [ ] Combined totals equal the sum of the parts. Loan to value uses the combined amount.
-- [ ] UI: enter a split as a percentage or an amount.
+- [x] `loans: [Loan]`, one to four, each with its own rate, term, changes and extras. The current single `loan` payload still works.
+- [x] $400,000 at 6% plus $100,000 at 5.5%: required repayments $2,398.21 + $567.79.
+- [x] Combined totals equal the sum of the parts. Loan to value uses the combined amount.
+- [x] UI: enter a split as a percentage or an amount.
 
 ## Implementation
 1. `AnalysisRequest.loans: list[Loan]`, 1 to 4. Keep `loan` as a deprecated alias: a validator accepts exactly one of the two.

@@ -1,16 +1,16 @@
 # T110: Show today, not only year one
 
-Status: todo · Priority: P1 · Type: Bug · Area: `frontend/app/page.tsx`, `RentLedger.tsx`, `Returns.tsx`, `backend/app/calculations/property.py` (stress)
+Status: done · Priority: P1 · Type: Bug · Area: `frontend/app/page.tsx`, `RentLedger.tsx`, `Returns.tsx`, `backend/app/calculations/property.py` (stress)
 
 ## What's wrong
 For a loan that started in the past, the headline is still loan year 1. "If rates rise" uses the original balance and original rate and labels it "now", ignoring rate changes and repayments since. "After tax" picks `rows[1]` as the first full tax year, but a loan starting in July already has 12 months in `rows[0]`, so it skips a year.
 
 ## Acceptance tests (write first)
-- [ ] With a start date in the past, the headline uses the current loan year and names it. A switch shows any other year.
-- [ ] Stress rows use the latest rate that applies today, today's balance and the remaining term.
-- [ ] Loan starting 4 July: "After tax" shows the first tax year. Starting 4 August: the second. Pick the first row with 12 months.
-- [ ] "Sell at the end of" doesn't default to a year that has already ended.
-- [ ] For a new purchase starting today, the page is unchanged.
+- [x] With a start date in the past, the headline uses the current loan year and names it. A switch shows any other year.
+- [x] Stress rows use the latest rate that applies today, today's balance and the remaining term.
+- [x] Loan starting 4 July: "After tax" shows the first tax year. Starting 4 August: the second. Pick the first row with 12 months.
+- [x] "Sell at the end of" doesn't default to a year that has already ended.
+- [x] For a new purchase starting today, the page is unchanged.
 
 ## Implementation
 1. `AnalysisRequest.as_of: Optional[Date]`, default `date.today()` in the route, never inside the engine.

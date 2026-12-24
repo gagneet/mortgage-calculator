@@ -1,16 +1,16 @@
 # T117: Compare lenders and work out a refinance
 
-Status: todo · Priority: P2 · Type: Missing · Area: new `backend/app/calculations/refinance.py`, new page
+Status: done · Priority: P2 · Type: Missing · Area: new `backend/app/calculations/refinance.py`, new page
 
 ## What's wrong
 There is no way to compare the current loan with other offers, or to weigh switching costs against the saving.
 
 ## Acceptance tests (write first)
-- [ ] Up to four offers: rate, fixed or variable, term, upfront fees, yearly fees, cashback.
-- [ ] Switching costs: discharge, registration, title search, valuation, settlement, break cost, and lenders mortgage insurance.
-- [ ] Shows weekly, fortnightly, monthly and yearly repayments, total cost over 2, 5 and full term, and the month the switch pays for itself.
-- [ ] Keeps the remaining term the same by default. A longer term is shown as costing more overall even if the repayment is lower.
-- [ ] Extras (offset, redraw, extra payments allowed) as yes or no.
+- [x] Up to four offers: rate, fixed or variable, term, upfront fees, yearly fees, cashback.
+- [x] Switching costs: discharge, registration, title search, valuation, settlement, break cost, and lenders mortgage insurance.
+- [x] Shows weekly, fortnightly, monthly and yearly repayments, total cost over 2, 5 and full term, and the month the switch pays for itself.
+- [x] Keeps the remaining term the same by default. A longer term is shown as costing more overall even if the repayment is lower.
+- [x] Extras (offset, redraw, extra payments allowed) as yes or no.
 
 ## Implementation
 1. `refinance.py`: `compare(balance_cents, months_left, offers, switching) -> list[dict]`. Build on `amortise`; no new repayment formula.

@@ -1,16 +1,16 @@
 # T109: Enter a quantity surveyor's schedule year by year
 
-Status: todo · Priority: P1 · Type: Missing · Area: `backend/app/calculations/returns.py`, `backend/app/models/property.py` `Tax`, `frontend/components/InputPanel.tsx`
+Status: done · Priority: P1 · Type: Missing · Area: `backend/app/calculations/returns.py`, `backend/app/models/property.py` `Tax`, `frontend/components/InputPanel.tsx`
 
 ## What's wrong
 The app estimates building claims at 2.5% and all fixtures with one average life. A quantity surveyor's report gives the exact claim for each tax year under both methods, and that is what goes on the tax return.
 
 ## Acceptance tests (write first)
-- [ ] `tax.schedule: [{tax_year, diminishing_cents, prime_cents}]`. When present, it replaces the building and fixtures estimate.
-- [ ] The chosen method picks the column. The method can't change part-way through.
-- [ ] Paste two or three columns from a spreadsheet, with a preview.
-- [ ] Building and fixtures parts are optional. Without them, the sale calculation says how it split the claim, because the parts are treated differently on sale.
-- [ ] Years outside the schedule claim nothing.
+- [x] `tax.schedule: [{tax_year, diminishing_cents, prime_cents}]`. When present, it replaces the building and fixtures estimate.
+- [x] The chosen method picks the column. The method can't change part-way through.
+- [x] Paste two or three columns from a spreadsheet, with a preview.
+- [x] Building and fixtures parts are optional. Without them, the sale calculation says how it split the claim, because the parts are treated differently on sale.
+- [x] Years outside the schedule claim nothing.
 
 ## Implementation
 1. `Tax.schedule: list[DepreciationYear]`, maximum 60, with `tax_year`, `diminishing_cents`, `prime_cents` and optional `building_cents`. Reject repeated years.

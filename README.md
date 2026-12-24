@@ -2,7 +2,8 @@
 
 What an Australian investment property costs or pays you each week. It covers the loan, strata, council rates, water
 and sewerage, land tax, insurance and upkeep for a house, townhouse, villa, apartment or unit, then projects cash flow
-and equity over the loan term.
+and equity over the loan term. It also tracks a real loan against the bank's statement, compares properties and loans,
+and works out the result of selling in any year. Properties are saved in the browser only.
 
 - `backend/`: FastAPI and numpy-financial. Every amount is an integer number of cents.
 - `frontend/`: Next.js, Tailwind CSS and Recharts. Dollars exist only on screen.
@@ -24,8 +25,16 @@ python3 -m venv backend/venv && backend/venv/bin/pip install -r backend/requirem
 
 ## Use the API
 
-`GET /api/property/options` lists dwelling types, typical costs and states. `POST /api/property/analyse` does the work.
-Interactive documentation is at `/docs` on the backend.
+All paths start with `/api/property`. Requests are described in `backend/app/models/property.py`; the interactive
+documentation pages are switched off because the site is public.
+
+| Path | What it does |
+|---|---|
+| `GET /options` | Dwelling types, typical costs, states, cash rate and inflation history |
+| `POST /analyse` | The whole analysis: years, tax years, months, loans, stress |
+| `POST /reconcile` | Checks a loan's statement against daily interest |
+| `POST /compare-loans` | The current loan against up to four offers |
+| `POST /export` | The analysis as an Excel file |
 
 ```bash
 curl -X POST http://localhost:8000/api/property/analyse -H 'Content-Type: application/json' -d '{
@@ -89,16 +98,19 @@ builds and restarts both services.
 
 ## Limits
 
-After-tax figures are for one Australian resident who owns the whole property. Companies, trusts, super funds, foreign
+After-tax figures are for one to four Australian residents, each taxed on their share. Land tax uses the scale for one
+owner. Companies, trusts, super funds, foreign
 buyers and people on income support have different rules. Other income and tax brackets stay at today's level, and tax is
 counted in the year it relates to. This is general information, not tax advice.
 
-Two files hold rules that change, and need checking every July:
+These hold rules or figures that change, and need checking every July:
 
 - `backend/app/calculations/tax.py`: income tax, stamp duty by state, and the negative gearing and capital gains rules
   that start on 1 July 2027. The capital gains tests use the worked examples in the
   [government's explainer](https://budget.gov.au/content/factsheets/download/tax-explainers-negative-gearing-capital-gains-tax.pdf).
 - `backend/app/calculations/property.py`: land tax by state, for a person with no other taxable land there.
+- `backend/app/data/`: cash rate and inflation history from the Reserve Bank. `tests/test_reports.py` fails when a file
+  was last checked more than 13 months ago.
 
 Not confirmed against an official 2026-27 source: Victorian and Northern Territory stamp duty (their sites refuse automated
 reads), and Tasmania's, whose official page still shows the 2013 scale. The Act's order for using up waiting rental losses

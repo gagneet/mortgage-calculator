@@ -1,16 +1,16 @@
 # T112: More cost lines, and real amounts by year or month
 
-Status: todo · Priority: P2 · Type: Missing · Area: `backend/app/models/property.py` `AnnualCosts`, `backend/app/calculations/property.py`, `frontend/components/InputPanel.tsx`, `Results.tsx`
+Status: done · Priority: P2 · Type: Missing · Area: `backend/app/models/property.py` `AnnualCosts`, `backend/app/calculations/property.py`, `frontend/components/InputPanel.tsx`, `Results.tsx`
 
 ## What's wrong
 There are five cost lines. Letting fees, tenant advertising, building and contents insurance, cleaning, gardening, pool, pest, accounting, legal and utilities all go into "Repairs and upkeep". Every cost starts growing in year 2 at one rate, and a year's real figure can't be entered.
 
 ## Acceptance tests (write first)
-- [ ] Users can add named cost lines with amount, frequency and growth rate.
-- [ ] Letting fee as weeks of rent, charged each time a tenant changes, with "new tenant every N years".
-- [ ] Any line can have an actual amount for a tax year. Later years grow from it.
-- [ ] A July to June month grid shows when bills fall due, with rent by payment date (some months have three fortnightly payments).
-- [ ] Totals reconcile: sum of lines = `total_costs_cents`, tested.
+- [x] Users can add named cost lines with amount, frequency and growth rate.
+- [x] Letting fee as weeks of rent, charged each time a tenant changes, with "new tenant every N years".
+- [x] Any line can have an actual amount for a tax year. Later years grow from it.
+- [x] A July to June month grid shows when bills fall due, with rent by payment date (some months have three fortnightly payments).
+- [x] Totals reconcile: sum of lines = `total_costs_cents`, tested.
 
 ## Implementation
 1. Models:
