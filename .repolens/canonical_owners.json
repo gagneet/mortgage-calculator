@@ -10,13 +10,15 @@
       "owner_exists": true,
       "symbols": [
         "monthly_payment",
-        "amortise"
+        "amortise",
+        "accrued_interest"
       ],
       "missing_symbols": [],
       "rule": "Work out repayments and schedules only through monthly_payment and amortise.",
       "why": "The old engine had a second loop for extra repayments that recalculated the repayment monthly and hid most of the saving.",
       "tests": [
-        "backend/tests/test_engine.py"
+        "backend/tests/test_engine.py",
+        "backend/tests/test_loan.py"
       ],
       "detectable": true,
       "known_violations": [],
@@ -27,7 +29,11 @@
       "consumers": [
         {
           "path": "backend/app/calculations/property.py",
-          "surface": "yearly projection and rate rises"
+          "surface": "monthly ledger and rate rises"
+        },
+        {
+          "path": "backend/app/calculations/refinance.py",
+          "surface": "loan comparison"
         }
       ],
       "featuretrace_tags": null,
@@ -126,6 +132,73 @@
       "metric_id": null
     },
     {
+      "concept": "monthly-ledger",
+      "language": "python",
+      "owner": "backend/app/calculations/ledger.py",
+      "owner_exists": true,
+      "symbols": [
+        "Ledger",
+        "spread",
+        "spread_by",
+        "total_by",
+        "tax_year"
+      ],
+      "missing_symbols": [],
+      "rule": "Every yearly or monthly report is a sum of the ledger's months. Split yearly amounts only with spread.",
+      "why": "Loan years and tax years used to be worked out separately, so their totals could differ.",
+      "tests": [
+        "backend/tests/test_ledger.py",
+        "backend/tests/test_parity.py"
+      ],
+      "detectable": false,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/calculations/property.py",
+          "surface": "loan years and months"
+        },
+        {
+          "path": "backend/app/calculations/returns.py",
+          "surface": "tax years and selling"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
+      "concept": "property-value",
+      "language": "python",
+      "owner": "backend/app/calculations/value.py",
+      "owner_exists": true,
+      "symbols": [
+        "value_path"
+      ],
+      "missing_symbols": [],
+      "rule": "Read the property's value on a day only from value_path.",
+      "why": "The growth formula was written twice, so a valuation would have changed one table and not the other.",
+      "tests": [
+        "backend/tests/test_ledger.py"
+      ],
+      "detectable": false,
+      "known_violations": [],
+      "found_violations": [],
+      "new_violations": [],
+      "resolved_violations": [],
+      "detail": [],
+      "consumers": [
+        {
+          "path": "backend/app/routes/property.py",
+          "surface": "the one value function passed to both reports"
+        }
+      ],
+      "featuretrace_tags": null,
+      "metric_id": null
+    },
+    {
       "concept": "cents-to-dollars",
       "language": "javascript",
       "owner": "frontend/lib/format.ts",
@@ -175,5 +248,5 @@
     "javascript": 0,
     "python": 0
   },
-  "content_sha256": "cbfe1625192f4c5c6903e874b86b8a34c3fe78b8858f85bd48c51a2f525b554e"
+  "content_sha256": "a9fea9b158fb20d7230e99a5a51d5905ef676c6d85a1b028b55d24810fc5f5a7"
 }

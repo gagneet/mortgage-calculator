@@ -10,7 +10,8 @@ from datetime import date
 
 import numpy as np
 
-from app.calculations.returns import internal_rate, tax_year
+from app.calculations.ledger import tax_year
+from app.calculations.returns import internal_rates
 from app.calculations.tax import gain_tax, income_tax, losses_are_quarantined, real_gain, stamp_duty_cents, total_tax
 from app.models.property import AnalysisRequest
 from app.routes.property import analyse_property
@@ -91,7 +92,8 @@ def check_returns():
     assert tax_year(date(2027, 6, 30)) == 2027 and tax_year(date(2027, 7, 1)) == 2028
     old_home = run()
     rows = old_home["tax_years"]
-    assert [r["months"] for r in rows[:2]] == [6, 12] and sum(r["months"] for r in rows) == 360
+    # Settlement defaults to 15 December, a month before the first repayment, so seven months fall in 2026-27.
+    assert [r["months"] for r in rows[:2]] == [7, 12] and sum(r["months"] for r in rows) == 360
     # The same money, whether it is grouped by loan year or tax year.
     assert abs(sum(r["before_tax_cents"] for r in rows) - old_home["years"][-1]["cumulative_cash_flow_cents"]) <= 40
     assert old_home["cash_needed_cents"] == sum(old_home["upfront"].values()) == (
@@ -126,7 +128,7 @@ def check_returns():
                land_tax={"applies": False}, purchase={"stamp_duty_cents": 0, "legal_cents": 0, "furnishings_cents": 0},
                tax={"construction_cost_cents": 0}, sale={"selling_rate": 0, "savings_rate": 0})["tax_years"][-1]["sale"]
     assert idle["profit_cents"] == idle["ahead_of_savings_cents"] == 0 and abs(idle["annual_return"]) < 1e-9
-    assert abs(internal_rate(np.array([-100.0, 0, 121]), np.array([0.0, 1, 2])) - 0.1) < 1e-9
+    assert abs(internal_rates(np.array([[-100.0, 0, 121]]), np.array([0.0, 1, 2]))[0] - 0.1) < 1e-9
     assert run(loan={"amount_cents": 90_000_000})["tax_years"][0]["sale"]["annual_return"] is None
     assert len(run(loan={"term_months": 1})["tax_years"]) == 1
 

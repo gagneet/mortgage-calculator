@@ -1,0 +1,465 @@
+{
+ "about": "Made-up property. Written by make_parity.py.",
+ "request": {
+  "property": {
+   "dwelling": "townhouse",
+   "state": "ACT",
+   "price_cents": 65000000
+  },
+  "loan": {
+   "amount_cents": 52000000,
+   "annual_rate": 0.061,
+   "term_months": 336,
+   "start_date": "2024-07-18",
+   "interest_basis": "daily",
+   "repayment_mode": "hold",
+   "rate_changes": [
+    {
+     "date": "2025-02-20",
+     "rate": 0.0585
+    },
+    {
+     "date": "2025-05-23",
+     "rate": 0.056
+    },
+    {
+     "date": "2026-03-19",
+     "rate": 0.0585
+    },
+    {
+     "date": "2027-09-09",
+     "rate": 0.0525
+    }
+   ],
+   "lump_sums": [
+    {
+     "date": "2025-08-08",
+     "amount_cents": 2500000
+    },
+    {
+     "date": "2028-01-14",
+     "amount_cents": 1500000
+    }
+   ]
+  },
+  "income": {
+   "weekly_rent_cents": 64000,
+   "vacancy_weeks": 2,
+   "management_rate": 0.07,
+   "growth_rate": 0.03
+  },
+  "cost_lines": [
+   {
+    "id": "strata",
+    "label": "strata",
+    "amount_cents": 480000,
+    "grows_from_year": 2
+   },
+   {
+    "id": "council_rates",
+    "label": "council_rates",
+    "amount_cents": 210000,
+    "grows_from_year": 2
+   },
+   {
+    "id": "insurance",
+    "label": "insurance",
+    "amount_cents": 150000,
+    "grows_from_year": 2
+   },
+   {
+    "id": "maintenance",
+    "label": "maintenance",
+    "amount_cents": 90000,
+    "grows_from_year": 5
+   }
+  ],
+  "land_tax": {
+   "applies": false
+  },
+  "cost_growth_rate": 0.025,
+  "purchase": {
+   "settlement_date": "2024-06-18"
+  }
+ },
+ "clears": "2045-07-18",
+ "years": [
+  {
+   "tax_year": 2024,
+   "interest": 2607.12,
+   "principal": 624.39,
+   "lump_sum": 0.0,
+   "rent": 2666.67,
+   "strata": 400.0,
+   "council_rates": 175.0,
+   "insurance": 125.0,
+   "maintenance": 75.0,
+   "management": 186.67,
+   "balance": 519375.61
+  },
+  {
+   "tax_year": 2025,
+   "interest": 30761.78,
+   "principal": 8016.38,
+   "lump_sum": 0.0,
+   "rent": 32080.0,
+   "strata": 4810.0,
+   "council_rates": 2104.38,
+   "insurance": 1503.12,
+   "maintenance": 900.0,
+   "management": 2245.6,
+   "balance": 511359.24
+  },
+  {
+   "tax_year": 2026,
+   "interest": 27422.59,
+   "principal": 11355.57,
+   "lump_sum": 25000.0,
+   "rent": 33042.4,
+   "strata": 4930.25,
+   "council_rates": 2156.98,
+   "insurance": 1540.7,
+   "maintenance": 900.0,
+   "management": 2312.97,
+   "balance": 475003.67
+  },
+  {
+   "tax_year": 2027,
+   "interest": 27492.67,
+   "principal": 11285.48,
+   "lump_sum": 0.0,
+   "rent": 34033.67,
+   "strata": 5053.51,
+   "council_rates": 2210.91,
+   "insurance": 1579.22,
+   "maintenance": 900.0,
+   "management": 2382.36,
+   "balance": 463718.19
+  },
+  {
+   "tax_year": 2028,
+   "interest": 24080.4,
+   "principal": 14697.76,
+   "lump_sum": 15000.0,
+   "rent": 35054.68,
+   "strata": 5179.84,
+   "council_rates": 2266.18,
+   "insurance": 1618.7,
+   "maintenance": 901.88,
+   "management": 2453.83,
+   "balance": 434020.43
+  },
+  {
+   "tax_year": 2029,
+   "interest": 22399.61,
+   "principal": 16378.54,
+   "lump_sum": 0.0,
+   "rent": 36106.32,
+   "strata": 5309.34,
+   "council_rates": 2322.84,
+   "insurance": 1659.17,
+   "maintenance": 924.42,
+   "management": 2527.44,
+   "balance": 417641.89
+  },
+  {
+   "tax_year": 2030,
+   "interest": 21518.75,
+   "principal": 17259.41,
+   "lump_sum": 0.0,
+   "rent": 37189.51,
+   "strata": 5442.07,
+   "council_rates": 2380.91,
+   "insurance": 1700.65,
+   "maintenance": 947.53,
+   "management": 2603.27,
+   "balance": 400382.48
+  },
+  {
+   "tax_year": 2031,
+   "interest": 20590.51,
+   "principal": 18187.65,
+   "lump_sum": 0.0,
+   "rent": 38305.2,
+   "strata": 5578.13,
+   "council_rates": 2440.43,
+   "insurance": 1743.16,
+   "maintenance": 971.22,
+   "management": 2681.36,
+   "balance": 382194.83
+  },
+  {
+   "tax_year": 2032,
+   "interest": 19666.68,
+   "principal": 19111.47,
+   "lump_sum": 0.0,
+   "rent": 39454.35,
+   "strata": 5717.58,
+   "council_rates": 2501.44,
+   "insurance": 1786.74,
+   "maintenance": 995.5,
+   "management": 2761.8,
+   "balance": 363083.36
+  },
+  {
+   "tax_year": 2033,
+   "interest": 18584.49,
+   "principal": 20193.66,
+   "lump_sum": 0.0,
+   "rent": 40637.98,
+   "strata": 5860.52,
+   "council_rates": 2563.98,
+   "insurance": 1831.41,
+   "maintenance": 1020.39,
+   "management": 2844.66,
+   "balance": 342889.7
+  },
+  {
+   "tax_year": 2034,
+   "interest": 17498.44,
+   "principal": 21279.71,
+   "lump_sum": 0.0,
+   "rent": 41857.12,
+   "strata": 6007.03,
+   "council_rates": 2628.08,
+   "insurance": 1877.2,
+   "maintenance": 1045.9,
+   "management": 2930.0,
+   "balance": 321609.99
+  },
+  {
+   "tax_year": 2035,
+   "interest": 16353.98,
+   "principal": 22424.17,
+   "lump_sum": 0.0,
+   "rent": 43112.84,
+   "strata": 6157.21,
+   "council_rates": 2693.78,
+   "insurance": 1924.13,
+   "maintenance": 1072.05,
+   "management": 3017.9,
+   "balance": 299185.81
+  },
+  {
+   "tax_year": 2036,
+   "interest": 15189.78,
+   "principal": 23588.38,
+   "lump_sum": 0.0,
+   "rent": 44406.22,
+   "strata": 6311.14,
+   "council_rates": 2761.12,
+   "insurance": 1972.23,
+   "maintenance": 1098.85,
+   "management": 3108.44,
+   "balance": 275597.43
+  },
+  {
+   "tax_year": 2037,
+   "interest": 13879.34,
+   "principal": 24898.81,
+   "lump_sum": 0.0,
+   "rent": 45738.41,
+   "strata": 6468.92,
+   "council_rates": 2830.15,
+   "insurance": 2021.54,
+   "maintenance": 1126.32,
+   "management": 3201.69,
+   "balance": 250698.62
+  },
+  {
+   "tax_year": 2038,
+   "interest": 12540.24,
+   "principal": 26237.92,
+   "lump_sum": 0.0,
+   "rent": 47110.56,
+   "strata": 6630.64,
+   "council_rates": 2900.9,
+   "insurance": 2072.07,
+   "maintenance": 1154.48,
+   "management": 3297.74,
+   "balance": 224460.71
+  },
+  {
+   "tax_year": 2039,
+   "interest": 11129.12,
+   "principal": 27649.04,
+   "lump_sum": 0.0,
+   "rent": 48523.88,
+   "strata": 6796.4,
+   "council_rates": 2973.43,
+   "insurance": 2123.88,
+   "maintenance": 1183.34,
+   "management": 3396.67,
+   "balance": 196811.67
+  },
+  {
+   "tax_year": 2040,
+   "interest": 9668.46,
+   "principal": 29109.7,
+   "lump_sum": 0.0,
+   "rent": 49979.59,
+   "strata": 6966.31,
+   "council_rates": 3047.76,
+   "insurance": 2176.97,
+   "maintenance": 1212.92,
+   "management": 3498.57,
+   "balance": 167701.97
+  },
+  {
+   "tax_year": 2041,
+   "interest": 8076.53,
+   "principal": 30701.62,
+   "lump_sum": 0.0,
+   "rent": 51478.98,
+   "strata": 7140.47,
+   "council_rates": 3123.96,
+   "insurance": 2231.4,
+   "maintenance": 1243.24,
+   "management": 3603.53,
+   "balance": 137000.35
+  },
+  {
+   "tax_year": 2042,
+   "interest": 6425.34,
+   "principal": 32352.81,
+   "lump_sum": 0.0,
+   "rent": 53023.35,
+   "strata": 7318.98,
+   "council_rates": 3202.06,
+   "insurance": 2287.18,
+   "maintenance": 1274.33,
+   "management": 3711.63,
+   "balance": 104647.54
+  },
+  {
+   "tax_year": 2043,
+   "interest": 4685.35,
+   "principal": 34092.8,
+   "lump_sum": 0.0,
+   "rent": 54614.05,
+   "strata": 7501.96,
+   "council_rates": 3282.11,
+   "insurance": 2344.36,
+   "maintenance": 1306.18,
+   "management": 3822.98,
+   "balance": 70554.74
+  },
+  {
+   "tax_year": 2044,
+   "interest": 2859.07,
+   "principal": 35919.08,
+   "lump_sum": 0.0,
+   "rent": 56252.47,
+   "strata": 7689.51,
+   "council_rates": 3364.16,
+   "insurance": 2402.97,
+   "maintenance": 1338.84,
+   "management": 3937.67,
+   "balance": 34635.66
+  },
+  {
+   "tax_year": 2045,
+   "interest": 919.99,
+   "principal": 34635.66,
+   "lump_sum": 0.0,
+   "rent": 57940.05,
+   "strata": 7881.75,
+   "council_rates": 3448.26,
+   "insurance": 2463.05,
+   "maintenance": 1372.31,
+   "management": 4055.8,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2046,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 59678.25,
+   "strata": 8078.79,
+   "council_rates": 3534.47,
+   "insurance": 2524.62,
+   "maintenance": 1406.62,
+   "management": 4177.48,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2047,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 61468.6,
+   "strata": 8280.76,
+   "council_rates": 3622.83,
+   "insurance": 2587.74,
+   "maintenance": 1441.78,
+   "management": 4302.8,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2048,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 63312.66,
+   "strata": 8487.78,
+   "council_rates": 3713.4,
+   "insurance": 2652.43,
+   "maintenance": 1477.83,
+   "management": 4431.89,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2049,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 65212.03,
+   "strata": 8699.97,
+   "council_rates": 3806.24,
+   "insurance": 2718.74,
+   "maintenance": 1514.77,
+   "management": 4564.84,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2050,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 67168.4,
+   "strata": 8917.47,
+   "council_rates": 3901.39,
+   "insurance": 2786.71,
+   "maintenance": 1552.64,
+   "management": 4701.79,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2051,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 69183.45,
+   "strata": 9140.41,
+   "council_rates": 3998.93,
+   "insurance": 2856.38,
+   "maintenance": 1591.46,
+   "management": 4842.84,
+   "balance": 0.0
+  },
+  {
+   "tax_year": 2052,
+   "interest": 0.0,
+   "principal": 0.0,
+   "lump_sum": 0.0,
+   "rent": 65157.81,
+   "strata": 8570.32,
+   "council_rates": 3749.52,
+   "insurance": 2678.23,
+   "maintenance": 1492.2,
+   "management": 4561.05,
+   "balance": 0.0
+  }
+ ]
+}
