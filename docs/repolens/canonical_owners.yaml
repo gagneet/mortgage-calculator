@@ -9,7 +9,7 @@ concepts:
     detect: 'npf\.(pmt|ipmt|ppmt)\('
     allow: [backend/app/calculations/loan.py]
     known_violations: []
-    tests: [backend/tests/test_engine.py, backend/tests/test_loan.py]
+    tests: [backend/tests/test_engine.py, backend/tests/test_loan.py, backend/tests/test_real_life.py]
     consumers:
       - {path: backend/app/calculations/property.py, surface: monthly ledger and rate rises}
       - {path: backend/app/calculations/refinance.py, surface: loan comparison}

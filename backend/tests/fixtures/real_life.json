@@ -1,0 +1,565 @@
+{
+ "about": "Made-up property. Written by make_real_life.py.",
+ "request": {
+  "property": {
+   "dwelling": "apartment",
+   "state": "ACT",
+   "price_cents": 67500000,
+   "block_value_cents": 600000000,
+   "unit_entitlement": 0.0125
+  },
+  "loan": {
+   "amount_cents": 54000000,
+   "lmi_cents": 900000,
+   "lmi_borrowed": true,
+   "annual_rate": 0.0625,
+   "term_months": 360,
+   "start_date": "2024-03-16",
+   "interest_basis": "daily",
+   "repayment_mode": "hold",
+   "repayment_cents": 360000,
+   "statement": {
+    "opened": "2024-02-16",
+    "opening_cents": 54900000,
+    "rows": [
+     {
+      "date": "2024-03-17",
+      "type": "interest",
+      "amount_cents": 272620
+     },
+     {
+      "date": "2024-03-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-04-16",
+      "type": "interest",
+      "amount_cents": 290957
+     },
+     {
+      "date": "2024-04-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-05-16",
+      "type": "interest",
+      "amount_cents": 281217
+     },
+     {
+      "date": "2024-05-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-05-21",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.065
+     },
+     {
+      "date": "2024-06-17",
+      "type": "interest",
+      "amount_cents": 299908
+     },
+     {
+      "date": "2024-06-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-07-16",
+      "type": "interest",
+      "amount_cents": 291724
+     },
+     {
+      "date": "2024-07-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-08-16",
+      "type": "interest",
+      "amount_cents": 301071
+     },
+     {
+      "date": "2024-08-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-08-29",
+      "type": "extra",
+      "amount_cents": 1500000
+     },
+     {
+      "date": "2024-09-16",
+      "type": "interest",
+      "amount_cents": 295937
+     },
+     {
+      "date": "2024-09-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-10-16",
+      "type": "interest",
+      "amount_cents": 282688
+     },
+     {
+      "date": "2024-10-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-11-17",
+      "type": "interest",
+      "amount_cents": 291684
+     },
+     {
+      "date": "2024-11-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2024-11-19",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.0675
+     },
+     {
+      "date": "2024-12-16",
+      "type": "interest",
+      "amount_cents": 291669
+     },
+     {
+      "date": "2024-12-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-01-16",
+      "type": "interest",
+      "amount_cents": 302120
+     },
+     {
+      "date": "2025-01-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-01-24",
+      "type": "extra",
+      "amount_cents": 200000
+     },
+     {
+      "date": "2025-01-24",
+      "type": "redraw",
+      "amount_cents": 200000
+     },
+     {
+      "date": "2025-02-17",
+      "type": "interest",
+      "amount_cents": 301788
+     },
+     {
+      "date": "2025-02-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-03-07",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.065
+     },
+     {
+      "date": "2025-03-17",
+      "type": "interest",
+      "amount_cents": 269040
+     },
+     {
+      "date": "2025-03-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-04-16",
+      "type": "interest",
+      "amount_cents": 289787
+     },
+     {
+      "date": "2025-04-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-05-16",
+      "type": "interest",
+      "amount_cents": 280064
+     },
+     {
+      "date": "2025-05-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-06-12",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.0625
+     },
+     {
+      "date": "2025-06-16",
+      "type": "interest",
+      "amount_cents": 287524
+     },
+     {
+      "date": "2025-06-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-07-16",
+      "type": "interest",
+      "amount_cents": 268509
+     },
+     {
+      "date": "2025-07-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-08-17",
+      "type": "interest",
+      "amount_cents": 276974
+     },
+     {
+      "date": "2025-08-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-09-16",
+      "type": "interest",
+      "amount_cents": 276533
+     },
+     {
+      "date": "2025-09-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-09-18",
+      "type": "dishonour",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-09-21",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-10-16",
+      "type": "interest",
+      "amount_cents": 267369
+     },
+     {
+      "date": "2025-10-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-11-17",
+      "type": "interest",
+      "amount_cents": 275598
+     },
+     {
+      "date": "2025-11-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2025-12-16",
+      "type": "interest",
+      "amount_cents": 266275
+     },
+     {
+      "date": "2025-12-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-01-16",
+      "type": "interest",
+      "amount_cents": 274653
+     },
+     {
+      "date": "2026-01-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-02-13",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.065
+     },
+     {
+      "date": "2026-02-16",
+      "type": "interest",
+      "amount_cents": 275261
+     },
+     {
+      "date": "2026-02-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-03-16",
+      "type": "interest",
+      "amount_cents": 257148
+     },
+     {
+      "date": "2026-03-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-04-16",
+      "type": "interest",
+      "amount_cents": 284132
+     },
+     {
+      "date": "2026-04-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-05-15",
+      "type": "rate_change",
+      "amount_cents": 0,
+      "rate": 0.0725
+     },
+     {
+      "date": "2026-05-17",
+      "type": "interest",
+      "amount_cents": 275617
+     },
+     {
+      "date": "2026-05-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-06-16",
+      "type": "interest",
+      "amount_cents": 315930
+     },
+     {
+      "date": "2026-06-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-07-16",
+      "type": "interest",
+      "amount_cents": 305476
+     },
+     {
+      "date": "2026-07-16",
+      "type": "repayment",
+      "amount_cents": 360000
+     },
+     {
+      "date": "2026-08-17",
+      "type": "interest",
+      "amount_cents": 315323
+     },
+     {
+      "date": "2026-08-17",
+      "type": "repayment",
+      "amount_cents": 360000
+     }
+    ]
+   }
+  },
+  "income": {
+   "weekly_rent_cents": 58000,
+   "paid": "fortnightly",
+   "vacancy_weeks": 0,
+   "management_rate": 0.077,
+   "growth_rate": 0
+  },
+  "cost_lines": [
+   {
+    "id": "strata",
+    "label": "Strata",
+    "amount_cents": 360000,
+    "times_a_year": 2,
+    "due_month": 3,
+    "growth_rate": 0
+   },
+   {
+    "id": "water",
+    "label": "Water",
+    "amount_cents": 80000,
+    "times_a_year": 4,
+    "growth_rate": 0
+   }
+  ],
+  "purchase": {
+   "contract_date": "2022-03-10",
+   "settlement_date": "2024-02-16",
+   "building_work_cents": 1200000,
+   "rebate_cents": 1000000,
+   "adjustments_cents": 70000,
+   "searches_cents": 42000,
+   "new_build": true
+  },
+  "tax": {
+   "owners": [
+    {
+     "share": 0.99,
+     "other_income_cents": 11000000
+    },
+    {
+     "share": 0.01,
+     "other_income_cents": 4000000
+    }
+   ]
+  },
+  "as_of": "2026-09-01"
+ },
+ "minimums": [
+  {
+   "month": 4,
+   "cents": 346464
+  },
+  {
+   "month": 10,
+   "cents": 344986
+  },
+  {
+   "month": 13,
+   "cents": 336120
+  },
+  {
+   "month": 16,
+   "cents": 327110
+  },
+  {
+   "month": 24,
+   "cents": 333871
+  },
+  {
+   "month": 27,
+   "cents": 358433
+  }
+ ],
+ "closings": [
+  54812620,
+  54743577,
+  54664794,
+  54604702,
+  54536426,
+  54477497,
+  52913434,
+  52836122,
+  52767806,
+  52699475,
+  52641595,
+  52583383,
+  52492423,
+  52422210,
+  52342274,
+  52269798,
+  52178307,
+  52095281,
+  52011814,
+  51919183,
+  51834781,
+  51741056,
+  51655709,
+  51570970,
+  51468118,
+  51392250,
+  51307867,
+  51263797,
+  51209273,
+  51164596
+ ],
+ "interests": [
+  272620,
+  290957,
+  281217,
+  299908,
+  291724,
+  301071,
+  295937,
+  282688,
+  291684,
+  291669,
+  302120,
+  301788,
+  269040,
+  289787,
+  280064,
+  287524,
+  268509,
+  276974,
+  276533,
+  267369,
+  275598,
+  266275,
+  274653,
+  275261,
+  257148,
+  284132,
+  275617,
+  315930,
+  305476,
+  315323
+ ],
+ "dishonoured": [
+  19,
+  20
+ ],
+ "rent": {
+  "changes": [
+   {
+    "date": "2024-08-30",
+    "weekly_cents": 60000
+   }
+  ],
+  "first": "2024-03-01",
+  "years": {
+   "2024": 1044000,
+   "2025": 3104000
+  }
+ },
+ "csv": "\"Transaction Date\",\"Description\",\"Amount\",\"Balance\"\n\"17/08/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/08/2026\",\"Interest Charged\",\"-3153.23\",\"0\"\n\"16/07/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/07/2026\",\"Interest Charged\",\"-3054.76\",\"0\"\n\"16/06/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/06/2026\",\"Interest Charged\",\"-3159.30\",\"0\"\n\"17/05/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/05/2026\",\"Interest Charged\",\"-2756.17\",\"0\"\n\"15/05/2026\",\"Change in Interest Rate on 15/05/26 to 7.250% Per Annum\",\"0\",\"0\"\n\"16/04/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/04/2026\",\"Interest Charged\",\"-2841.32\",\"0\"\n\"16/03/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/03/2026\",\"Interest Charged\",\"-2571.48\",\"0\"\n\"16/02/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/02/2026\",\"Interest Charged\",\"-2752.61\",\"0\"\n\"13/02/2026\",\"Change in Interest Rate on 13/02/26 to 6.500% Per Annum\",\"0\",\"0\"\n\"16/01/2026\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/01/2026\",\"Interest Charged\",\"-2746.53\",\"0\"\n\"16/12/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/12/2025\",\"Interest Charged\",\"-2662.75\",\"0\"\n\"17/11/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/11/2025\",\"Interest Charged\",\"-2755.98\",\"0\"\n\"16/10/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/10/2025\",\"Interest Charged\",\"-2673.69\",\"0\"\n\"21/09/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"18/09/2025\",\"Repayment dishonoured\",\"-3600\",\"0\"\n\"16/09/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/09/2025\",\"Interest Charged\",\"-2765.33\",\"0\"\n\"17/08/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/08/2025\",\"Interest Charged\",\"-2769.74\",\"0\"\n\"16/07/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/07/2025\",\"Interest Charged\",\"-2685.09\",\"0\"\n\"16/06/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/06/2025\",\"Interest Charged\",\"-2875.24\",\"0\"\n\"12/06/2025\",\"Change in Interest Rate on 12/06/25 to 6.250% Per Annum\",\"0\",\"0\"\n\"16/05/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/05/2025\",\"Interest Charged\",\"-2800.64\",\"0\"\n\"16/04/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/04/2025\",\"Interest Charged\",\"-2897.87\",\"0\"\n\"17/03/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/03/2025\",\"Interest Charged\",\"-2690.40\",\"0\"\n\"07/03/2025\",\"Change in Interest Rate on 07/03/25 to 6.500% Per Annum\",\"0\",\"0\"\n\"17/02/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/02/2025\",\"Interest Charged\",\"-3017.88\",\"0\"\n\"24/01/2025\",\"Redraw\",\"-2000\",\"0\"\n\"24/01/2025\",\"Extra repayment\",\"2000\",\"0\"\n\"16/01/2025\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/01/2025\",\"Interest Charged\",\"-3021.20\",\"0\"\n\"16/12/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/12/2024\",\"Interest Charged\",\"-2916.69\",\"0\"\n\"19/11/2024\",\"Change in Interest Rate on 19/11/24 to 6.750% Per Annum\",\"0\",\"0\"\n\"17/11/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/11/2024\",\"Interest Charged\",\"-2916.84\",\"0\"\n\"16/10/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/10/2024\",\"Interest Charged\",\"-2826.88\",\"0\"\n\"16/09/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/09/2024\",\"Interest Charged\",\"-2959.37\",\"0\"\n\"29/08/2024\",\"Extra repayment\",\"15000\",\"0\"\n\"16/08/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/08/2024\",\"Interest Charged\",\"-3010.71\",\"0\"\n\"16/07/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/07/2024\",\"Interest Charged\",\"-2917.24\",\"0\"\n\"17/06/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/06/2024\",\"Interest Charged\",\"-2999.08\",\"0\"\n\"21/05/2024\",\"Change in Interest Rate on 21/05/24 to 6.500% Per Annum\",\"0\",\"0\"\n\"16/05/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/05/2024\",\"Interest Charged\",\"-2812.17\",\"0\"\n\"16/04/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"16/04/2024\",\"Interest Charged\",\"-2909.57\",\"0\"\n\"17/03/2024\",\"Repayment/payment\",\"3600\",\"0\"\n\"17/03/2024\",\"Interest Charged\",\"-2726.20\",\"0\"",
+ "settlement": {
+  "price_cents": 67500000,
+  "deposits": [
+   {
+    "date": "2022-03-10",
+    "amount_cents": 2000000
+   },
+   {
+    "date": "2023-03-10",
+    "amount_cents": 4750000
+   }
+  ],
+  "rates_cents": 45000,
+  "water_cents": -5000,
+  "strata_cents": 30000,
+  "certificate_cents": 35000,
+  "platform_cents": 7000,
+  "changes_cents": 1200000,
+  "allowance_cents": 1000000,
+  "balance_due_cents": 61062000
+ }
+}

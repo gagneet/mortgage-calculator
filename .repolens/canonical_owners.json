@@ -18,7 +18,8 @@
       "why": "The old engine had a second loop for extra repayments that recalculated the repayment monthly and hid most of the saving.",
       "tests": [
         "backend/tests/test_engine.py",
-        "backend/tests/test_loan.py"
+        "backend/tests/test_loan.py",
+        "backend/tests/test_real_life.py"
       ],
       "detectable": true,
       "known_violations": [],
@@ -248,5 +249,5 @@
     "javascript": 0,
     "python": 0
   },
-  "content_sha256": "98e2794cad11b876f84ad7e10bfab4ae8f4ad442eaf3549cf3fd26c02b2bafdd"
+  "content_sha256": "53eae3fa8fd56a0c54381efff1daedaea95e8bcaed55a49e06a331144fe71990"
 }

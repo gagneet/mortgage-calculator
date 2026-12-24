@@ -12,7 +12,7 @@ run() {
 }
 
 PYTHON=python; [ -x backend/venv/bin/python ] && PYTHON=venv/bin/python
-for suite in engine tax loan ledger reports parity; do run env -C backend "$PYTHON" -m "tests.test_$suite"; done
+for suite in engine tax loan ledger reports parity real_life; do run env -C backend "$PYTHON" -m "tests.test_$suite"; done
 run env -C frontend npx tsc --noEmit
 run env -C frontend npm run --silent lint
 run env -C frontend npm test

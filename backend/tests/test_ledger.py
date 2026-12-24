@@ -93,6 +93,9 @@ def check_today():
     row = 24
     assert now["as_of"]["balance_cents"] == now["months"]["closing_cents"][row] and now["stress"][0]["annual_rate"] == 0.05
     assert abs(now["stress"][0]["monthly_payment_cents"] - now["months"]["required_cents"][row]) <= 1
+    # A lender starts from what is really owed, so rates that don't move leave the minimum where it is.
+    ahead = run(loan=changes | {"lump_sums": [{"month": 6, "amount_cents": 1_000_000}]}, as_of="2025-07-20")
+    assert ahead["as_of"]["month"] == 13 and abs(ahead["stress"][0]["monthly_payment_cents"] - ahead["months"]["required_cents"][12]) <= 1
     assert run(loan=changes)["as_of"]["loan_year"] == 1
     both = run(loan={"interest_only_months": 60})["stress"][0]
     assert both["interest_only_payment_cents"] == 240_000 < both["monthly_payment_cents"]

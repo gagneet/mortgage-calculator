@@ -74,8 +74,8 @@ def amortise(
 ) -> list[dict]:
     """Month-by-month schedule from the first repayment on `start`; the loan is drawn on `funded`.
 
-    The required repayment is set at the start, at each rate change and when interest-only ends, as if nothing
-    extra had been paid. Extras come on top, so they shorten the loan instead of shrinking the repayment.
+    The required repayment is set at the start, at each rate change and when interest-only ends, from the balance
+    owed then, as a lender does. Extras between changes don't alter it, so they shorten the loan.
     "hold" keeps the repayment up when the required one falls. `known` holds months that have already happened,
     from the bank statement; they are used as they are and the projection carries on from their balance. A known
     month with only a closing balance is projected, then corrected to it.
@@ -107,6 +107,7 @@ def amortise(
     rate, balance, offset = annual_rate, amount_cents, offset_cents
     scheduled = amount_cents  # the balance if only the required repayments were ever made
     required = 0 if interest_only_months else monthly_payment(amount_cents, rate, term_months)
+    planned = required  # what `scheduled` is paid down by: the repayment if nothing extra had been paid
     paying = max(required, repayment_cents)
     previous, next_instalment = funded, funded
     rows: list[dict] = []
@@ -123,7 +124,8 @@ def amortise(
         if month in rates:
             rate = rates[month]
         if not interest_only and (month in rates or month == interest_only_months + 1 > 1):
-            required = monthly_payment(scheduled, rate, term_months - month + 1)
+            left = term_months - month + 1
+            required, planned = monthly_payment(balance, rate, left), monthly_payment(scheduled, rate, left)
             held = paying if repayment_mode == "hold" else 0
             paying = max(required, held, repayment_cents if month == interest_only_months + 1 else 0)
 
@@ -182,17 +184,17 @@ def amortise(
                 paid, balance = paid + balance, 0
 
         scheduled_interest = round(scheduled * rate / 12)
-        scheduled = max(0, scheduled + scheduled_interest - (scheduled_interest if interest_only else required))
+        scheduled = max(0, scheduled + scheduled_interest - (scheduled_interest if interest_only else planned))
         if month in with_repayment and not fact:
             amount = capped(with_repayment[month])
             balance, lump = balance - amount, lump + amount
         if fact and "interest_cents" not in fact:
             balance, lump = fact["closing_cents"], lump + balance - fact["closing_cents"]
-        if fact and month + 1 not in known and balance > scheduled + required / 4:
+        if fact and month + 1 not in known and balance > scheduled + planned / 4:
             # Behind by more than daily interest explains, so the rest has to be repaid in the months that are left.
             scheduled = balance
             if not interest_only and month < term_months:
-                required = monthly_payment(balance, rate, term_months - month)
+                required = planned = monthly_payment(balance, rate, term_months - month)
                 paying = max(paying, required)
         offset += offset_monthly_cents
         rows.append({

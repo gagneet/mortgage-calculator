@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 51,
+  "node_count": 52,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -251,6 +251,21 @@
       "data_flow": "parity fixture -> analyse_property() -> tax_years",
       "related": [
         "backend/app/calculations/ledger.py, backend/app/calculations/property.py"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "backend/tests/test_real_life.py",
+      "tag": "property-analysis",
+      "layer": "test",
+      "description": "a made-up property with the awkward parts of a real one",
+      "data_flow": "real_life fixture -> analyse_property(), reconcile_statement(), export_workbook()",
+      "related": [
+        "backend/app/calculations/loan.py, backend/app/calculations/tracker.py"
       ],
       "toggle": null,
       "collections": [],
@@ -869,6 +884,12 @@
     {
       "from": "backend/tests/test_parity.py",
       "to": "backend/app/calculations/ledger.py, backend/app/calculations/property.py",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "backend/tests/test_real_life.py",
+      "to": "backend/app/calculations/loan.py, backend/app/calculations/tracker.py",
       "type": "related",
       "label": ""
     },

@@ -9,7 +9,7 @@
 
 | Aspect | Detail |
 |--------|--------|
-| Files in chain | 51 |
+| Files in chain | 52 |
 
 ---
 
@@ -553,7 +553,18 @@
 
 ---
 
-**Step 49** — `backend/tests/test_reports.py`
+**Step 49** — `backend/tests/test_real_life.py`
+
+> a made-up property with the awkward parts of a real one
+
+**Data flow:** real_life fixture -&gt; analyse_property(), reconcile_statement(), export_workbook()
+
+**Related files:**
+- `backend/app/calculations/loan.py, backend/app/calculations/tracker.py`
+
+---
+
+**Step 50** — `backend/tests/test_reports.py`
 
 > loan comparison, Excel export and reference data checks
 
@@ -564,7 +575,7 @@
 
 ---
 
-**Step 50** — `backend/tests/test_tax.py`
+**Step 51** — `backend/tests/test_tax.py`
 
 > stamp duty, income tax, capital gains and return checks
 
@@ -575,7 +586,7 @@
 
 ---
 
-**Step 51** — `frontend/lib/lib.test.ts`
+**Step 52** — `frontend/lib/lib.test.ts`
 
 > checks for saving, pasting, exporting and the savings plan
 

@@ -67,6 +67,19 @@ def check_repayments():
     assert reference([{"month": 400, "rate": 0.09}], lump_sums=late) == reference()
 
 
+def check_minimum():
+    """At a rate change the lender works the minimum out from what is really owed."""
+    changes = [{"month": 13, "rate": 0.065}, {"month": 25, "rate": 0.075}]
+    def with_lumps(*more: dict) -> list[dict]:
+        return reference(changes, repayment_mode="hold", repayment_cents=320_000, lump_sums=[{"month": 6, "amount_cents": 1_000_000}, *more])
+
+    rows = with_lumps()
+    assert (rows[12]["required_cents"], rows[24]["required_cents"]) == (307_501, 337_696)
+    assert rows[-1]["date"] == "2054-06-04" and summarise(rows)["total_interest_cents"] == 72_145_099
+    assert with_lumps({"month": 14, "amount_cents": -5_000_000})[13]["lump_sum_cents"] == -1_302_414  # still limited by the schedule
+    assert with_lumps({"month": 14, "amount_cents": -500_000})[24]["required_cents"] == 341_458
+
+
 def check_interest():
     """Daily interest, interest-only, offset and repayments more often than monthly."""
     daily = reference(interest_basis="daily", funded=DRAWN)
@@ -148,6 +161,7 @@ def check_statement():
 
 if __name__ == "__main__":
     check_repayments()
+    check_minimum()
     check_interest()
     check_dates()
     check_statement()

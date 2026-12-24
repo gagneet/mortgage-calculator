@@ -5,6 +5,7 @@
   "anonymous@138:55",
   "anonymous@227:20",
   "anonymous@55:17",
+  "anonymous@65:29",
   "anonymous@72:12",
   "at",
   "byDate",
@@ -52,18 +53,18 @@
   "frontend/lib/format.ts::dollarsAndCents",
   "frontend/lib/format.ts::shortDollars"
  ],
- "content_sha256": "b01a127d717da202ba9db31e59532f2c48373d3dc0699f0c128c2fe05b1a99a0",
+ "content_sha256": "e08f93699840e39ccb45db16fdd5b0076eb58dde23f4491700c77b4d7fd66a30",
  "counts": {
-  "ambiguous_edges": 85,
+  "ambiguous_edges": 87,
   "duplicate_stable_ids": 0,
   "guarded": 0,
-  "javascript": 836,
+  "javascript": 837,
   "python": 82,
   "routed": 6,
   "stable_ids": 0,
-  "tests_name_ambiguous": 85,
-  "total": 918,
-  "untested_upper_bound": 832
+  "tests_name_ambiguous": 87,
+  "total": 919,
+  "untested_upper_bound": 828
  },
  "javascript_parser": "tree-sitter",
  "limits": [

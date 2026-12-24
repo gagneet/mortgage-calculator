@@ -120,8 +120,8 @@ on its own origin: nginx proxies it in production and the rewrite in `next.confi
 - **Money is integer cents** in the API and engine, in fields named `*_cents`. Dollars exist only in
   `lib/format.ts`, `lib/paste.ts`, `Fields.tsx` and exported files. Unknown field names are rejected, so an old dollar payload fails with 422.
 - Rates are decimals in the API (0.065) and percentages on screen. Months are 1-based.
-- The required repayment is set at the start and at each rate change, ignoring extras. Extras go on top, so they
-  shorten the loan. Never recalculate the repayment from the reduced balance each month.
+- The required repayment is set at the start and at each rate change, from the balance owed that day. Extras between
+  changes don't alter it, so they shorten the loan. Never recalculate it from the reduced balance each month.
 - `LAND_TAX` needs updating every year from the linked revenue office pages. It covers an individual resident owner
   only. `tests/test_engine.py` pins the band edges.
 - `years` in the API are years of ownership, before tax. `tax_years` run July to June and are after tax. Don't mix them.

@@ -71,6 +71,7 @@ flowchart LR
         n_backend_tests_test_ledger_py["test_ledger.py<br/><small>the monthly ledger, dates, costs, values, owners a…</small>"]
         n_backend_tests_test_loan_py["test_loan.py<br/><small>loan options: held repayments, lump sums, daily in…</small>"]
         n_backend_tests_test_parity_py["test_parity.py<br/><small>the yearly report against a whole workbook</small>"]
+        n_backend_tests_test_real_life_py["test_real_life.py<br/><small>a made-up property with the awkward parts of a rea…</small>"]
         n_backend_tests_test_reports_py["test_reports.py<br/><small>loan comparison, Excel export and reference data c…</small>"]
         n_backend_tests_test_tax_py["test_tax.py<br/><small>stamp duty, income tax, capital gains and return c…</small>"]
         n_frontend_lib_lib_test_ts["lib.test.ts<br/><small>checks for saving, pasting, exporting and the savi…</small>"]
@@ -95,5 +96,5 @@ flowchart LR
     classDef modelClass fill:#a5f3fc,stroke:#9ca3af,color:#164e63
     class n_backend_app_models_property_py modelClass
     classDef testClass fill:#e5e7eb,stroke:#9ca3af,color:#374151
-    class n_backend_tests_bench_py,n_backend_tests_test_engine_py,n_backend_tests_test_ledger_py,n_backend_tests_test_loan_py,n_backend_tests_test_parity_py,n_backend_tests_test_reports_py,n_backend_tests_test_tax_py,n_frontend_lib_lib_test_ts testClass
+    class n_backend_tests_bench_py,n_backend_tests_test_engine_py,n_backend_tests_test_ledger_py,n_backend_tests_test_loan_py,n_backend_tests_test_parity_py,n_backend_tests_test_real_life_py,n_backend_tests_test_reports_py,n_backend_tests_test_tax_py,n_frontend_lib_lib_test_ts testClass
 ```
