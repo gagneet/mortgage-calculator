@@ -1,12 +1,12 @@
 # Tasks
 
-Nothing is open. T101 to T155 are done, and their files are in [archive/](archive/).
+Nothing is open. T101 to T157 are done, and their files are in [archive/](archive/).
 
 - **T1xx files**: what was wrong, the tests, how it was built and, where it differs from the plan, "As built".
 - [archive/DESIGN.md](archive/DESIGN.md): the screens, and where every workbook table and column went.
 - [archive/ENGINE.md](archive/ENGINE.md): the reference code the loan changes started from. `backend/app/calculations/loan.py` is what runs.
 
-Put a new task in this folder as `T156-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
+Put a new task in this folder as `T158-short-name.md`, with a status of `todo`, `in-progress`, `done` or `wontfix`. Move it to `archive/` when it's done. This repository is public: test figures are made up, so keep real statements, addresses and the workbook out of it.
 
 ## Every new input
 
@@ -78,3 +78,5 @@ T101 to T134 were written at commit `a61a465` by comparing an investment propert
 | [T153](archive/T153-tax-rate.md) | P1 | Missing | A tax rate instead of an income |
 | [T154](archive/T154-reality-check.md) | P1 | Missing | A facts-only first screen, with as little to enter as possible |
 | [T155](archive/T155-pay-it-off-sooner.md) | P1 | UX | One slider and one answer for paying the loan off sooner |
+| [T156](archive/T156-payoff-savings.md) | P1 | Bug | Savings on "Pay it off sooner" compare unlike plans |
+| [T157](archive/T157-refresh-and-reset.md) | P2 | Missing | Refresh the figures, and reset to the defaults |

@@ -1,7 +1,7 @@
 {
   "tag": "property-analysis",
   "generated_by": "repolens featuretrace map",
-  "node_count": 64,
+  "node_count": 65,
   "nodes": [
     {
       "file": "backend/app/calculations/export.py",
@@ -371,6 +371,21 @@
       "data_flow": "form fields -> onChange() -> income, cost_lines, land_tax",
       "related": [
         "frontend/components/InputPanel.tsx, frontend/lib/defaults.ts"
+      ],
+      "toggle": null,
+      "collections": [],
+      "tables": [],
+      "tests": [],
+      "line_no": 1
+    },
+    {
+      "file": "frontend/components/DataControls.tsx",
+      "tag": "property-analysis",
+      "layer": "frontend",
+      "description": "refresh the published figures, or put the whole calculator back to its defaults",
+      "data_flow": "DataControls -> page -> getOptions(), scenarios.save()",
+      "related": [
+        "frontend/app/page.tsx, frontend/lib/scenarios.ts"
       ],
       "toggle": null,
       "collections": [],
@@ -1112,6 +1127,12 @@
     {
       "from": "frontend/components/CostInputs.tsx",
       "to": "frontend/components/InputPanel.tsx, frontend/lib/defaults.ts",
+      "type": "related",
+      "label": ""
+    },
+    {
+      "from": "frontend/components/DataControls.tsx",
+      "to": "frontend/app/page.tsx, frontend/lib/scenarios.ts",
       "type": "related",
       "label": ""
     },

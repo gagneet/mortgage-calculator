@@ -47,7 +47,8 @@ Choose what you know:
 - **I want it gone by a date:** move the slider to a number of years and read the monthly payment.
 - **I can pay a bit extra:** move it to an amount and read the finish date.
 
-The two bars compare your plan with changing nothing. "And if the rate moves?" repeats the answer at a higher or lower rate. Every finish date in one
+The two bars compare your plan with changing nothing. "And if the rate moves?" repeats the answer at a higher or lower rate, and
+measures the saving against changing nothing at that same rate. Every finish date in one
 table, a lump sum, dated rate changes and a comparison with your home loan are folded away below.
 
 Years are counted from your next repayment. Nothing here changes your saved property.
@@ -164,6 +165,12 @@ again, so it stays out of later years.
 
 Your properties are saved in this browser only. Clearing the browser's data removes them, so export a file as a backup. The same
 file opens on another device. **Download as Excel** gives the whole analysis as a workbook.
+
+Two buttons sit at the foot of every view:
+
+- **Refresh the figures** loads the latest rules and published rates and works everything out for today. Your amounts stay as they are.
+- **Reset to defaults** removes every property, refinance offer and deposit plan from this browser and opens the example property. It asks first,
+  and you can download a backup there. "Undo the reset" works until you reload the page. To bring a backup in later, use Import a file.
 
 ## What it doesn't cover
 

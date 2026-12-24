@@ -2,7 +2,7 @@
 // Layer: frontend
 // Data flow: AnalysisRequest, Trial -> withTrial() -> analyse()
 // Related: frontend/components/views/WhatIfView.tsx
-import type { Analysis, AnalysisRequest } from "./api";
+import type { Analysis, AnalysisRequest, FinishRow } from "./api";
 import { addMonths } from "./dates";
 
 /** Guesses, kept apart from the saved property. Zero means no change. */
@@ -49,6 +49,10 @@ export function withTrial(inputs: AnalysisRequest, trial: Trial, from: string): 
 /** Interest still to come, from the next repayment. */
 export const interestFromNow = ({ months, as_of }: Analysis): number =>
   months.interest_cents.slice(as_of.started ? as_of.month : 0).reduce((sum, cents) => sum + cents, 0);
+
+/** Finish dates measured against what is paid today and the interest if nothing changes, not against the trial's own payment. */
+export const againstNow = (rows: FinishRow[], paying_cents: number, unchanged_cents: number): FinishRow[] =>
+  rows.map((row) => ({ ...row, extra_cents: row.monthly_cents - paying_cents, interest_saved_cents: unchanged_cents - row.interest_cents }));
 
 /** Repayments still to make before the loan is gone. */
 export const monthsFromNow = ({ months, as_of }: Analysis): number =>

@@ -504,7 +504,7 @@ const post = (path: string, body: unknown, signal?: AbortSignal) =>
   send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: requestBody(body), signal });
 
 /** Load the form choices. Rejects with an AbortError when cancelled. */
-export const getOptions = async (signal: AbortSignal): Promise<Options> => (await send("options", { signal })).json();
+export const getOptions = async (signal?: AbortSignal): Promise<Options> => (await send("options", { signal, cache: "no-cache" })).json();
 
 /** Run one analysis. Rejects with an ApiError to show the user, or an AbortError when cancelled. */
 export const analyse = async (body: AnalysisRequest, signal: AbortSignal): Promise<Analysis> =>
