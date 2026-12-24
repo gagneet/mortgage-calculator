@@ -34,7 +34,7 @@ paying = pmt(RATE, TERM, LOAN)
 years, clears = {}, None
 for k in range(TERM):
     start, end = month(k), month(k + 1)
-    year = years.setdefault(start.year + (start.month >= 7), dict.fromkeys(["interest", "principal", "lump_sum", "rent", *COSTS, "management"], 0.0))
+    year = years.setdefault(start.year + (start.month >= 7), dict.fromkeys(["interest", "principal", "lump_sum", "rent", *COSTS, "management", "balance"], 0.0))
     for d, r in RATES:
         if start < d <= end:
             paying = max(paying, pmt(r, TERM - k, balance))  # from what is owed, as a lender does
@@ -43,6 +43,8 @@ for k in range(TERM):
     while day < end and balance > 0:
         extra = sum(min(a, balance) for d, a in LUMPS if d == day)
         balance, lump = balance - extra, lump + extra
+        if (day.month, day.day) == (6, 30):
+            years[day.year]["balance"] = balance  # what a statement shows that day
         interest += balance * rate_on(day) / 365
         day += timedelta(days=1)
     paid = min(paying, balance + interest)
@@ -58,7 +60,6 @@ for k in range(TERM):
     year["management"] += rent * FEE
     for name, (amount, dearer) in COSTS.items():
         year[name] += amount * (1 + COST_GROWTH) ** max(0, grown + 2 - dearer) / 12
-    year["balance"] = balance
 
 request = {
     "property": {"dwelling": "townhouse", "state": "ACT", "price_cents": 65_000_000},

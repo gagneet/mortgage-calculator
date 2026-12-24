@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { looksOneOff, plannedCents } from "./actuals";
 import { fieldError, type Months, type Options } from "./api";
 import { TAX_COLUMNS, totalOf, type Column } from "./columns";
-import { addMonths, repaymentDate, taxYearOf } from "./dates";
+import { addMonths, quarterCents, quarters, repaymentDate, taxYearOf, yearFromQuarter } from "./dates";
 import { startingInputs } from "./defaults";
 import { toCsv } from "./export";
 import { monthTable, rowsOf } from "./months";
@@ -116,6 +116,11 @@ describe("dates and errors", () => {
     expect([addMonths("2024-01-31", 1), addMonths("2024-12-15", 1), addMonths("2024-07-04", 0)]).toEqual(["2024-02-29", "2025-01-15", "2024-07-04"]);
     expect([repaymentDate("2024-07-04", "2025-06-10"), repaymentDate("2024-07-04", "2025-07-04"), repaymentDate("2024-07-04", "2020-01-01")]).toEqual(["2025-07-04", "2025-07-04", "2024-07-04"]);
     expect([taxYearOf("2027-06-30"), taxYearOf("2027-07-01")]).toEqual([2027, 2028]);
+  });
+  it("splits a year's land tax into quarters", () => {
+    expect(quarters(2027).map((q) => q.days)).toEqual([92, 92, 90, 91]);
+    expect(quarters(2028)[2].days).toBe(91);
+    expect([quarterCents(238_700, 92), yearFromQuarter(60_165, 92)]).toEqual([60_165, 238_698]);
   });
   it("names the field that was refused", () => {
     const error = fieldError({ detail: [{ loc: ["body", "loans", 0], msg: "Value error, Two rate changes fall in July 2025" }] });

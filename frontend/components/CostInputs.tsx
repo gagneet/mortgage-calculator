@@ -6,9 +6,10 @@
 
 import { useState } from "react";
 import type { AnalysisRequest, CostLine, Options } from "@/lib/api";
+import { quarterCents, quarters, taxYearOf, today, yearFromQuarter } from "@/lib/dates";
 import { costLine, typicalCost } from "@/lib/defaults";
-import { dollars, percent } from "@/lib/format";
-import { EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
+import { dollars, dollarsAndCents, percent, taxYearName } from "@/lib/format";
+import { CheckField, EditableTable, NumberBox, NumberField, RateField, SelectField } from "./Fields";
 
 // Hidden until the user adds one. The pay cycle is how each usually arrives.
 const MORE_COSTS: [id: string, label: string, times: CostLine["times_a_year"]][] = [
@@ -123,6 +124,8 @@ export function RentInputs({ inputs, onChange }: Omit<Props, "options">) {
 /** Land tax: estimated from the state's scale, entered, or not charged. */
 export function LandTaxInputs({ options, inputs, onChange, estimateCents }: Props & { estimateCents?: number }) {
   const { property, land_tax: landTax } = inputs;
+  const [quarter, setQuarter] = useState<number | null>(null);
+  const setTax = (change: Partial<typeof landTax>) => onChange({ ...inputs, land_tax: { ...landTax, ...change } });
   const setProperty = (change: Partial<typeof property>) => onChange({ ...inputs, property: { ...property, ...change } });
   const state = options.states.find((s) => s.id === property.state)!;
   const dwelling = options.dwellings.find((d) => d.id === property.dwelling)!;
@@ -130,15 +133,26 @@ export function LandTaxInputs({ options, inputs, onChange, estimateCents }: Prop
 
   const mode = !landTax.applies ? "none" : landTax.annual_cents === null ? "estimate" : "own";
   const unit = property.state === "ACT" && property.dwelling !== "house";
+  const parts = quarters(taxYearOf(today()));
   const exact = unit && property.block_value_cents !== null && property.unit_entitlement !== null;
   return (
     <>
       <SelectField label="Land tax" value={mode}
         options={[{ value: "estimate", label: "Estimate it" }, { value: "own", label: "Enter my amount" }, { value: "none", label: "Doesn't apply" }]}
-        onChange={(next) => onChange({ ...inputs, land_tax: { applies: next !== "none", annual_cents: next === "own" ? (estimateCents ?? 0) : null } })} />
+        onChange={(next) => setTax({ applies: next !== "none", annual_cents: next === "own" ? (estimateCents ?? 0) : null })} />
       {mode === "own" && (
-        <NumberField label="Land tax a year" cents value={landTax.annual_cents ?? 0} max={1_000_000} onChange={(annual_cents) => onChange({ ...inputs, land_tax: { applies: true, annual_cents } })} />
+        <>
+          <NumberField key={quarter} label={quarter === null ? "Land tax a year" : "Land tax for the quarter"} cents max={1_000_000}
+            value={quarter === null ? (landTax.annual_cents ?? 0) : quarterCents(landTax.annual_cents ?? 0, parts[quarter].days)}
+            onChange={(cents) => setTax({ annual_cents: quarter === null ? cents : yearFromQuarter(cents, parts[quarter].days) })}
+            hint={quarter === null ? "It grows from your first year of ownership." : `That's ${dollarsAndCents(landTax.annual_cents ?? 0)} for a whole year.`} />
+          <CheckField label="This is one quarter" checked={quarter !== null} onChange={(on) => setQuarter(on ? 0 : null)} />
+          {quarter !== null && (
+            <SelectField label="Quarter" value={quarter} options={parts.map(({ label, days }, value) => ({ value, label: `${label}, ${days} days` }))} onChange={setQuarter} />
+          )}
+        </>
       )}
+      {mode !== "none" && <p className="hint">For what a past year really cost, choose Land tax on the Costs view.</p>}
       {mode === "estimate" && unit && (
         <>
           <NumberField label="Block value (AUV)" cents value={property.block_value_cents ?? 0} max={1_000_000_000}
@@ -161,7 +175,8 @@ export function LandTaxInputs({ options, inputs, onChange, estimateCents }: Prop
       )}
       {mode === "estimate" && (
         <p className="hint">
-          {estimateCents !== undefined && `${dollars(estimateCents)} a year. `}
+          {estimateCents !== undefined && `${dollars(estimateCents)} a year, or ${dollarsAndCents(quarterCents(estimateCents, 92))} for a quarter of 92 days. `}
+          {taxYearOf(inputs.purchase.settlement_date) < state.land_tax_first_year && `Years before ${taxYearName(state.land_tax_first_year)} use that year's scale, the oldest one here. `}
           {unit && !exact && "This is rough: it guesses your share of the land. Enter both figures from your rates notice for the real method. "}
           Uses the <a className="underline" href={state.land_tax_source} target="_blank" rel="noreferrer">{property.state} scale</a> ({state.land_tax_period}) for one
           person who owns no other taxable land there. {inputs.tax.owners.length > 1 && "It isn't adjusted for joint owners. "}Companies, trusts and foreign owners pay more.

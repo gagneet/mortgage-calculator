@@ -42,6 +42,12 @@ def month_before(day: date) -> date:
     return date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
 
 
+def june_before(day: date) -> date:
+    """The last 30 June before a day."""
+    june = date(day.year, 6, 30)
+    return june if june < day else date(day.year - 1, 6, 30)
+
+
 def month_of(event: Mapping, due: Sequence[date]) -> int:
     """The loan month an event belongs to. One past the last month when it falls after the loan ends."""
     return event["month"] if event.get("month") else bisect_left(due, event["date"]) + 1
@@ -129,12 +135,14 @@ def amortise(
             held = paying if repayment_mode == "hold" else 0
             paying = max(required, held, repayment_cents if month == interest_only_months + 1 else 0)
 
-        lump = paid = 0
+        lump = paid = by_june = 0  # by_june: paid since the last repayment and on or before 30 June
+        june = june_before(today)
         fact = known.get(month)
         if fact and "interest_cents" in fact:
             interest, paid, balance = fact["interest_cents"], fact["payment_cents"], fact["closing_cents"]
             lump = opening + interest - paid - balance  # whatever else moved the balance
             instalments = fact.get("instalments", 1)
+            by_june = fact.get("by_june_cents", 0)
             while next_instalment < today:
                 next_instalment += timedelta(days=364 // a_year)
         else:
@@ -159,21 +167,24 @@ def amortise(
                         part = max(0, min(each, balance + round(accrued)))
                         if part:
                             balance, paid, instalments = balance - part, paid + part, instalments + 1
+                            by_june += part if day <= june else 0
                     if day == today:
                         break
                     for when, amount in paid_now:
                         if when == day:
                             amount = capped(amount)
                             balance, lump = balance - amount, lump + amount
+                            by_june += amount if day <= june else 0
                     at = bisect_right(step_days, day)
                     accrued += accrued_interest(balance - offset, steps[at - 1][1] if at else annual_rate, day, days[index + 1])
                 interest = round(accrued)  # charged once a month, so rounded once a month
                 balance += interest
             else:
                 split = False
-                for _, amount in paid_now:
+                for when, amount in paid_now:
                     amount = capped(amount)
                     balance, lump = balance - amount, lump + amount
+                    by_june += amount if when <= june else 0
                 interest = round(max(0, balance - offset) * rate / 12)
                 balance += interest
             if not split:
@@ -206,6 +217,7 @@ def amortise(
             "principal_cents": paid - interest,
             "payment_cents": paid,
             "lump_sum_cents": lump,
+            "by_june_cents": by_june if june >= previous else 0,
             "required_cents": scheduled_interest if interest_only else required,
             "closing_cents": balance,
             "offset_cents": offset,

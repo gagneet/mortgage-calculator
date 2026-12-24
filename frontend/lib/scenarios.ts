@@ -40,7 +40,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 // These hold whatever keys the user has added, so their keys aren't checked against the defaults.
-const OPEN = new Set(["actuals", "growth_by_year"]);
+const OPEN = new Set(["actuals", "growth_by_year", "bank_interest"]);
 
 /** Fit saved values to today's fields: missing ones get the default, and `unknown` collects the rest. */
 function fit(saved: unknown, base: unknown, path: string, unknown: string[]): unknown {

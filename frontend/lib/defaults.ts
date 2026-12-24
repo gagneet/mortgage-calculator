@@ -45,6 +45,7 @@ export const newLoan = (amount_cents: number, start_date: string): Loan => ({
   rate_changes: [],
   lump_sums: [],
   statement: null,
+  bank_interest: {},
 });
 
 /** A typical ACT apartment bought today. */
@@ -63,7 +64,7 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       letting_fee_weeks: 0, new_tenant_every_years: 2, growth_rate: 0.03,
     },
     cost_lines: USUAL_COSTS.map((id) => costLine(id, USUAL_LABELS[id], typicalCost(options, "apartment", id))),
-    land_tax: { applies: true, annual_cents: null },
+    land_tax: { applies: true, annual_cents: null, actuals: {}, forecast: "actual" },
     cost_growth_rate: 0.03,
     purchase: {
       stamp_duty_cents: null,
@@ -74,6 +75,8 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
       adjustments_cents: 0,
       building_work_cents: 0,
       removable_items_cents: 0,
+      building_work_in_report: false,
+      removable_items_in_report: false,
       furnishings_cents: 0,
       rebate_cents: 0,
       contract_date: now,
@@ -83,7 +86,7 @@ export function startingInputs(options: Options, now = today()): AnalysisRequest
     },
     tax: {
       other_income_cents: 10_000_000, owners: [], construction_cost_cents: 0, building_age_years: 0, fixtures_cents: 0,
-      asset_life_years: 10, diminishing: true, schedule: [],
+      asset_life_years: 10, diminishing: true, schedule: [], interest_method: null,
     },
     sale: { selling_rate: 0.025, selling_fixed_cents: 300_000, inflation_rate: 0.025, savings_rate: 0.04 },
   };

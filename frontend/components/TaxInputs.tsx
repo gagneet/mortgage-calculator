@@ -14,6 +14,8 @@ type Tax = AnalysisRequest["tax"];
 interface Props {
   tax: Tax;
   newBuild: boolean;
+  /** Whether any loan has a bank statement. */
+  tracked: boolean;
   onChange: (change: Partial<Tax>) => void;
 }
 
@@ -23,7 +25,7 @@ function withLastShare(owners: Tax["owners"]): Tax["owners"] {
   return owners.map((owner, i) => (i === owners.length - 1 ? { ...owner, share: Math.max(0.0001, Math.round((1 - others) * 1e4) / 1e4) } : owner));
 }
 
-function Owners({ tax, onChange }: Omit<Props, "newBuild">) {
+function Owners({ tax, onChange }: Omit<Props, "newBuild" | "tracked">) {
   const { owners } = tax;
   const set = (next: Tax["owners"]) => onChange({ owners: next.length > 1 ? withLastShare(next) : [], other_income_cents: next[0]?.other_income_cents ?? tax.other_income_cents });
   const spent = (index: number) => owners.slice(0, -1).reduce((sum, owner, i) => sum + (i === index ? 0 : owner.share), 0);
@@ -97,7 +99,7 @@ function Report({ schedule, diminishing, onChange }: { schedule: DepreciationYea
 }
 
 /** Owners, their income, and depreciation from an estimate or a surveyor's report. */
-export default function TaxInputs({ tax, newBuild, onChange }: Props) {
+export default function TaxInputs({ tax, newBuild, tracked, onChange }: Props) {
   const [wanted, setWanted] = useState(tax.schedule.length > 0);
   const report = wanted || tax.schedule.length > 0;
   return (
@@ -120,6 +122,10 @@ export default function TaxInputs({ tax, newBuild, onChange }: Props) {
       )}
       <SelectField label="Depreciation method" value={tax.diminishing ? "diminishing" : "prime"} options={[{ value: "diminishing", label: "Diminishing value" }, { value: "prime", label: "Prime cost" }]}
         onChange={(method) => onChange({ diminishing: method === "diminishing" })} hint="Diminishing value claims more in the early years. You can't change method part-way." />
+      <SelectField label="Count loan interest" value={tax.interest_method ?? "auto"}
+        options={[{ value: "auto", label: tracked ? "As charged (statement entered)" : "The usual way" }, { value: "charged", label: "As charged by the bank" }, { value: "accrued", label: "As it builds up" }]}
+        onChange={(method) => onChange({ interest_method: method === "auto" ? null : method })}
+        hint="Banks' yearly summaries count interest on the day it's charged. Counting it as it builds up splits the charge that crosses 30 June. Ask your accountant which to use." />
       <NumberField label="Average life of fixtures and furnishings" value={tax.asset_life_years} onChange={(asset_life_years) => onChange({ asset_life_years })} min={1} max={40} suffix="yrs" />
     </>
   );

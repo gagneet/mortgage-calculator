@@ -43,7 +43,7 @@ function Grid({ caption, file, heads, lines, net, sums, onEdit }: GridProps) {
   const shown = all ? lines : lines.filter((line) => line.cents.some((cents) => cents !== 0));
   const column = Math.min(at, heads.length - 1);
   const name = (line: MonthLine & { label: string }) =>
-    onEdit && !["net", "interest", "principal", "lump_sum", "management", "letting", "land_tax", "bank_fees"].includes(line.id) ? (
+    onEdit && !["net", "interest", "principal", "lump_sum", "management", "letting", "bank_fees"].includes(line.id) ? (
       <button type="button" className="text-left underline" onClick={() => onEdit(line.id)}>{line.label}</button>
     ) : line.label;
   const columns: Column<MonthLine & { label: string }>[] = [
@@ -129,11 +129,14 @@ export default function CostsView({ analysis, inputs, onChange, year, onYear }: 
   });
 
   const line = inputs.cost_lines.find((each) => each.id === editing);
-  const actuals = editing === "rent" ? inputs.income.actuals : line?.actuals;
-  const forecast = editing === "rent" ? inputs.income.forecast : line?.forecast;
+  // Rent and land tax keep their real amounts in their own sections.
+  const own = editing === "rent" ? "income" : editing === "land_tax" ? "land_tax" : null;
+  const held = own ? inputs[own] : line;
+  const actuals = held?.actuals;
+  const forecast = held?.forecast;
   const change = (part: { actuals?: Actuals; forecast?: Forecast }) =>
-    onChange(editing === "rent"
-      ? { ...inputs, income: { ...inputs.income, ...part } }
+    onChange(own
+      ? { ...inputs, [own]: { ...inputs[own], ...part } }
       : { ...inputs, cost_lines: inputs.cost_lines.map((each) => (each.id === editing ? { ...each, ...part } : each)) });
   const setActual = (cents: number | null) => {
     const next: Actuals = { ...actuals };

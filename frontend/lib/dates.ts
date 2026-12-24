@@ -32,5 +32,15 @@ export function repaymentDate(firstRepayment: string, day: string): string {
   return due < day ? addMonths(firstRepayment, months + 1) : due;
 }
 
+/** The four quarters of the tax year that ends in `year`, with the days in each. */
+export const quarters = (year: number) =>
+  [[`${year - 1}-07-01`, `${year - 1}-10-01`], [`${year - 1}-10-01`, `${year}-01-01`], [`${year}-01-01`, `${year}-04-01`], [`${year}-04-01`, `${year}-07-01`]]
+    .map(([from, to], i) => ({ label: ["July to September", "October to December", "January to March", "April to June"][i], days: daysBetween(from, to) }));
+
+/** A year's charge for one quarter, or a quarter's for a year. Revenue offices divide by 365. */
+export const quarterCents = (yearlyCents: number, days: number) => Math.round((yearlyCents * days) / 365);
+/** The yearly charge behind one quarterly notice. */
+export const yearFromQuarter = (quarterlyCents: number, days: number) => Math.round((quarterlyCents * 365) / days);
+
 /** The calendar year a day's tax year ends in. */
 export const taxYearOf = (date: string) => Number(date.slice(0, 4)) + (Number(date.slice(5, 7)) >= 7 ? 1 : 0);

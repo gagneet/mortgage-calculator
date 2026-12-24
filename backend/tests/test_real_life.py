@@ -85,6 +85,19 @@ def weekend_dates():
     assert not any(row["interest_differs"] for row in checked["rows"])
 
 
+def check_bank_interest():
+    """With a statement, the deduction is what the bank charged between 1 July and 30 June."""
+    charged = {2024: 0, 2025: 0, 2026: 0}
+    for row in CASE["request"]["loan"]["statement"]["rows"]:
+        year = int(row["date"][:4]) + (row["date"][5:7] >= "07")
+        if row["type"] == "interest" and year in charged:
+            charged[year] += row["amount_cents"]
+    years = by_year(run())
+    assert {year: years[year]["deductions"]["interest_cents"] for year in charged} == charged
+    checked = reconcile_statement(Loan(**CASE["request"]["loan"], bank_interest={2025: charged[2025] - 5_000}))["interest_years"]
+    assert checked[1] == {"tax_year": 2025, "charged_cents": charged[2025], "bank_cents": charged[2025] - 5_000}
+
+
 def zero_year():
     """A year with no water bills leaves the later ones alone."""
     lines = [line | ({"actuals": {2025: 0}} if line["id"] == "water" else {}) for line in CASE["request"]["cost_lines"]]
@@ -134,9 +147,10 @@ def owners_reports():
 if __name__ == "__main__":
     check_loan()
     check_totals()
+    check_bank_interest()
     weekend_dates()
     zero_year()
-    pending("T138", work_in_report)
+    work_in_report()
     pending("T140", changing_levies)
     pending("T141", rent_by_date)
     pending("T144", two_agents)

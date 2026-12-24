@@ -11,7 +11,7 @@ export type DwellingId = "house" | "townhouse" | "villa" | "apartment" | "unit";
 /** Choices for the form: dwellings with typical costs, and states with their tax sources. */
 export interface Options {
   dwellings: { id: DwellingId; label: string; land_share: number; annual_costs: Record<string, number> }[];
-  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; duty_period: string; duty_source: string }[];
+  states: { id: string; label: string; land_tax_period: string; land_tax_source: string | null; land_tax_first_year: number; duty_period: string; duty_source: string }[];
   reference: {
     cash_rate: { source: string; checked: string; rows: { date: string; rate: number }[] };
     inflation: { source: string; checked: string; to: string; averages: { years: number; rate: number }[] };
@@ -68,6 +68,8 @@ export interface Loan {
   rate_changes: RateChange[];
   lump_sums: LumpSum[];
   statement: Statement | null;
+  /** Interest on the bank's yearly summary. */
+  bank_interest: Actuals;
 }
 
 /** Real amounts by the calendar year each tax year ends in. */
@@ -125,7 +127,7 @@ export interface AnalysisRequest {
     growth_rate: number;
   };
   cost_lines: CostLine[];
-  land_tax: { applies: boolean; annual_cents: number | null };
+  land_tax: { applies: boolean; annual_cents: number | null; actuals: Actuals; forecast: Forecast };
   cost_growth_rate: number;
   purchase: {
     stamp_duty_cents: number | null;
@@ -136,6 +138,8 @@ export interface AnalysisRequest {
     adjustments_cents: number;
     building_work_cents: number;
     removable_items_cents: number;
+    building_work_in_report: boolean;
+    removable_items_in_report: boolean;
     furnishings_cents: number;
     rebate_cents: number;
     contract_date: string;
@@ -152,6 +156,8 @@ export interface AnalysisRequest {
     asset_life_years: number;
     diminishing: boolean;
     schedule: DepreciationYear[];
+    /** Null lets a loan with a statement count interest when it is charged. */
+    interest_method: "charged" | "accrued" | null;
   };
   sale: { selling_rate: number; selling_fixed_cents: number; inflation_rate: number; savings_rate: number };
 }
@@ -205,6 +211,8 @@ export interface Months {
 /** One tax year (July to June), and the result of selling on its last day. Negative tax is a saving. */
 export interface TaxYear {
   tax_year: number;
+  /** The day the balance and value are for: 30 June, or the last day of ownership. */
+  date: string;
   months: number;
   rent_cents: number;
   costs: Record<string, number>;
@@ -238,6 +246,7 @@ export interface TaxYear {
     price_cents: number;
     selling_costs_cents: number;
     loan_repaid_cents: number;
+    not_paid_cents: number;
     offset_cents: number;
     taxable_gain_cents: number;
     tax_cents: number;
@@ -296,6 +305,7 @@ export interface Reconciled {
   interest_cents: number;
   annual_rate: number;
   ignored_redraws: string[];
+  interest_years: { tax_year: number; charged_cents: number; bank_cents: number | null }[];
   ahead_cents: number;
 }
 

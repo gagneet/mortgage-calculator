@@ -76,6 +76,8 @@ def after_tax(
     adjustments_cents: int,
     building_work_cents: int,
     removable_items_cents: int,
+    building_work_in_report: bool,
+    removable_items_in_report: bool,
     furnishings_cents: int,
     rebate_cents: int,
     contract_date: date,
@@ -125,7 +127,7 @@ def after_tax(
     rent, interest, principal, lump = (by_year(v) for v in (ledger.rent, ledger.interest, ledger.principal, ledger.lump_sum))
     costs = {name: by_year(values) for name, values in ledger.costs.items()}
     running = by_year(np.rint(ledger.total_costs * ledger.deductible))
-    tax_interest = by_year(np.rint(ledger.tax_interest * ledger.deductible))
+    tax_interest = by_year(ledger.tax_interest)
 
     # Building and fixtures are claimed from the month the property can first be rented.
     idle = int(np.sum(ledger.deductible == 0))
@@ -149,7 +151,10 @@ def after_tax(
             (building_claim(construction_cost_cents, last + 1 - count, last + 1, building_months), fixture)
             for last, count, fixture in zip(lasts.tolist(), counts.tolist(), fixtures, strict=True)
         ]
-    furniture = _depreciate(furnishings_cents + removable_items_cents, asset_life_years, diminishing, in_use)
+    # What the report already covers isn't claimed again, though it was still paid for.
+    work_claimed = 0 if schedule and building_work_in_report else building_work_cents
+    items_claimed = 0 if schedule and removable_items_in_report else removable_items_cents
+    furniture = _depreciate(furnishings_cents + items_claimed, asset_life_years, diminishing, in_use)
     borrowing_months = min(BORROWING_MONTHS, term)
 
     cost_base = price_cents - rebate_cents + legal_cents + inspection_cents + registration_cents + searches_cents + building_work_cents
@@ -162,7 +167,8 @@ def after_tax(
         for o in owners)
     savings = savings_rate * (1 - marginal)
 
-    after = [(ledger.starts[last + 1] if last + 1 < term else due_dates(start, term + 1)[-1]) for last in lasts.tolist()]
+    ended = due_dates(start, term + 1)[-1]
+    after = [min(ended, date(name, 6, 30)) for name in names.tolist()]
     reform = date(REFORM_YEAR - 1, 7, 1)
     flows = ledger.cash_flow.astype(float)
     deposits = np.diff(np.append(offset_cents, ledger.offset)).astype(float)  # still the owner's money
@@ -173,7 +179,7 @@ def after_tax(
     for index, (name, count) in enumerate(spans):
         end = first + count
         building, fixture = claims[index]
-        building += building_claim(building_work_cents, first, end, BUILDING_LIFE_YEARS * 12 + idle)
+        building += building_claim(work_claimed, first, end, BUILDING_LIFE_YEARS * 12 + idle)
         deductions = {
             "running_costs_cents": running[index] + (adjustments_cents if index == 0 else 0),
             "interest_cents": tax_interest[index],
@@ -197,7 +203,8 @@ def after_tax(
         else:
             claimed_new += building + fixture
 
-        # Sell on the last day of this tax year. Loan costs not yet claimed are deducted now.
+        # Sell on the last day of this tax year. The month that crosses 30 June has its repayment in July, which
+        # someone who has sold doesn't make, so it is taken back out. Loan costs not yet claimed are deducted now.
         sold_on = after[index]
         price = value_on(sold_on)
         selling = price * selling_rate + selling_fixed_cents * (1 + inflation_rate) ** (end / 12)
@@ -232,12 +239,17 @@ def after_tax(
             sale_tax += sale["tax"] + sale_year_tax
             taxable_gain += sale["taxable_gain"]
 
-        balance, kept = int(ledger.closing[end - 1]), int(ledger.offset[end - 1])
-        in_hand = received - balance - sale_tax + kept
-        profit = in_hand + cumulative - cash_needed - kept
+        kept = int(ledger.offset[end - 1])
+        balance, owing, last = ledger.owed_on(sold_on)
+        later = slice(last + 1, end)
+        not_paid = int(sum(each[later].sum() for each in (ledger.interest, ledger.principal, ledger.lump_sum)))
+        not_paid -= int(ledger.by_june[later].sum())
+        in_hand = received - balance - owing - sale_tax + kept
+        profit = in_hand + cumulative + not_paid - cash_needed - kept
         put_in += float(deposits[first:end].sum()) + max(0.0, tax - cash)
         rows.append({
             "tax_year": name,
+            "date": sold_on.isoformat(),
             "months": count,
             "rent_cents": rent[index],
             "costs": {key: values[index] for key, values in costs.items()},
@@ -247,7 +259,7 @@ def after_tax(
             "lump_sum_cents": lump[index],
             "annual_rate": float(ledger.annual_rate[end - 1]),
             "loan_balance_cents": balance,
-            "property_value_cents": int(ledger.value[end - 1]),
+            "property_value_cents": price,
             "interest_so_far_cents": interest_so_far,
             "actual": bool(ledger.actual[first:end].all()),
             "deductions": deductions,
@@ -261,7 +273,8 @@ def after_tax(
             "sale": {
                 "price_cents": price,
                 "selling_costs_cents": selling,
-                "loan_repaid_cents": balance,
+                "loan_repaid_cents": balance + owing,
+                "not_paid_cents": not_paid,
                 "offset_cents": kept,
                 "taxable_gain_cents": taxable_gain,
                 "tax_cents": sale_tax,
@@ -277,16 +290,16 @@ def after_tax(
     # One row of cash flows for each year of sale: what went in and out until then, then the cash in hand.
     when = np.arange(term + 1) / 12
     until = lasts + 1
-    received = np.array([row["sale"]["in_hand_cents"] for row in rows])
+    received = np.array([row["sale"]["in_hand_cents"] + row["sale"]["not_paid_cents"] for row in rows])
     held = np.where(when * 12 <= until[:, None], np.append(-cash_needed - offset_cents, flows - deposits), 0.0)
     saved = -np.sum(held * np.exp(np.log1p(savings) * np.maximum(0, until[:, None] / 12 - when)), axis=1)
     held[np.arange(len(rows)), until] += received
     rates = internal_rates(held, when) if cash_needed + offset_cents > 0 else [None] * len(rows)
-    for row, rate, balance in zip(rows, rates, saved, strict=True):
+    for row, rate, balance, got in zip(rows, rates, saved, received.tolist(), strict=True):
         row["sale"] |= {
             "annual_return": rate,
             "real_annual_return": None if rate is None else (1 + rate) / (1 + inflation_rate) - 1,
-            "ahead_of_savings_cents": row["sale"]["in_hand_cents"] - float(balance),
+            "ahead_of_savings_cents": got - float(balance),
         }
 
     return _rounded({

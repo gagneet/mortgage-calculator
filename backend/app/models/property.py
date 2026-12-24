@@ -136,6 +136,7 @@ class Loan(Strict):
     rate_changes: list[RateChange] = Field(default_factory=list, max_length=50)
     lump_sums: list[LumpSum] = Field(default_factory=list, max_length=100)
     statement: Optional[Statement] = None
+    bank_interest: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the interest on the bank's yearly summary")
 
     @property
     def daily(self) -> bool:
@@ -218,6 +219,8 @@ class LandTax(Strict):
 
     applies: bool = True
     annual_cents: Optional[Cents] = Field(None, description="From the owner's notice; estimated when missing")
+    actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the land tax really paid")
+    forecast: Forecast = "actual"
 
 
 class Purchase(Strict):
@@ -231,6 +234,8 @@ class Purchase(Strict):
     adjustments_cents: Cents = Field(0, description="Rates, water and strata the seller had paid in advance")
     building_work_cents: Cents = Field(0, description="Structural improvements before the first tenant")
     removable_items_cents: Cents = Field(0, description="Improvements that can be removed, such as blinds")
+    building_work_in_report: bool = Field(False, description="The surveyor's report already claims the building work")
+    removable_items_in_report: bool = Field(False, description="The surveyor's report already claims the removable items")
     furnishings_cents: Cents = 0
     rebate_cents: Cents = Field(0, description="Cash back from the builder or seller")
     contract_date: Optional[date] = Field(None, ge=date(1980, 1, 1), le=date(2200, 1, 1), description="Defaults to settlement")
@@ -266,6 +271,8 @@ class Tax(Strict):
     diminishing: bool = True
     owners: list[Owner] = Field(default_factory=list, max_length=4, description="Leave out when one person owns it all")
     schedule: list[DepreciationYear] = Field(default_factory=list, max_length=60, description="Replaces the building and fixtures estimates")
+    interest_method: Optional[Literal["charged", "accrued"]] = Field(
+        None, description="Deduct interest when it is charged or as it builds up. When missing, a loan with a statement uses charged")
 
     @model_validator(mode="after")
     def shares_and_years_add_up(self) -> Self:

@@ -13,7 +13,7 @@ from typing import Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
-from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, rent_months, rented_share, spread, spread_by, tax_year, total_by
+from app.calculations.ledger import Ledger, cost_months, interest_by_accrual, interest_by_charge, rent_months, rented_share, spread_by, tax_year, total_by, with_actuals
 from app.calculations.loan import amortise, due_dates, monthly_payment, rate_including_fees, summarise
 from app.calculations.tracker import known_months
 
@@ -37,47 +37,49 @@ DWELLINGS = {
 }
 
 # Land tax for an individual resident owner: (land value above, base tax, marginal rate), in dollars.
-# UPDATE YEARLY. Excludes trust, company, foreign-owner and Perth metropolitan region surcharges.
+# UPDATE YEARLY. `first_year` is the tax year of the oldest scale here; earlier years use it too. Excludes trust, company, foreign-owner and Perth metropolitan region surcharges.
 LAND_TAX = {
     "ACT": {
         "label": "Australian Capital Territory", "period": "from 1 July 2026",
         "source": "https://www.revenue.act.gov.au/rates-and-property-charges/land-tax/how-land-tax-is-calculated",
-        # Base amounts are the variable charge plus the fixed one. Only the variable charge is multiplied by a
+        # The fixed charge by the year it starts in. The marginal rates were the same in all three years:
+        # explanatory statements db_72945 (2025-26) and db_74754 (2026-27) on legislation.act.gov.au.
+        "first_year": 2025, "fixed_by_year": {2024: 1612, 2025: 1693, 2026: 1778},
+        # Base amounts are the variable charge plus the latest fixed one. Only the variable charge is multiplied by a
         # unit's entitlement: the source says so, and says the opposite for a rented granny flat.
-        "fixed": 1778,
         "bands": [(0, 1778, 0.0054), (150_000, 2588, 0.0064), (275_000, 3388, 0.0124),
                   (1_000_000, 12_378, 0.0125), (2_000_000, 24_878, 0.0126)],
     },
     "NSW": {
-        "label": "New South Wales", "period": "2027 land tax year",
+        "label": "New South Wales", "first_year": 2027, "period": "2027 land tax year",
         "source": "https://www.revenue.nsw.gov.au/taxes-duties-levies-royalties/land-tax/understanding-land-tax/thresholds-and-rates",
         "bands": [(1_075_000, 100, 0.016), (6_571_000, 88_036, 0.02)],
     },
-    "NT": {"label": "Northern Territory", "period": "no land tax", "source": None, "bands": []},
+    "NT": {"label": "Northern Territory", "first_year": 0, "period": "no land tax", "source": None, "bands": []},
     "QLD": {
-        "label": "Queensland", "period": "current published scale",
+        "label": "Queensland", "first_year": 2027, "period": "current published scale",
         "source": "https://qro.qld.gov.au/land-tax/calculate/individual/",
         "bands": [(599_999, 500, 0.01), (1_000_000, 4500, 0.0165), (3_000_000, 37_500, 0.0125),
                   (5_000_000, 62_500, 0.0175), (10_000_000, 150_000, 0.0225)],
     },
     "SA": {
-        "label": "South Australia", "period": "2026-27",
+        "label": "South Australia", "first_year": 2027, "period": "2026-27",
         "source": "https://www.revenuesa.sa.gov.au/landtax/rates-and-thresholds",
         "bands": [(936_000, 0, 0.005), (1_504_000, 2840, 0.01), (2_188_000, 9680, 0.02), (3_504_000, 36_000, 0.024)],
     },
     "TAS": {
-        "label": "Tasmania", "period": "from 1 July 2025",
+        "label": "Tasmania", "first_year": 2026, "period": "from 1 July 2025",
         "source": "https://www.sro.tas.gov.au/land-tax/rates-of-land-tax",
         "bands": [(124_999, 50, 0.0045), (500_000, 1737.5, 0.015)],
     },
     "VIC": {
-        "label": "Victoria", "period": "2027 land tax year",
+        "label": "Victoria", "first_year": 2027, "period": "2027 land tax year",
         "source": "https://www.sro.vic.gov.au/land-tax-current-rates",
         "bands": [(49_999, 500, 0), (100_000, 975, 0), (300_000, 1350, 0.003), (600_000, 2250, 0.006),
                   (1_000_000, 4650, 0.009), (1_800_000, 11_850, 0.0165), (3_000_000, 31_650, 0.0265)],
     },
     "WA": {
-        "label": "Western Australia", "period": "current published scale",
+        "label": "Western Australia", "first_year": 2027, "period": "current published scale",
         "source": "https://www.wa.gov.au/organisation/department-of-treasury-and-finance/land-tax-assessment",
         "bands": [(300_000, 300, 0), (420_000, 300, 0.0025), (1_000_000, 1750, 0.009), (1_800_000, 8950, 0.018),
                   (5_000_000, 66_550, 0.02), (11_000_000, 186_550, 0.0267)],
@@ -85,18 +87,22 @@ LAND_TAX = {
 }
 
 
-def land_tax_cents(state: str, land_value_cents: int, entitlement: float = 1.0) -> int:
+def land_tax_cents(state: str, land_value_cents: int, entitlement: float = 1.0, year: Optional[int] = None, growth: float = 0.0) -> int:
     """Annual land tax if this is the owner's only taxable land in the state.
 
-    For an ACT unit, give the whole block's value and the unit's entitlement.
+    For an ACT unit, give the whole block's value and the unit's entitlement. `year` is a tax year, or the latest
+    scale when missing. The ACT's fixed charge rises by `growth` a year after the last one published.
     """
+    charges = LAND_TAX[state].get("fixed_by_year", {0: 0})
+    first, latest = min(charges), max(charges)
+    starts = latest if year is None else max(first, year - 1)
+    fixed = charges[min(starts, latest)] * 100 * (1 + growth) ** max(0, starts - latest)
     tax = 0.0
     for above, base, rate in LAND_TAX[state]["bands"]:
         if land_value_cents <= above * 100:
             break
         tax = base * 100 + (land_value_cents - above * 100) * rate
-    fixed = LAND_TAX[state].get("fixed", 0) * 100
-    return round(fixed + (tax - fixed) * entitlement) if tax else 0
+    return round(fixed + (tax - charges[latest] * 100) * entitlement) if tax else 0
 
 
 def standard_costs(annual_costs: Mapping[str, int]) -> list[dict]:
@@ -132,7 +138,7 @@ def _loan_part(loan: Mapping, due: Sequence[date], funded: date) -> dict:
                  or loan["frequency"] != "monthly" or (loan["repayment_mode"] == "hold" and changes))
     rows = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying, **offset) if extra else scheduled
     bare = amortise(borrowed, rate, term, start, changes, loan["extra_monthly_cents"], **paying) if any(offset.values()) else rows
-    return {"rows": rows, "scheduled": scheduled, "plain": plain, "offset_saves": sum(r["interest_cents"] for r in bare) - sum(r["interest_cents"] for r in rows)}
+    return {"rows": rows, "scheduled": scheduled, "plain": plain, "charged": {month: fact.get("charged") for month, fact in known.items()}, "offset_saves": sum(r["interest_cents"] for r in bare) - sum(r["interest_cents"] for r in rows)}
 
 
 def _together(parts: list[dict]) -> dict:
@@ -181,6 +187,9 @@ def analyse(
     cost_lines: list[dict],
     land_tax_applies: bool,
     land_tax_override_cents: Optional[int],
+    land_tax_actuals: Mapping[int, int],
+    land_tax_forecast: str,
+    interest_method: Optional[str],
     cost_growth_rate: float,
 ) -> tuple[dict, Ledger]:
     """Project the loan, holding costs, cash flow and equity for every month of the longest loan term.
@@ -203,6 +212,7 @@ def analyse(
     ), np.zeros(term, dtype=np.int64))
     costs = {f"{line['id']}_cents": cost_months(line, starts, tax_years, cost_growth_rate, this_tax_year) for line in cost_lines}
     management, land_tax, letting = (np.zeros(term, dtype=np.int64) for _ in range(3))
+    yearly_tax = np.zeros(term)  # land tax at each month's yearly rate
     for first in range(0, term, 12):
         year = slice(first, first + 12)
         count = len(starts[year])
@@ -210,11 +220,17 @@ def analyse(
         if not land_tax_applies:
             continue
         if land_tax_override_cents is not None:
-            tax = land_tax_override_cents * (1 + cost_growth_rate) ** (first // 12)
+            taxes = [land_tax_override_cents * (1 + cost_growth_rate) ** (first // 12)] * count
         else:
             # ponytail: today's thresholds are held while land grows; index them if the states start to.
-            tax = land_tax_cents(state, round(land_value_cents * (1 + land_growth_rate) ** (first // 12)), entitlement)
-        land_tax[year] = spread(round(tax * count / 12), count)
+            land = round(land_value_cents * (1 + land_growth_rate) ** (first // 12))
+            scale = {name: land_tax_cents(state, land, entitlement, name, cost_growth_rate) for name in set(tax_years[year].tolist())}
+            taxes = [scale[name] for name in tax_years[year].tolist()]
+        yearly_tax[year] = taxes
+    for name in np.unique(tax_years):  # rounded by tax year, so a whole one is the amount on the notice
+        here = tax_years == name
+        land_tax[here] = spread_by(round(yearly_tax[here].sum() / 12), yearly_tax[here])
+    land_tax = with_actuals(land_tax, land_tax_actuals, tax_years, forecast=land_tax_forecast, now=this_tax_year)
     let = rented_share(starts, ends, rented_from)
     if letting_fee_weeks and let.any():
         weekly = sum(each["weekly_cents"] for each in rents)
@@ -226,12 +242,22 @@ def analyse(
     costs |= {"management_cents": management, "letting_cents": letting, "land_tax_cents": land_tax, "bank_fees_cents": bank_fees}
 
     interest = _column(parts, "rows", "interest_cents", term)
+    tax_interest = np.zeros(term, dtype=np.int64)
+    for loan, part in zip(loans, parts, strict=True):
+        # A loan with a statement follows the bank's yearly summary, which counts interest when it is charged.
+        method = interest_method or ("accrued" if loan["daily"] and not loan["statement"] else "charged" if loan["statement"] else None)
+        deducted = np.rint(_column([part], "rows", "interest_cents", term) * let)
+        if method == "accrued":
+            deducted = interest_by_accrual(deducted, starts, ends, tax_years)
+        elif method == "charged":
+            deducted = interest_by_charge(deducted.astype(np.int64), ends, tax_years, part["charged"])
+        tax_interest += deducted.astype(np.int64)
     closing = _column(parts, "rows", "closing_cents", term)
     owed = [np.array([r["opening_cents"] for r in p["rows"]] + [0] * (term - len(p["rows"]))) for p in parts]
     rates = [np.array([r["annual_rate"] for r in p["rows"]] + [0.0] * (term - len(p["rows"]))) for p in parts]
     ledger = Ledger(
         starts=starts, ends=ends, tax_years=tax_years, loan_years=loan_years, rent=rent, costs=costs, interest=interest, deductible=let,
-        tax_interest=interest_by_accrual(interest, starts, ends, any(loan["daily"] for loan in loans)),
+        tax_interest=tax_interest, by_june=_column(parts, "rows", "by_june_cents", term),
         principal=_column(parts, "rows", "principal_cents", term),
         lump_sum=_column(parts, "rows", "lump_sum_cents", term),
         required=_column(parts, "rows", "required_cents", term),

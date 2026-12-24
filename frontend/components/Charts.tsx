@@ -63,7 +63,7 @@ export function EquityChart({ years }: { years: TaxYear[] }) {
         {ranged && <Line dataKey="value_high_cents" name="High growth" stroke="var(--color-series-1)" strokeDasharray="2 4" {...line} />}
         <Line dataKey="property_value_cents" name={ranged ? "Expected value" : "Property value"} stroke="var(--color-series-1)" {...line} />
         {ranged && <Line dataKey="value_low_cents" name="Low growth" stroke="var(--color-series-1)" strokeDasharray="7 4" {...line} />}
-        <Line dataKey="loan_balance_cents" name="Loan balance" stroke="var(--color-series-2)" {...line} />
+        <Line dataKey="loan_balance_cents" name="Owed at 30 June" stroke="var(--color-series-2)" {...line} />
       </LineChart>
     </Frame>
   );
@@ -80,7 +80,7 @@ export function InterestAgainstGrowth({ years, priceCents }: { years: TaxYear[];
         {grid}{xAxis}{yAxis}{tooltip}{legend}
         <Line dataKey="gain" name="Gain in value" stroke="var(--color-series-1)" {...line} />
         <Line dataKey="interest" name="Interest so far" stroke="var(--color-series-6)" {...line} />
-        <Line dataKey="loan" name="Loan balance" stroke="var(--color-ink)" strokeDasharray="6 4" {...line} />
+        <Line dataKey="loan" name="Owed at 30 June" stroke="var(--color-ink)" strokeDasharray="6 4" {...line} />
       </LineChart>
     </Frame>
   );

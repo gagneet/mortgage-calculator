@@ -39,13 +39,14 @@ def run(**changes) -> dict:
     for name, values in months["costs"].items():
         assert sum(values) == sum(y["costs"][name] for y in result["years"]) == sum(y["costs"][name] for y in taxed), name
     owed = result["loan"]["borrowed_cents"]
+    closing = dict(zip(months["date"], months["closing_cents"], strict=True))
     for y in taxed:
-        assert y["loan_balance_cents"] + y["principal_cents"] + y["lump_sum_cents"] == owed
+        before = [day for day in closing if day <= y["date"]]
+        assert y["loan_balance_cents"] <= (closing[before[-1]] if before else owed)  # less when something was paid later in June
         assert y["total_costs_cents"] == sum(y["costs"].values())
         assert abs(y["after_tax_cents"] - (y["rent_cents"] - y["total_costs_cents"] - y["interest_cents"] - y["principal_cents"]
                                            - y["lump_sum_cents"] - y["tax_cents"])) <= 1
         assert abs(sum(o["tax_cents"] for o in y["owners"]) - y["tax_cents"]) <= 2
-        owed = y["loan_balance_cents"]
     return result
 
 
@@ -85,6 +86,33 @@ def check_dates():
     assert "rented before settlement" in refused(purchase={"first_rented_date": "2024-06-03"})
 
 
+def check_june():
+    """Balances are the ones on 30 June, and a sale that day leaves out July's repayment."""
+    plain = {"amount_cents": 50_000_000, "bank_fee_monthly_cents": 0, "fees_cents": 0}
+    result = run(loan=plain)
+    rows, months = result["tax_years"], result["months"]
+    assert [r["loan_balance_cents"] for r in rows[:2]] == [50_000_000, 49_385_985] and months["closing_cents"][12] == 49_333_139
+    assert [r["date"] for r in (rows[1], rows[-1])] == ["2025-06-30", "2054-06-04"] and rows[-1]["loan_balance_cents"] == 0
+    sale = rows[1]["sale"]
+    # 26 days of interest since 4 June, and the repayment of 4 July is taken back out.
+    assert sale["loan_repaid_cents"] == round(49_385_985 * (1 + 0.06 * 26 / 365)) and sale["not_paid_cents"] == 299_776
+    # A payment on 20 June is in the June balance, as on the bank's statement.
+    paid = run(loan=plain | {"lump_sums": [{"date": "2025-06-20", "amount_cents": 1_000_000}]})["tax_years"][1]
+    assert paid["loan_balance_cents"] == 48_385_985 and paid["sale"]["not_paid_cents"] == 299_776
+    later = run(loan=plain | {"lump_sums": [{"date": "2025-07-02", "amount_cents": 1_000_000}]})["tax_years"][1]
+    assert later["loan_balance_cents"] == 49_385_985 and later["sale"]["not_paid_cents"] == 1_299_776
+
+
+def check_interest_method():
+    """Interest counts when it is charged or as it builds up, and all of it counts once."""
+    daily = {"interest_basis": "daily"}
+    results = {method: run(loan=daily, tax={"interest_method": method}) for method in ("charged", "accrued")}
+    totals = [sum(y["deductions"]["interest_cents"] for y in r["tax_years"]) for r in results.values()]
+    assert totals[0] == totals[1] == sum(results["charged"]["months"]["interest_cents"])
+    assert results["charged"]["tax_years"][0]["deductions"]["interest_cents"] == 0  # the first charge is on 4 July
+    assert run(loan=daily)["tax_years"] == results["accrued"]["tax_years"]
+
+
 def check_today():
     """Figures for today use the rate, balance and months left today."""
     changes = {"rate_changes": [{"month": 13, "rate": 0.05}]}
@@ -106,7 +134,12 @@ def check_land_tax():
     assert land_tax_cents("ACT", 500_000_000, 0.01) == 238_700 and land_tax_cents("ACT", 5_000_000) == 204_800
     assert land_tax_cents("ACT", 0) == 0 < 177_800 < land_tax_cents("ACT", 100_000)  # no land, so no fixed charge either
     unit = {"block_value_cents": 500_000_000, "unit_entitlement": 0.01}
-    assert run(property=unit)["land_tax_estimate_cents"] == 238_700
+    assert run(property=unit, as_of="2026-12-01")["land_tax_estimate_cents"] == 238_700
+    level = run(property=unit | {"growth_rate": 0}, as_of="2028-08-01")["tax_years"]
+    assert [y["costs"]["land_tax_cents"] for y in level[1:4]] == [222_100, 230_200, 238_700]
+    assert abs(level[4]["costs"]["land_tax_cents"] - (177_800 * 1.03 + 60_900)) <= 1
+    paid = run(property=unit | {"growth_rate": 0}, land_tax={"actuals": {2025: 200_000}}, as_of="2028-08-01")["tax_years"]
+    assert paid[1]["costs"]["land_tax_cents"] == 200_000 and abs(paid[2]["costs"]["land_tax_cents"] - 230_200 * 200_000 / 222_100) <= 6
     assert "both the block value" in refused(property={"block_value_cents": 1})
     assert "only for ACT units" in refused(property=unit | {"state": "NSW"})
     assert "only for ACT units" in refused(property=unit | {"dwelling": "house"})
@@ -186,6 +219,14 @@ def check_tax():
     assert (rows[0]["deductions"]["building_cents"], rows[0]["deductions"]["fixtures_cents"]) == (90_000, 0)
     assert (rows[1]["deductions"]["building_cents"], rows[1]["deductions"]["fixtures_cents"]) == (500_000, 200_000)
     assert rows[2]["deductions"]["building_cents"] == rows[2]["deductions"]["fixtures_cents"] == 0
+    # Work the surveyor has already counted isn't claimed again, but it was still paid for.
+    bought = {"building_work_cents": 2_000_000, "removable_items_cents": 300_000}
+    twice = run(tax={"schedule": schedule}, purchase=bought)
+    once = run(tax={"schedule": schedule}, purchase=bought | {"building_work_in_report": True, "removable_items_in_report": True})
+    assert [r["tax_years"][1]["deductions"]["building_cents"] for r in (twice, once)] == [550_000, 500_000]
+    assert once["tax_years"][1]["deductions"]["fixtures_cents"] == 200_000 < twice["tax_years"][1]["deductions"]["fixtures_cents"]
+    assert once["cash_needed_cents"] == twice["cash_needed_cents"]
+    assert run(purchase=bought | {"building_work_in_report": True})["tax_years"] == run(purchase=bought)["tax_years"]  # no report
     assert run(tax={"schedule": schedule, "diminishing": False})["tax_years"][1]["deductions"]["fixtures_cents"] == 100_000
     assert "same year twice" in refused(tax={"schedule": [schedule[0], schedule[0]]})
 
@@ -229,6 +270,8 @@ def check_loans():
 if __name__ == "__main__":
     check_months()
     check_dates()
+    check_june()
+    check_interest_method()
     check_today()
     check_land_tax()
     check_costs()

@@ -5,11 +5,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ApiError, reconcile, type AnalysisRequest, type Loan, type Reconciled, type RowType, type Statement, type StatementRow } from "@/lib/api";
+import { ApiError, reconcile, type Actuals, type AnalysisRequest, type Loan, type Reconciled, type RowType, type Statement, type StatementRow } from "@/lib/api";
 import { today } from "@/lib/dates";
-import { dollars, dollarsAndCents, percent } from "@/lib/format";
+import { dollars, dollarsAndCents, percent, taxYearName } from "@/lib/format";
 import { parseStatement, type Parsed } from "@/lib/paste";
-import { DateBox, DateField, NumberBox, NumberField } from "../Fields";
+import { DateBox, DateField, EditableTable, NumberBox, NumberField } from "../Fields";
 import { Figure } from "../Table";
 
 const TYPES: Record<RowType, string> = {
@@ -66,7 +66,31 @@ function Import({ onUse }: { onUse: (rows: StatementRow[]) => void }) {
   );
 }
 
-function Track({ loan, settled, onChange }: { loan: Loan; settled: string; onChange: (statement: Statement | null) => void }) {
+/** The bank's yearly interest figure beside the rows that make it up. */
+function Summaries({ years, given, onChange }: { years: Reconciled["interest_years"]; given: Actuals; onChange: (given: Actuals) => void }) {
+  const drop = (year: number) => Object.fromEntries(Object.entries(given).filter(([key]) => key !== String(year)));
+  return (
+    <div className="max-w-xl">
+      <EditableTable caption="Interest by tax year, on the day it's charged" head={["Year", "Your rows", "Bank's summary"]} rows={years}
+        cells={(row) => [
+          <span key="y">{taxYearName(row.tax_year)}</span>,
+          <span key="r">{dollarsAndCents(row.charged_cents)}</span>,
+          <NumberBox key="b" label={`Interest on the bank's summary for ${taxYearName(row.tax_year)}`} className="w-36" cents limit={100_000_000} value={given[row.tax_year] ?? 0}
+            onChange={(cents) => onChange(cents ? { ...given, [row.tax_year]: cents } : drop(row.tax_year))} />,
+        ]}
+        note={(row) => {
+          const apart = row.bank_cents === null ? 0 : row.charged_cents - row.bank_cents;
+          if (Math.abs(apart) <= 100) return null;
+          return `Your rows are ${dollarsAndCents(Math.abs(apart))} ${apart < 0 ? "less" : "more"} than the bank says. ${apart < 0 ? "An interest row may be missing." : "An interest row may be there twice or have the wrong date."}`;
+        }}
+        onRemove={(index) => onChange(drop(years[index].tax_year))} />
+    </div>
+  );
+}
+
+function Track({ loan, settled, onChange, onBankInterest }: {
+  loan: Loan; settled: string; onChange: (statement: Statement | null) => void; onBankInterest: (given: Actuals) => void;
+}) {
   const [result, setResult] = useState<Reconciled | null>(null);
   const [error, setError] = useState<string | null>(null);
   const said = loan.statement;
@@ -160,6 +184,7 @@ function Track({ loan, settled, onChange }: { loan: Loan; settled: string; onCha
           </tbody>
         </table>
       </div>
+      {result && result.interest_years.length > 0 && <Summaries years={result.interest_years} given={loan.bank_interest} onChange={onBankInterest} />}
       <div className="flex flex-wrap gap-4">
         <button type="button" className="action" disabled={rows.length >= 3000}
           onClick={() => setRows([...rows, { date: rows[rows.length - 1]?.date ?? said.opened, type: "repayment", amount_cents: 0, rate: null, balance_cents: null }])}>Add a row</button>
@@ -185,6 +210,7 @@ export default function TrackView({ inputs, onChange }: { inputs: AnalysisReques
         <div className="flex gap-2">{inputs.loans.map((_, i) => <button key={i} type="button" className="action" aria-pressed={i === at} onClick={() => setTab(i)}>Loan {i + 1}</button>)}</div>
       )}
       <Track key={at} loan={inputs.loans[at]} settled={inputs.purchase.settlement_date}
+        onBankInterest={(bank_interest) => onChange({ ...inputs, loans: inputs.loans.map((loan, i) => (i === at ? { ...loan, bank_interest } : loan)) })}
         onChange={(statement) => onChange({ ...inputs, loans: inputs.loans.map((loan, i) => (i === at ? { ...loan, statement, ...(statement ? { interest_basis: "daily" as const } : {}) } : loan)) })} />
     </div>
   );

@@ -7,7 +7,7 @@ from bisect import bisect_right
 from datetime import date
 from typing import Iterable, Mapping, Sequence
 
-from app.calculations.loan import accrued_interest
+from app.calculations.loan import accrued_interest, june_before
 
 ADDS = {"interest", "fee", "redraw", "dishonour"}  # a dishonour reverses a repayment
 TOLERANCE_CENTS = 100
@@ -107,6 +107,8 @@ def known_months(opening_cents: int, opened: date, rows: Iterable[Mapping], due:
         months[month] = {
             "interest_cents": total("interest"), "payment_cents": total("repayment") - total("dishonour"),
             "closing_cents": max(0, balance), "instalments": sum(r["type"] == "repayment" for r in here),
+            "charged": [(r["date"], r["amount_cents"]) for r in here if r["type"] == "interest"],
+            "by_june_cents": -sum(_change(r) for r in here if r["type"] != "interest" and _counts_from(r, due) <= june_before(due[month - 1])),
         }
     left = sum(_change(r) for r in rows[taken:])
     lumps = [{"date": last, "amount_cents": -left}] if left else []

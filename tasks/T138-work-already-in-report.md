@@ -1,15 +1,15 @@
 # T138: Building work is claimed twice when a depreciation report is entered
 
-Status: todo · Priority: P1 · Type: Bug · Area: `backend/app/calculations/returns.py`, `models/property.py`, `InputPanel.tsx`
+Status: done · Priority: P1 · Type: Bug · Area: `backend/app/calculations/returns.py`, `models/property.py`, `InputPanel.tsx`
 
 ## What's wrong
 A quantity surveyor's report for a new apartment usually includes the owner's changes made before settlement. With a schedule entered, `after_tax` still adds 2.5% a year on `building_work_cents`. The same can happen with removable items. Leaving the work out avoids the double claim but then understates cash needed and the cost base.
 
 ## Acceptance tests (write first)
-- [ ] Schedule with a building part of $8,000 a year and $20,000 of building work marked as included: building claim is **$8,000**. Today it is $8,500.
-- [ ] Cash to buy and the cost base still include the $20,000.
-- [ ] Work not in the report is still claimed at 2.5%.
-- [ ] Removable items have the same choice.
+- [x] Schedule with a building part of $8,000 a year and $20,000 of building work marked as included: building claim is **$8,000**. Today it is $8,500.
+- [x] Cash to buy and the cost base still include the $20,000.
+- [x] Work not in the report is still claimed at 2.5%.
+- [x] Removable items have the same choice.
 
 ## Implementation
 1. `Purchase`: `building_work_in_report: bool = False` and `removable_items_in_report: bool = False`.

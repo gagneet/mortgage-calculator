@@ -22,6 +22,7 @@ function Breakdown({ row, cash }: { row: TaxYear; cash: number }) {
         ["Loan repaid", -sale.loan_repaid_cents],
         [`Tax on selling (taxable gain ${dollars(sale.taxable_gain_cents)})`, -sale.tax_cents],
         ["Cash flow while you owned it, after tax", row.cumulative_cents],
+        ...(sale.not_paid_cents ? [["The next repayment, which you don't make", sale.not_paid_cents] as [string, number]] : []),
         ["Cash you put in to buy", -cash],
       ]}
       total={[sale.profit_cents < 0 ? "Loss" : "Profit", sale.profit_cents]} />

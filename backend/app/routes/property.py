@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from app.calculations.export import workbook
+from app.calculations.ledger import tax_year
 from app.calculations.loan import amortise, due_dates, month_before
 from app.calculations.property import DWELLINGS, LAND_TAX, analyse, land_tax_cents, standard_costs
 from app.calculations.refinance import compare
@@ -29,6 +30,7 @@ def options() -> dict:
         "dwellings": [{"id": key, **dwelling} for key, dwelling in DWELLINGS.items()],
         "states": [
             {"id": key, "label": s["label"], "land_tax_period": s["period"], "land_tax_source": s["source"],
+             "land_tax_first_year": s["first_year"],
              "duty_period": STAMP_DUTY[key]["period"], "duty_source": STAMP_DUTY[key]["source"]}
             for key, s in LAND_TAX.items()
         ],
@@ -80,14 +82,17 @@ def analyse_property(request: AnalysisRequest) -> dict:
         cost_lines=lines,
         land_tax_applies=request.land_tax.applies,
         land_tax_override_cents=request.land_tax.annual_cents,
+        land_tax_actuals=request.land_tax.actuals,
+        land_tax_forecast=request.land_tax.forecast,
+        interest_method=request.tax.interest_method,
         cost_growth_rate=request.cost_growth_rate,
     )
-    result["land_tax_estimate_cents"] = land_tax_cents(prop.state, land_value, entitlement)
+    result["land_tax_estimate_cents"] = land_tax_cents(prop.state, land_value, entitlement, result["as_of"]["tax_year"], request.cost_growth_rate)
     result["land_value_cents"] = land_value
 
     duty_estimate = stamp_duty_cents(prop.state, prop.price_cents)
     result["stamp_duty_estimate_cents"] = duty_estimate
-    tax = request.tax.model_dump()
+    tax = request.tax.model_dump(exclude={"interest_method"})
     alone = {"share": 1.0, "other_income_cents": tax.pop("other_income_cents")}
     result |= after_tax(
         ledger=ledger,
@@ -110,11 +115,9 @@ def analyse_property(request: AnalysisRequest) -> dict:
     )
     if prop.growth_range:
         low, high = (values(max(-0.95, prop.growth_rate + step)) for step in (-prop.growth_range, prop.growth_range))
-        months = due_dates(settled, len(ledger.starts) + 1)
-        owned = 0
         for row in result["tax_years"]:
-            owned += row["months"]
-            row["value_low_cents"], row["value_high_cents"] = round(low(months[owned])), round(high(months[owned]))
+            day = date.fromisoformat(row["date"])
+            row["value_low_cents"], row["value_high_cents"] = round(low(day)), round(high(day))
     return result
 
 
@@ -123,7 +126,7 @@ def reconcile_statement(loan: Loan) -> dict:
     """Check the loan's bank statement rows against daily interest and the required repayments."""
     if not loan.statement:
         return {"rows": [], "balance_cents": loan.borrowed_cents, "principal_cents": 0, "interest_cents": 0,
-                "annual_rate": loan.annual_rate, "ignored_redraws": [], "ahead_cents": 0}
+                "annual_rate": loan.annual_rate, "ignored_redraws": [], "ahead_cents": 0, "interest_years": []}
     said = loan.statement
     known_rates = sorted((c.date, c.rate) for c in loan.rate_changes if c.date and c.date <= said.opened)
     result = reconcile(said.opening_cents, said.opened, known_rates[-1][1] if known_rates else loan.annual_rate,
@@ -136,7 +139,12 @@ def reconcile_statement(loan: Loan) -> dict:
         interest_only_months=loan.interest_only_months, interest_basis="daily" if loan.daily else "monthly", funded=month_before(loan.start_date))
     last = max([said.opened, *(r.date for r in said.rows)]).isoformat()
     owed = next((row["closing_cents"] for row in reversed(planned) if row["date"] <= last), loan.borrowed_cents)
-    return result | {"ahead_cents": owed - result["balance_cents"]}
+    charged: dict[int, int] = {}
+    for row in result["rows"]:
+        if row["type"] == "interest":
+            charged[tax_year(row["date"])] = charged.get(tax_year(row["date"]), 0) + row["amount_cents"]
+    return result | {"ahead_cents": owed - result["balance_cents"], "interest_years": [
+        {"tax_year": year, "charged_cents": charged.get(year, 0), "bank_cents": loan.bank_interest.get(year)} for year in sorted({*charged, *loan.bank_interest})]}
 
 
 @router.post("/export", response_class=Response)

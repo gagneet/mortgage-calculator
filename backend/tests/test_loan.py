@@ -152,7 +152,8 @@ def check_statement():
     listed = [{"date": sunday, "type": "interest", "amount_cents": 246_575}, {"date": sunday, "type": "repayment", "amount_cents": 320_000},
               {"date": sunday, "type": "extra", "amount_cents": 100_000}]
     months, late = known_months(50_000_000, date(2026, 6, 4), listed, due_dates(START, 360), 50_000_000)
-    assert months[25] == {"interest_cents": 246_575, "payment_cents": 320_000, "closing_cents": 49_926_575, "instalments": 1}
+    assert months[25] == {"interest_cents": 246_575, "payment_cents": 320_000, "closing_cents": 49_926_575, "instalments": 1,
+                          "charged": [(sunday, 246_575)], "by_june_cents": 0}
     assert late == [{"date": sunday, "amount_cents": 100_000}]
     assert reconcile(50_000_000, date(2026, 6, 4), 0.06, listed, due_dates(START, 360))["rows"][0]["difference_cents"] == 0
     # A statement that opens on the day itself keeps the Sunday lines with that month too.

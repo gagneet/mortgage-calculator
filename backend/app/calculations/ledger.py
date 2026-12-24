@@ -12,6 +12,8 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
+from app.calculations.loan import accrued_interest, june_before
+
 SPREAD_EVENLY = (12, 26, 52)  # paid so often that the month a bill falls in doesn't matter
 
 
@@ -55,11 +57,12 @@ class Ledger:
     costs: dict[str, np.ndarray]
     interest: np.ndarray
     deductible: np.ndarray  # the share of each month's costs that can be deducted, 0 to 1
-    tax_interest: np.ndarray  # interest by the tax year it accrued in, before that share is applied
+    tax_interest: np.ndarray  # the interest that can be deducted, in the tax year it counts in
     principal: np.ndarray
     lump_sum: np.ndarray
     required: np.ndarray
     closing: np.ndarray
+    by_june: np.ndarray  # paid between the last repayment before 30 June and that day
     scheduled: np.ndarray
     offset: np.ndarray
     value: np.ndarray
@@ -70,6 +73,17 @@ class Ledger:
     def total_costs(self) -> np.ndarray:
         """Every cost line added up, for each month."""
         return np.sum(list(self.costs.values()), axis=0, dtype=np.int64)
+
+    def owed_on(self, day: date) -> tuple[int, float, int]:
+        """The loan on a 30 June or the last day: its balance, interest since the last repayment, and that repayment's month (-1 for none)."""
+        last = int(np.searchsorted(self.ends, day, side="right")) - 1
+        balance = int(self.closing[last]) if last >= 0 else int(self.closing[0] + self.principal[0] + self.lump_sum[0])
+        if last + 1 >= len(self.ends):
+            return balance, 0.0, last
+        since = self.ends[last] if last >= 0 else self.starts[0]
+        balance -= int(self.by_june[last + 1])
+        kept = int(self.offset[last]) if last >= 0 else 0
+        return balance, accrued_interest(balance - kept, float(self.annual_rate[last + 1]), since, max(since, day)), last
 
     @property
     def cash_flow(self) -> np.ndarray:
@@ -165,13 +179,32 @@ def rent_months(
     return with_actuals(out, rent.get("actuals") or {}, tax_years, forecast=rent.get("forecast", "actual"), now=now)
 
 
-def interest_by_accrual(interest: np.ndarray, starts: Sequence[date], ends: Sequence[date], daily: bool) -> np.ndarray:
-    """Interest moved to the tax year it accrued in, when daily interest crosses 30 June."""
+def month_for(day: date, near: int, tax_years: np.ndarray) -> int:
+    """The month that something dated `day` is reported in: `near`, or the first one of its tax year when that differs."""
+    if tax_years[near] == tax_year(day):
+        return near
+    return min(int(np.searchsorted(tax_years, tax_year(day))), len(tax_years) - 1)
+
+
+def interest_by_accrual(interest: np.ndarray, starts: Sequence[date], ends: Sequence[date], tax_years: np.ndarray) -> np.ndarray:
+    """Interest moved to the tax year it built up in, when a month crosses 30 June."""
     out = interest.astype(np.int64)
-    if daily:
-        for k in range(len(starts) - 1):
-            july = date(starts[k].year, 7, 1)
-            if starts[k] < july < ends[k]:
-                moved = round(int(interest[k]) * (ends[k] - july) / max(ends[k] - starts[k], timedelta(days=1)))
-                out[k], out[k + 1] = out[k] - moved, out[k + 1] + moved
+    for k, end in enumerate(ends):
+        start = ends[k - 1] if k else starts[0]
+        july = june_before(end) + timedelta(days=1)
+        if start < july < end:
+            moved = round(int(interest[k]) * (end - july) / (end - start))
+            out[k] -= moved
+            out[month_for(july, k, tax_years)] += moved
+    return out
+
+
+def interest_by_charge(interest: np.ndarray, ends: Sequence[date], tax_years: np.ndarray, listed: Mapping[int, Sequence[tuple[date, int]]]) -> np.ndarray:
+    """Interest moved to the tax year it was charged in. `listed` has the bank's own dates, by loan month from 1."""
+    out = np.zeros(len(interest), dtype=np.int64)
+    for k, cents in enumerate(interest.tolist()):
+        charges = listed.get(k + 1) or [(ends[k], cents)]
+        whole = sum(each for _, each in charges)
+        for day, each in charges:  # `interest` is less than was charged while the property can't be rented
+            out[month_for(day, k, tax_years)] += round(each * cents / whole) if whole else 0
     return out

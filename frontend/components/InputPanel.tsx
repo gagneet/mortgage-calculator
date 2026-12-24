@@ -98,6 +98,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
   );
   const { valuations, growth_by_year: byYear } = property;
   const growthYears = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+  const reported = tax.schedule.length > 0;
   const actLimit = Math.round(sale.inflation_rate * 1.1 * 1e4) / 1e4;
 
   return (
@@ -201,7 +202,16 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
         )}
 
         <h3 className="font-semibold">Getting it ready to rent</h3>
-        {READY.map(buying)}
+        {READY.map((field) => (
+          <div key={field.key} className="space-y-1.5">
+            {buying(field)}
+            {reported && (field.key === "building_work_cents" || field.key === "removable_items_cents") && purchase[field.key] > 0 && (
+              <CheckField label="Already in the depreciation report" checked={field.key === "building_work_cents" ? purchase.building_work_in_report : purchase.removable_items_in_report}
+                onChange={(on) => setPurchase(field.key === "building_work_cents" ? { building_work_in_report: on } : { removable_items_in_report: on })}
+                hint="Tick this if the surveyor counted it, so it isn't claimed twice. It still counts as money spent." />
+            )}
+          </div>
+        ))}
         <NumberField label="Rebate from the builder or seller" cents value={purchase.rebate_cents} onChange={(rebate_cents) => setPurchase({ rebate_cents })} max={10_000_000} />
       </Section>
 
@@ -212,7 +222,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
 
       <Section title="Tax" error={wrong("tax")}
         summary={tax.owners.length ? `${tax.owners.length} owners` : `${dollars(tax.other_income_cents)} of other income`}>
-        <TaxInputs tax={tax} newBuild={purchase.new_build} onChange={setTax} />
+        <TaxInputs tax={tax} newBuild={purchase.new_build} tracked={loans.some((each) => each.statement)} onChange={setTax} />
       </Section>
 
       <Section title="Selling" error={wrong("selling")} summary={`${percent(sale.selling_rate, 1)} commission`}>
