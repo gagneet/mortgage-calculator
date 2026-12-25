@@ -95,6 +95,7 @@ WantedBy=multi-user.target
 nginx, inside the `server` block:
 
 ```nginx
+add_header Strict-Transport-Security "max-age=31536000" always;
 location /api/ { proxy_pass http://127.0.0.1:8001; }
 location / {
     proxy_pass http://localhost:3010;
@@ -102,8 +103,8 @@ location / {
 }
 ```
 
-The page sends `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` itself (`frontend/next.config.ts`). Add
-`Strict-Transport-Security` in nginx, where TLS ends.
+The page sends `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` itself (`frontend/next.config.ts`). nginx adds
+`Strict-Transport-Security`, as above: it tells browsers to use HTTPS for a year, so leave it out of a site served over plain HTTP.
 
 Run `sudo systemctl enable property-backend property-frontend` once. After that, `./deploy.sh` installs, checks,
 builds and restarts both services. Run it from a terminal: the restart asks for the sudo password. The build replaces the files
