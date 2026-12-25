@@ -424,6 +424,9 @@ class AnalysisRequest(Strict):
             raise ValueError("The contract must be signed on or before settlement")
         if settled > first:
             raise ValueError("Settlement must be on or before the first repayment")
+        # Month k of ownership ends at repayment k. A longer wait would put every repayment in the wrong month and tax year.
+        if first >= due_dates(settled, 3)[2]:
+            raise ValueError("The first repayment must be less than two months after settlement")
         if bought.first_rented_date and bought.first_rented_date < settled:
             raise ValueError("The property can't be rented before settlement")
         if self.income.first_payment_date and self.income.first_payment_date < settled:

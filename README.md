@@ -43,7 +43,7 @@ documentation pages are switched off because the site is public.
 | `POST /export` | The analysis as an Excel file |
 
 `as_of` sets the day to treat as today. The page sends the date on the user's device; without it the API uses today's date in Sydney.
-Dates run from 1980 to 2250 and tax years from 1980 to 2300, and a statement holds up to 3,000 rows. Anything outside those gets a 422.
+The first repayment must be less than two months after settlement. Dates run from 1980 to 2250 and tax years from 1980 to 2300, and a statement holds up to 3,000 rows. Anything outside those gets a 422.
 
 ```bash
 curl -X POST http://localhost:8000/api/property/analyse -H 'Content-Type: application/json' -d '{

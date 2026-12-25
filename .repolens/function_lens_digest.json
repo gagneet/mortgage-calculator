@@ -2,12 +2,9 @@
  "ambiguous_names": [
   "add",
   "analyse",
-  "anonymous@124:25",
   "anonymous@129:49",
-  "anonymous@161:23",
   "anonymous@169:18",
   "anonymous@176:137",
-  "anonymous@179:75",
   "anonymous@227:20",
   "anonymous@267:22",
   "anonymous@46:14",
@@ -71,16 +68,16 @@
   "frontend/lib/format.ts::dollarsAndCents",
   "frontend/lib/format.ts::shortDollars"
  ],
- "content_sha256": "cf5f57d08b45ec419d5ad3b4f9d6247d1c449e3535b4e0a37879557d756a6774",
+ "content_sha256": "a6f24d62a752f98604df6d8331872c3a32949c827674aa093d4e4c4e9da6393b",
  "counts": {
-  "ambiguous_edges": 131,
+  "ambiguous_edges": 126,
   "duplicate_stable_ids": 0,
   "guarded": 0,
   "javascript": 1137,
   "python": 113,
   "routed": 6,
   "stable_ids": 0,
-  "tests_name_ambiguous": 131,
+  "tests_name_ambiguous": 126,
   "total": 1250,
   "untested_upper_bound": 1134
  },

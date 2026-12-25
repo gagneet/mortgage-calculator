@@ -7,13 +7,15 @@ import { addMonths, daysBefore } from "./dates";
 import { newLoan } from "./defaults";
 
 const TERM = 360;
+const LONGEST = 600; // the API's longest loan
 
 // What the sentence sets or carries over. Anything else on a loan was entered under All details, and the sentence would lose it.
 const HELD = new Set<keyof Loan>(["amount_cents", "annual_rate", "start_date", "fees_cents", "bank_fee_monthly_cents", "repayment_mode", "repayment_cents", "statement"]);
 
 /** Whether the property holds more than the sentence does, so the sentence only reads it back. `started` is whether a repayment has been made. */
 export function isDetailed({ loans: [loan, ...rest], income, purchase }: AnalysisRequest, started: boolean): boolean {
-  const plain = newLoan(loan.amount_cents, loan.start_date);
+  // asOwner() gives a loan that has run for more than 29 years a longer term.
+  const plain = { ...newLoan(loan.amount_cents, loan.start_date), term_months: loan.statement && loan.term_months > TERM ? loan.term_months : TERM };
   const more = (Object.keys(plain) as (keyof Loan)[]).some((key) => !HELD.has(key) && JSON.stringify(loan[key]) !== JSON.stringify(plain[key]));
   if (rest.length || income.rent_changes.length || (loan.statement?.rows.length ?? 0) > 0) return true;
   if (!started && loan.statement === null) return false; // a buyer's answers change single fields, so nothing is lost
@@ -54,16 +56,18 @@ export function asOwner(inputs: AnalysisRequest, answers: Owning, today: string)
   // The repayment day isn't asked for. Two weeks ago is never today, so today's balance is after a whole repayment.
   const last = daysBefore(today, 14);
   let made = 0;
-  while (made < TERM - 12 && addMonths(last, -made) > answers.bought) made += 1;
+  while (made < LONGEST - 12 && addMonths(last, -made) > answers.bought) made += 1;
+  // A year is always left to run, so the first repayment follows the purchase however long ago that was.
+  const term = Math.max(TERM, made + 12);
   const start = made ? addMonths(last, 1 - made) : addMonths(answers.bought, 1);
   const monthly = answers.rate / 12;
-  const left = monthly ? (1 - (1 + monthly) ** -(TERM - made)) / (1 - (1 + monthly) ** -TERM) : 1 - made / TERM;
+  const left = monthly ? (1 - (1 + monthly) ** -(term - made)) / (1 - (1 + monthly) ** -term) : 1 - made / term;
   const old = inputs.loans[0];
   return {
     ...inputs,
     purchase: { ...inputs.purchase, settlement_date: answers.bought, contract_date: answers.bought, first_rented_date: null },
     loans: [{
-      ...newLoan(Math.round(answers.owed_cents / left), start), annual_rate: answers.rate, fees_cents: old.fees_cents, bank_fee_monthly_cents: old.bank_fee_monthly_cents,
+      ...newLoan(Math.round(answers.owed_cents / left), start), term_months: term, annual_rate: answers.rate, fees_cents: old.fees_cents, bank_fee_monthly_cents: old.bank_fee_monthly_cents,
       repayment_mode: "hold", repayment_cents: answers.pay_cents,
       statement: made ? { opened: today, opening_cents: answers.owed_cents, rows: [] } : null,
     }],

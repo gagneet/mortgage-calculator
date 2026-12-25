@@ -2,6 +2,13 @@
 
 Each version is a git tag. Versions 1.x are the earlier React mortgage calculator; 2.0.0 onward is this calculator.
 
+## 3.1.1 (25 December 2026)
+
+- A first repayment two months or more after settlement is refused. It used to be accepted, and put every repayment in the wrong
+  month and tax year. A saved property with such a gap shows the message until one of the two dates is changed.
+- "I already own" works for a purchase more than 29 years ago: the loan gets a longer term, so it starts at the purchase.
+- Moving the settlement date moves a first repayment that would end up too far from it.
+
 ## 3.1.0 (25 December 2026)
 
 Fixes from a code audit (PR #43).
