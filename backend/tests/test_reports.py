@@ -3,15 +3,18 @@
 # Data flow: test cases -> compare_loans(), export_workbook(), options()
 # Related: backend/app/calculations/refinance.py, backend/app/calculations/export.py, backend/app/calculations/reference.py
 """Comparison, export and reference data checks. Run from backend/: python -m tests.test_reports"""
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
+from time import perf_counter
 
 from openpyxl import load_workbook
+from pydantic import ValidationError
 
 from app.calculations.loan import amortise, summarise
 from app.calculations.refinance import compare
-from app.models.property import AnalysisRequest, CompareRequest
-from app.routes.property import compare_loans, export_workbook, options
+from app.calculations.tracker import reconcile
+from app.models.property import AnalysisRequest, CompareRequest, CostLine
+from app.routes.property import analyse_property, compare_loans, export_workbook, options
 
 
 def check_compare():
@@ -45,6 +48,30 @@ def check_export():
     assert inputs["Property: price"] == 500_000 and "'=HYPERLINK(1)" in inputs.values()
     assert book["Repayments"].max_row == 25 and all(cell.data_type != "f" for page in book for row in page.iter_rows() for cell in row)
     assert min(row[0] for row in book["Yearly"].iter_rows(min_row=2, min_col=9, max_col=9, values_only=True)) < 0
+    # A cost the user called "Interest" gets its own column, and a control character in a label doesn't stop the file.
+    plain = [row[4] for row in book["Yearly"].iter_rows(min_row=2, values_only=True)]
+    named = request.model_copy(update={"cost_lines": [CostLine(id="interest", label="Interest\x0b", amount_cents=12_345)]})
+    yearly = list(load_workbook(BytesIO(export_workbook(named).body))["Yearly"].iter_rows(values_only=True))
+    assert [row[4] for row in yearly[1:]] == plain and len(yearly[0]) == len(book["Yearly"][1])
+
+
+def check_limits():
+    """Input the engine can't work with is refused, and a very large daily-interest loan doesn't overflow."""
+    base = {"property": {"dwelling": "unit", "state": "NSW", "price_cents": 50_000_000}, "income": {"weekly_rent_cents": 50_000},
+            "loan": {"amount_cents": 40_000_000, "annual_rate": 0.06, "term_months": 24}}
+    for odd in ({"as_of": "9999-12-31"}, {"as_of": "0001-01-01"}, {"cost_lines": [{"id": "x", "label": "x", "amount_cents": 1, "actuals": {0: 5}}]}):
+        try:
+            AnalysisRequest(**base, **odd)
+        except ValidationError:
+            continue
+        raise AssertionError(f"{odd} was accepted")
+    big = {**base, "property": {**base["property"], "price_cents": 10_000_000_000}, "loan": {"amount_cents": 7_000_000_000, "annual_rate": 0.06, "term_months": 360, "interest_basis": "daily"}}
+    assert analyse_property(AnalysisRequest(**big))["tax_years"]
+    # 1,200 rows of redraws and interest: seconds before, now well under one.
+    rows = [{"date": date(2000, 1, 1) + timedelta(days=k), "type": "redraw" if k < 600 else "interest", "amount_cents": 100 + k, "rate": None, "balance_cents": None} for k in range(1200)]
+    started = perf_counter()
+    reconcile(40_000_000, date(2000, 1, 1), 0.06, rows)
+    assert perf_counter() - started < 2
 
 
 def check_reference():
@@ -69,5 +96,6 @@ def check_reference():
 if __name__ == "__main__":
     check_compare()
     check_export()
+    check_limits()
     check_reference()
     print("report checks passed")

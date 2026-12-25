@@ -61,24 +61,32 @@ def reconcile(opening_cents: int, opened: date, annual_rate: float, rows: Iterab
             rate = row["rate"]
         owed += _change(row) + (row["balance_cents"] - row["running_cents"] if row["balance_differs"] else 0)
     # Work out what each redraw should have cost, then see whether the bank's interest left it out.
-    ignored = []
-    for day in sorted({r["date"] for r in out if r["type"] == "redraw"}):
-        amount = sum(r["amount_cents"] for r in out if r["type"] == "redraw" and r["date"] == day)
-        charges = [r for r in out if r["type"] == "interest" and r["date"] > day]
-        last, matches = day, []
-        for charge in charges:
+    # Each kind of row is picked out once, and a redraw is dropped at its first charge that doesn't fit: a long statement stays quick.
+    ignored, redrawn = [], {}
+    for row in out:
+        if row["type"] == "redraw":
+            redrawn[row["date"]] = redrawn.get(row["date"], 0) + row["amount_cents"]
+    interest = [r for r in out if r["type"] == "interest"]
+    changes = [r for r in out if r["type"] == "rate_change"]
+    for day, amount in sorted(redrawn.items()):
+        last, fits = day, False
+        for charge in interest:
+            if charge["date"] <= day:
+                continue
             until = max(last, _counts_from(charge, due))
-            lost = accrued_interest(amount, _rate_on(annual_rate, out, last), last, until)
-            matches.append(charge["interest_differs"] and abs(charge["difference_cents"] + lost) <= TOLERANCE_CENTS)
+            lost = accrued_interest(amount, _rate_on(annual_rate, changes, last), last, until)
+            fits = charge["interest_differs"] and abs(charge["difference_cents"] + lost) <= TOLERANCE_CENTS
+            if not fits:
+                break
             last = until
-        if matches and all(matches):
+        if fits:
             ignored.append(day)
     return {"rows": out, "balance_cents": balance, "principal_cents": opening_cents - balance, "interest_cents": interest_paid,
             "annual_rate": rate, "ignored_redraws": ignored}
 
 
 def _rate_on(annual_rate: float, rows: list[dict], day: date) -> float:
-    rates = [r["rate"] for r in rows if r["type"] == "rate_change" and r["date"] <= day]
+    rates = [r["rate"] for r in rows if r["date"] <= day]
     return rates[-1] if rates else annual_rate
 
 

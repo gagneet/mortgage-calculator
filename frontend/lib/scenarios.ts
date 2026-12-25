@@ -14,7 +14,8 @@ export interface Scenario {
 }
 
 const PREFIX = "property-calculator.";
-const KEY = `${PREFIX}v1`;
+/** Where the saved properties are kept. */
+export const KEY = `${PREFIX}v1`;
 const MAX_FILE = 5_000_000;
 
 /** Read a stored value. Gives the fallback when storage is empty, blocked or corrupt. */
@@ -79,15 +80,22 @@ export const newId = () => `${Date.now().toString(36)}${Math.random().toString(3
 
 /** Every saved property. One that can't be read is left out and doesn't lose the others. */
 export function load(defaults: AnalysisRequest): Scenario[] {
-  const list = stored<unknown>(KEY, []);
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((raw) => {
+  const list = stored<unknown>(KEY, null);
+  const read = !Array.isArray(list) ? [] : list.flatMap((raw) => {
     try {
       return [migrate(raw, defaults).scenario];
     } catch {
       return [];
     }
   });
+  // The next save writes only what was read, so the rest is kept beside it first.
+  try {
+    const text = localStorage.getItem(KEY);
+    if (text !== null && read.length < (Array.isArray(list) ? list.length : 1)) localStorage.setItem(`${KEY}.unreadable`, text);
+  } catch {
+    // Storage is blocked: nothing was read, and nothing can be kept.
+  }
+  return read;
 }
 
 /** Save every property. False when storage is blocked or full. */

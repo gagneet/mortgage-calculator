@@ -3,8 +3,10 @@
 # Data flow: POST /api/property/export -> workbook() -> .xlsx bytes
 # Related: backend/app/routes/property.py, backend/tests/test_reports.py
 """Excel export. Amounts are dollars as numbers, rates are decimals and dates are ISO text."""
+import re
 from io import BytesIO
 
+ILLEGAL_CHARACTERS_RE = re.compile(r"[\000-\010\013\014\016-\037]")  # the ones openpyxl refuses
 STARTS_A_FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -12,8 +14,10 @@ def _cell(name: str, value):
     """A cell's value: cents become dollars, and text that Excel would run as a formula is quoted."""
     if name.endswith("_cents") and isinstance(value, (int, float)):
         return value / 100
-    if isinstance(value, str) and value.startswith(STARTS_A_FORMULA):
-        return "'" + value
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub("", value)  # openpyxl refuses control characters
+        if value.startswith(STARTS_A_FORMULA):
+            return "'" + value
     return value
 
 
@@ -53,7 +57,7 @@ def workbook(inputs: dict, result: dict) -> bytes:
     years = result["tax_years"]
     main = ("tax_year", "months", "rent_cents", "total_costs_cents", "interest_cents", "principal_cents", "lump_sum_cents", "tax_cents",
             "after_tax_cents", "cumulative_cents", "annual_rate", "loan_balance_cents", "property_value_cents", "date")
-    table("Yearly", [{name: y[name] for name in main} | y["costs"] for y in years])
+    table("Yearly", [{name: y[name] for name in main} | {f"cost_{name}" if name in main else name: cents for name, cents in y["costs"].items()} for y in years])  # a cost the user named "Interest" keeps its own column
     table("Tax", [{"tax_year": y["tax_year"], "rent_cents": y["rent_cents"]} | y["deductions"] | {
         name: y[name] for name in ("taxable_cents", "tax_cents", "waiting_losses_cents")} for y in years])
     table("Selling", [{"tax_year": y["tax_year"], "interest_so_far_cents": y["interest_so_far_cents"]} | y["sale"] for y in years])

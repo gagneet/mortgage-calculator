@@ -4,6 +4,7 @@
 # Related: backend/app/calculations/property.py, backend/app/calculations/returns.py, backend/tests/test_ledger.py
 """One value function for the yearly projection, the sale results and the 1 July 2027 split."""
 import calendar
+from itertools import pairwise
 from datetime import date
 from typing import Callable, Iterable, Mapping
 
@@ -27,7 +28,7 @@ def value_path(
 
     def value(day: date) -> float:
         """Value in cents on one day."""
-        for (from_day, from_value), (to_day, to_value) in zip(known, known[1:]):
+        for (from_day, from_value), (to_day, to_value) in pairwise(known):
             if day <= to_day:
                 return from_value * (to_value / from_value) ** (_months(from_day, day) / _months(from_day, to_day))
         if not growth_by_year:

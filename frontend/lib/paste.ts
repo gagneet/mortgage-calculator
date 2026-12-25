@@ -87,8 +87,9 @@ export function parseDepreciation(text: string): Parsed<DepreciationYear> {
   const problems: string[] = [];
   for (const [index, row] of cells(text).entries()) {
     const year = parseTaxYear(row[0]);
-    const amounts = row.slice(1).filter(Boolean).map(parseCents);
-    if (year === null || amounts.length === 0 || amounts.some((a) => a === null || a < 0)) {
+    // Cells keep their places: an empty prime cost mustn't make the building part the prime cost.
+    const [diminishing, prime, building] = row.slice(1, 4).map((cell) => (cell ? parseCents(cell) : undefined));
+    if (year === null || diminishing == null || [diminishing, prime, building].some((a) => a === null || (a ?? 0) < 0)) {
       if (index > 0 || year !== null) problems.push(row.join(" ")); // the first line may be headings
       continue;
     }
@@ -96,8 +97,7 @@ export function parseDepreciation(text: string): Parsed<DepreciationYear> {
       problems.push(`${row[0]} is there twice`);
       continue;
     }
-    const [diminishing, prime = diminishing, building = null] = amounts as number[];
-    rows.push({ tax_year: year, diminishing_cents: diminishing, prime_cents: prime, building_cents: building });
+    rows.push({ tax_year: year, diminishing_cents: diminishing, prime_cents: prime ?? diminishing, building_cents: building ?? null });
   }
   return { rows: rows.sort((a, b) => a.tax_year - b.tax_year), problems };
 }
@@ -140,8 +140,10 @@ export function rowType(words: string, addsToBalance: boolean): RowType {
 export function parseStatement(text: string): Parsed<StatementRow> {
   const [head = [], ...lines] = cells(text);
   const find = (pattern: RegExp) => head.findIndex((title) => pattern.test(title));
+  // A description says more than a type column ("DEBIT"), so it wins when a statement has both.
+  const described = find(/desc|detail|narrat/i);
   const at = {
-    date: find(/date/i), words: find(/desc|detail|narrat|transaction(?! date)|type|what/i),
+    date: find(/date/i), words: described >= 0 ? described : find(/transaction(?! date)|type|what/i),
     debit: find(/debit|\bout\b/i), credit: find(/credit|\bin\b/i), amount: find(/amount|value/i), balance: find(/balance/i),
   };
   if (at.date < 0 || (at.amount < 0 && at.debit < 0 && at.credit < 0)) {
@@ -168,8 +170,9 @@ export function parseStatement(text: string): Parsed<StatementRow> {
       problems.push(line.join(" "));
       continue;
     }
-    // On a loan account money out (a debit, or a negative amount) raises what is owed.
-    const change = at.debit >= 0 || at.credit >= 0 ? Math.abs(debit) - Math.abs(credit) : -amount;
+    // On a loan account money out (a debit, a negative amount, or one marked DR) raises what is owed.
+    const marked = /DR$/i.test(line[at.amount] ?? "");
+    const change = at.debit >= 0 || at.credit >= 0 ? Math.abs(debit) - Math.abs(credit) : marked ? Math.abs(amount) : -amount;
     if (!change) {
       notes.push(`${line[at.date]} ${words || "No amount"}`);
       continue;
