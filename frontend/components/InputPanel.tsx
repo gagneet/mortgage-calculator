@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import type { Analysis, AnalysisRequest, ApiError, DwellingId, Loan, Options } from "@/lib/api";
-import { addMonths, taxYearOf, today } from "@/lib/dates";
+import { addMonths, daysBefore, taxYearOf, today } from "@/lib/dates";
 import { newLoan, typicalCost } from "@/lib/defaults";
 import { dollars, percent, taxYearName } from "@/lib/format";
 import { CostInputs, LandTaxInputs, RentInputs } from "./CostInputs";
@@ -80,9 +80,10 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
     });
 
   const setSettlement = (settlement_date: string) => {
-    // Keep the first repayment a month behind unless the user has moved it, and never before settlement.
+    // Keep the first repayment a month behind unless the user has moved it. It is never before settlement, or two months or more after it.
     const usual = loans[0].start_date === addMonths(purchase.settlement_date, 1);
-    const start_date = usual || loans[0].start_date < settlement_date ? addMonths(settlement_date, 1) : loans[0].start_date;
+    const kept = loans[0].start_date >= settlement_date && loans[0].start_date < addMonths(settlement_date, 2);
+    const start_date = usual || !kept ? addMonths(settlement_date, 1) : loans[0].start_date;
     onChange({
       ...inputs,
       purchase: {
@@ -175,7 +176,7 @@ export default function InputPanel({ options, inputs, onChange, analysis, error 
         <DateField label="Contract signed" value={purchase.contract_date} max={purchase.settlement_date} onChange={(contract_date) => setPurchase({ contract_date })}
           hint="Tax rules follow this date. Off-the-plan contracts are often signed years before settlement. Homes under contract by 12 May 2026 keep the old negative gearing rules." />
         <DateField label="Settlement" value={purchase.settlement_date} onChange={setSettlement} hint="The day you become the owner. Tax years are counted from here." />
-        <DateField label="First repayment" value={loans[0].start_date} min={purchase.settlement_date} hint="Usually a month after settlement."
+        <DateField label="First repayment" value={loans[0].start_date} min={purchase.settlement_date} max={daysBefore(addMonths(purchase.settlement_date, 2), 1)} hint="Usually a month after settlement."
           onChange={(start_date) => onChange({ ...inputs, loans: loans.map((each) => ({ ...each, start_date })) })} />
         <DateField label="First available to rent" optional value={purchase.first_rented_date ?? ""} min={purchase.settlement_date}
           onChange={(date) => setPurchase({ first_rented_date: date || null })}

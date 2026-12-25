@@ -65,6 +65,9 @@ For figures that match your bank to the cent:
 | Import your bank's CSV file, or paste rows from a statement | Track |
 | Add the minimum your lender gave you, from its start date | Loan, More loan options |
 
+The first repayment has to be less than two months after settlement: the loan is counted from settlement, and each repayment
+closes a month of ownership. For a loan that replaced an earlier one, enter the dates and amount of the first loan.
+
 Rate changes in the bank's file are read for you. An amount marked DR is read as money owed and one marked CR as money paid, and the
 description column is used to tell interest from repayments. The interest rate box keeps the first rate and says what the rate is now.
 Rent works the same way: the box holds the first rent, and **Rent changes** under Assumptions holds each new rent and its date.

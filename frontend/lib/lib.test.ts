@@ -302,7 +302,11 @@ describe("the sentence", () => {
 
   it("manages a property bought last week or long ago, and goes back to buying", () => {
     expect(asOwner(defaults, { ...answers, bought: "2026-12-20" }, "2026-12-24").loans[0].statement).toBeNull();
-    expect(asOwner(defaults, { ...answers, bought: "1985-01-01" }, "2026-12-24").loans[0].start_date > "1985-01-01").toBe(true);
+    // A loan older than 29 years gets a longer term, so its first repayment still follows the purchase within a month.
+    const old = asOwner(defaults, { ...answers, bought: "1985-01-01" }, "2026-12-24");
+    expect([old.loans[0].start_date, old.loans[0].term_months]).toEqual(["1985-01-10", 516]);
+    expect(isDetailed(old, true)).toBe(false);
+    expect(owningOf(old, "2026-12-24", 1)).toEqual({ ...answers, bought: "1985-01-01" });
     const back = asBuyer(asOwner(defaults, answers, "2026-12-24"), "2026-12-24");
     expect(back.loans[0].statement).toBeNull();
     expect(depositOf(back)).toBe(defaults.property.price_cents * 0.2);

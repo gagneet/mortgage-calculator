@@ -86,6 +86,9 @@ def check_dates():
     assert first["deductions"]["interest_cents"] == first["deductions"]["building_cents"] == 0 < first["interest_cents"]
     assert "on or before settlement" in refused(purchase={"contract_date": "2024-06-05"})
     assert "before the first repayment" in refused(purchase={"settlement_date": "2024-07-05"})
+    # A repayment belongs to the month of ownership it ends, so it can't come two months or more after settlement.
+    assert "less than two months after settlement" in refused(purchase={"settlement_date": "2024-05-04"})
+    assert run(purchase={"settlement_date": "2024-05-05"})["tax_years"][0]["months"] == 2
     assert "rented before settlement" in refused(purchase={"first_rented_date": "2024-06-03"})
 
 
