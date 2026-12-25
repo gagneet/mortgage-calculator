@@ -42,6 +42,9 @@ documentation pages are switched off because the site is public.
 | `POST /compare-loans` | The current loan against up to four offers |
 | `POST /export` | The analysis as an Excel file |
 
+`as_of` sets the day to treat as today. The page sends the date on the user's device; without it the API uses today's date in Sydney.
+Dates run from 1980 to 2250 and tax years from 1980 to 2300, and a statement holds up to 3,000 rows. Anything outside those gets a 422.
+
 ```bash
 curl -X POST http://localhost:8000/api/property/analyse -H 'Content-Type: application/json' -d '{
   "property": {"dwelling": "apartment", "state": "ACT", "price_cents": 57490000},
@@ -99,8 +102,12 @@ location / {
 }
 ```
 
+The page sends `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` itself (`frontend/next.config.ts`). Add
+`Strict-Transport-Security` in nginx, where TLS ends.
+
 Run `sudo systemctl enable property-backend property-frontend` once. After that, `./deploy.sh` installs, checks,
-builds and restarts both services.
+builds and restarts both services. Run it from a terminal: the restart asks for the sudo password. The build replaces the files
+the running page serves, so if the restart fails, run `sudo systemctl restart property-backend property-frontend` straight away.
 
 ## Limits
 
@@ -126,6 +133,11 @@ These hold rules or figures that change, and need checking every July:
 Not confirmed against an official 2026-27 source: Victorian and Northern Territory stamp duty (their sites refuse automated
 reads), and Tasmania's, whose official page still shows the 2013 scale. The Act's order for using up waiting rental losses
 isn't in the explainer, so they reduce the gain made after 1 July 2027 first.
+
+## Versions
+
+Each version is a git tag, and [CHANGELOG.md](CHANGELOG.md) says what it changed. The number is kept in `frontend/package.json`,
+`frontend/package-lock.json` and `backend/app/main.py`: change all three together, then tag the merge as `vX.Y.Z`.
 
 ## The earlier app
 
