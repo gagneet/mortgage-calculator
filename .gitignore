@@ -17,3 +17,6 @@ __pycache__/
 !.repolens/*digest*.json
 !.repolens/canonical_owners.json
 .impact-tracer/
+
+# One person's real figures: kept out of the public checkout.
+*Sierra*

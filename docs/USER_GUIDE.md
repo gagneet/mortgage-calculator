@@ -65,7 +65,8 @@ For figures that match your bank to the cent:
 | Import your bank's CSV file, or paste rows from a statement | Track |
 | Add the minimum your lender gave you, from its start date | Loan, More loan options |
 
-Rate changes in the bank's file are read for you. The interest rate box keeps the first rate and says what the rate is now.
+Rate changes in the bank's file are read for you. An amount marked DR is read as money owed and one marked CR as money paid, and the
+description column is used to tell interest from repayments. The interest rate box keeps the first rate and says what the rate is now.
 Rent works the same way: the box holds the first rent, and **Rent changes** under Assumptions holds each new rent and its date.
 
 Extra payments in the statement are already in the balance. Don't enter them again as lump sums.
@@ -165,6 +166,8 @@ again, so it stays out of later years.
 
 Your properties are saved in this browser only. Clearing the browser's data removes them, so export a file as a backup. The same
 file opens on another device. **Download as Excel** gives the whole analysis as a workbook.
+
+With the page open in two tabs, a change saved in one shows in the other. "Today" is the date on your own device.
 
 Two buttons sit at the foot of every view:
 
