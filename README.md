@@ -92,16 +92,37 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-nginx, inside the `server` block:
+nginx, once in the `http` block (a file in `/etc/nginx/conf.d/`):
+
+```nginx
+# Behind a Cloudflare tunnel every request comes from loopback, so the visitor is Cloudflare's CF-Connecting-IP,
+# trusted only when the request did come from loopback. Without a tunnel, use $binary_remote_addr as the key.
+map "$remote_addr|$http_cf_connecting_ip" $mortgage_client_ip {
+    "~^(127\.0\.0\.1|::1)\|(?<mortgage_cf>[0-9A-Fa-f:.]+)$" $mortgage_cf;
+    default $remote_addr;
+}
+limit_req_zone $mortgage_client_ip zone=mortgage_api:10m rate=10r/s;
+```
+
+and inside the `server` block:
 
 ```nginx
 add_header Strict-Transport-Security "max-age=31536000" always;
-location /api/ { proxy_pass http://127.0.0.1:8001; }
+location /api/ {
+    client_max_body_size 1m;
+    limit_req zone=mortgage_api burst=30 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:8001;
+}
 location / {
     proxy_pass http://localhost:3010;
     proxy_set_header Host $host;
 }
 ```
+
+The API is public and each request costs CPU, so nginx limits it: ten requests a second for each visitor, with a burst of 30, and
+bodies up to 1 MB. The page recalculates at most about seven times a second, and its largest request, a 3,000-row statement, is
+under 200 KB. A request over a limit gets a 429 or a 413.
 
 The page sends `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` itself (`frontend/next.config.ts`). nginx adds
 `Strict-Transport-Security`, as above: it tells browsers to use HTTPS for a year, so leave it out of a site served over plain HTTP.
