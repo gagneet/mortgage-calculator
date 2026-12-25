@@ -64,8 +64,11 @@ describe("scenarios", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error(); }, setItem: () => { throw new Error(); } });
     expect(load(defaults)).toEqual([]);
     expect(save([scenario])).toBe(false);
-    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify([scenario, { broken: true }]) });
+    const text = JSON.stringify([scenario, { broken: true }]);
+    const kept: Record<string, string> = {};
+    vi.stubGlobal("localStorage", { getItem: () => text, setItem: (key: string, value: string) => { kept[key] = value; } });
     expect(load(defaults)).toHaveLength(1);
+    expect(kept).toEqual({ "property-calculator.v1.unreadable": text }); // the next save can't lose the broken one
     vi.unstubAllGlobals();
   });
 });
@@ -104,6 +107,12 @@ describe("pasting", () => {
       { tax_year: 2026, diminishing_cents: 650_000, prime_cents: 600_000, building_cents: null },
     ]);
     expect(problems).toHaveLength(2);
+    // An empty prime cost keeps the building part in its own column.
+    expect(parseDepreciation("FY27\t5,000\t\t4,000").rows).toEqual([{ tax_year: 2027, diminishing_cents: 500_000, prime_cents: 500_000, building_cents: 400_000 }]);
+  });
+  it("reads DR as owed more, and the description before the type", () => {
+    const { rows } = parseStatement("Date,Transaction Type,Description,Amount,Balance\n01/07/2026,DEBIT,Interest charged,1500.00 DR,401500.00 DR\n02/07/2026,CREDIT,Repayment,2000.00 CR,399500.00 DR");
+    expect(rows.map((row) => [row.type, row.amount_cents, row.balance_cents])).toEqual([["interest", 150_000, 40_150_000], ["repayment", 200_000, 39_950_000]]);
   });
   it("reads a statement with debit and credit, or one signed amount", () => {
     const two = parseStatement('Date,Description,Debit,Credit,Balance\n04/07/2024,"Interest, charged",2465.75,,"502,465.75"\n04/07/2024,Direct debit,,2997.76,"499,467.99"\n05/07/2024,Redraw,100,,\nbad,x,1,,');

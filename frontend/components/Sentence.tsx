@@ -5,7 +5,7 @@
 "use client";
 
 import type { Analysis, AnalysisRequest, DwellingId, Options } from "@/lib/api";
-import { addMonths, today } from "@/lib/dates";
+import { addMonths, daysBefore, today } from "@/lib/dates";
 import { typicalCost } from "@/lib/defaults";
 import { dollars, monthName, percent } from "@/lib/format";
 import { asBuyer, asOwner, depositOf, isDetailed, owningOf, withPrice, type Owning } from "@/lib/quick";
@@ -75,7 +75,7 @@ export default function Sentence({ options, inputs, analysis, onChange, onDetail
         onChange={(kind) => onChange({ ...inputs, purchase: { ...purchase, new_build: kind === "new" } })} />{" "}</>}
       <Choice label="Type of home" value={property.dwelling} options={owns ? Object.entries(HOMES) : PLAIN} onChange={(id) => pickHome(id as DwellingId)} /> in{" "}
       <Choice label="State or territory" value={property.state} options={Object.entries(PLACES)} onChange={pickPlace} />
-      {owns && <>, bought on <DateBox label="Bought on" className="w-42" value={own.bought} onChange={(bought) => bought < today() && setOwn({ bought })} /></>} for{" "}
+      {owns && <>, bought on <DateBox label="Bought on" className="w-42" value={own.bought} onChange={(bought) => bought < daysBefore(today(), 14) && setOwn({ bought })} /></>} for{" "}
       <NumberBox label="Price" className="w-38" cents min={50_000} limit={100_000_000} value={property.price_cents}
         onChange={(price) => onChange(owns ? { ...inputs, property: { ...property, price_cents: price } } : withPrice(inputs, price, Math.min(deposit, price)))} />.{" "}
       {owns ? "It rents for" : "It would rent for"}{" "}

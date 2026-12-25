@@ -3,7 +3,8 @@
 # Data flow: page -> analyse_property() -> value_path(), analyse(), after_tax()
 # Related: backend/app/models/property.py, backend/app/calculations/property.py, frontend/lib/api.ts
 """The calculator's public endpoints. Nothing is stored, so none of them needs a signed-in user."""
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter
 from fastapi.responses import Response
@@ -22,6 +23,11 @@ from app.calculations.value import value_path
 from app.models.property import AnalysisRequest, CompareRequest, CostLine, Loan
 
 router = APIRouter(prefix="/api/property", tags=["property"])
+
+
+def _today() -> date:
+    """Today for a caller who doesn't say. The server's clock is UTC, which is yesterday until late morning in Australia."""
+    return datetime.now(ZoneInfo("Australia/Sydney")).date()
 
 
 @router.get("/options")
@@ -72,7 +78,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
         loans=loans,
         settled=settled,
         rented_from=bought.first_rented_date or settled,
-        as_of=request.as_of or date.today(),
+        as_of=request.as_of or _today(),
         rents=[{"weekly_cents": income.weekly_rent_cents, "actuals": income.actuals, "forecast": income.forecast,
                 "changes": [c.model_dump() for c in income.rent_changes], "first_payment": income.first_payment_date}, *(r.model_dump() for r in income.other_rents)],
         rent_paid=income.paid,
@@ -119,7 +125,7 @@ def analyse_property(request: AnalysisRequest) -> dict:
         **tax,
         **request.sale.model_dump(),
     )
-    result["reality"] = reality(request, result, [CostLine(**({"label": line["id"].replace("_", " ").capitalize()} | line)) for line in lines], land_value, request.as_of or date.today())
+    result["reality"] = reality(request, result, [CostLine(**({"label": line["id"].replace("_", " ").capitalize()} | line)) for line in lines], land_value, request.as_of or _today())
     if prop.growth_range:
         low, high = (values(max(-0.95, prop.growth_rate + step)) for step in (-prop.growth_range, prop.growth_range))
         for row in result["tax_years"]:
@@ -169,4 +175,4 @@ def compare_loans(request: CompareRequest) -> list[dict]:
     """The current loan beside other offers, with switching costs."""
     return compare(
         request.balance_cents, request.months_left, request.current.model_dump(), [o.model_dump() for o in request.offers],
-        sum(request.switching.model_dump().values()), date.today())
+        sum(request.switching.model_dump().values()), _today())

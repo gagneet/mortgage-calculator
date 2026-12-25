@@ -2,6 +2,8 @@
 // Layer: frontend
 // Data flow: page -> analyse(), reconcile(), compareLoans() -> POST /api/property/*
 // Related: frontend/app/page.tsx, backend/app/routes/property.py
+import { today } from "./dates";
+
 /** The usual yearly costs, which every dwelling type has a typical amount for. */
 export const USUAL_COSTS = ["strata", "council_rates", "water_sewerage", "insurance", "maintenance"] as const;
 
@@ -508,7 +510,7 @@ export const getOptions = async (signal?: AbortSignal): Promise<Options> => (awa
 
 /** Run one analysis. Rejects with an ApiError to show the user, or an AbortError when cancelled. */
 export const analyse = async (body: AnalysisRequest, signal: AbortSignal): Promise<Analysis> =>
-  (await post("analyse", body, signal)).json();
+  (await post("analyse", { ...body, as_of: today() }, signal)).json();
 
 /** Check one loan's statement rows. */
 export const reconcile = async (loan: Loan, signal: AbortSignal): Promise<Reconciled> => (await post("reconcile", loan, signal)).json();
@@ -518,4 +520,4 @@ export const compareLoans = async (body: unknown, signal: AbortSignal): Promise<
   (await post("compare-loans", body, signal)).json();
 
 /** The analysis as an Excel file. */
-export const exportWorkbook = async (body: AnalysisRequest): Promise<Blob> => (await post("export", body)).blob();
+export const exportWorkbook = async (body: AnalysisRequest): Promise<Blob> => (await post("export", { ...body, as_of: today() })).blob();

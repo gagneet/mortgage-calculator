@@ -282,7 +282,7 @@ def interest_by_accrual(interest: np.ndarray, starts: Sequence[date], ends: Sequ
         start = ends[k - 1] if k else starts[0]
         july = june_before(end) + timedelta(days=1)
         if start < july < end:
-            moved = round(int(interest[k]) * (end - july) / (end - start))
+            moved = round(int(interest[k]) * (end - july).days / (end - start).days)  # days, as a timedelta overflows on a large loan
             out[k] -= moved
             out[month_for(july, k, tax_years)] += moved
     return out

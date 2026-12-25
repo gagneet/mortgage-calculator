@@ -15,6 +15,7 @@ from app.calculations.loan import due_dates, month_before, month_of
 Cents = Annotated[int, Field(ge=0, le=100_000_000_000)]  # up to $1 billion
 Adjustment = Annotated[int, Field(ge=-100_000_000, le=100_000_000_000)]  # negative when it is in the buyer's favour
 Rate = Annotated[float, Field(ge=0, lt=1, allow_inf_nan=False)]
+TaxYear = Annotated[int, Field(ge=1980, le=2300)]
 TaxRate = Annotated[float, Field(ge=0, le=0.6, allow_inf_nan=False)]
 Growth = Annotated[float, Field(ge=-0.2, le=0.2, allow_inf_nan=False)]
 Forecast = Literal["actual", "planned", "actual_unfinished"]  # what later years follow: the latest whole year, the plan, or any latest year
@@ -109,7 +110,7 @@ class Property(Strict):
     block_value_cents: Optional[Cents] = Field(None, description="ACT units: average unimproved value of the whole block")
     unit_entitlement: Optional[float] = Field(None, gt=0, le=1, description="ACT units: this unit's share of the block")
     growth_rate: Growth = 0.03
-    growth_by_year: dict[int, Growth] = Field(default_factory=dict, max_length=60, description="Growth for single tax years")
+    growth_by_year: dict[TaxYear, Growth] = Field(default_factory=dict, max_length=60, description="Growth for single tax years")
     growth_range: Annotated[float, Field(ge=0, le=0.1, allow_inf_nan=False)] = Field(0, description="Also return values this much lower and higher")
     valuations: list["Valuation"] = Field(default_factory=list, max_length=50)
 
@@ -155,7 +156,7 @@ class Loan(Strict):
     minimums: list[Minimum] = Field(default_factory=list, max_length=50, description="The lender's own minimums, used in place of the estimate")
     pay_changes: list[PayChange] = Field(default_factory=list, max_length=50, description="What is paid each month from a date")
     statement: Optional[Statement] = None
-    bank_interest: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the interest on the bank's yearly summary")
+    bank_interest: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the interest on the bank's yearly summary")
 
     @property
     def daily(self) -> bool:
@@ -187,7 +188,7 @@ class Rent(Strict):
 
     label: str = Field("Rent", min_length=1, max_length=60)
     weekly_cents: Cents
-    actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
+    actuals: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
     forecast: Forecast = "actual"
 
 
@@ -209,7 +210,7 @@ class Income(Strict):
     """Rent before vacancies and the manager's share of what is collected."""
 
     weekly_rent_cents: Cents = 0
-    actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
+    actuals: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the rent really received")
     forecast: Forecast = "actual"
     other_rents: list[Rent] = Field(default_factory=list, max_length=10)
     paid: Literal["weekly", "fortnightly", "monthly"] = "monthly"
@@ -221,7 +222,7 @@ class Income(Strict):
     renewal_fee_weeks: float = Field(0, ge=0, le=12, allow_inf_nan=False, description="Weeks of rent for each year the tenant stays")
     management_rate: Rate = Field(0.07, description="Share of the rent collected, with GST")
     management_changes: list[FeeChange] = Field(default_factory=list, max_length=30)
-    management_actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the management fee really paid")
+    management_actuals: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the management fee really paid")
     management_forecast: Forecast = "actual"
     growth_rate: Growth = 0.03
 
@@ -272,7 +273,7 @@ class CostLine(Strict):
     due_month: int = Field(7, ge=1, le=12, description="Calendar month of one of the bills")
     growth_rate: Optional[Growth] = Field(None, description="Defaults to cost_growth_rate")
     grows_from_year: int = Field(2, ge=2, le=40, description="First year of ownership that costs more")
-    actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the amount really paid")
+    actuals: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the amount really paid")
     forecast: Forecast = "actual"
     bills: list[Bill] = Field(default_factory=list, max_length=300)
     changes: list[CostChange] = Field(default_factory=list, max_length=30)
@@ -297,7 +298,7 @@ class LandTax(Strict):
 
     applies: bool = True
     annual_cents: Optional[Cents] = Field(None, description="From the owner's notice; estimated when missing")
-    actuals: dict[int, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the land tax really paid")
+    actuals: dict[TaxYear, Cents] = Field(default_factory=dict, max_length=60, description="Tax year to the land tax really paid")
     forecast: Forecast = "actual"
 
 
@@ -395,7 +396,7 @@ class AnalysisRequest(Strict):
     purchase: Purchase = Field(default_factory=Purchase)
     tax: Tax = Field(default_factory=Tax)
     sale: Sale = Field(default_factory=Sale)
-    as_of: Optional[date] = Field(None, description="The day to treat as today")
+    as_of: Optional[date] = Field(None, ge=date(1980, 1, 1), le=date(2250, 1, 1), description="The day to treat as today")
 
     @property
     def parts(self) -> list[Loan]:

@@ -23,7 +23,7 @@ import { analyse, ApiError, exportWorkbook, getOptions, type Analysis, type Anal
 import { newInputs, startingInputs } from "@/lib/defaults";
 import { download } from "@/lib/export";
 import { dollars } from "@/lib/format";
-import { clearAll, load, newId, parseFile, restoreAll, save, store, stored, type Scenario } from "@/lib/scenarios";
+import { clearAll, KEY, load, newId, parseFile, restoreAll, save, store, stored, type Scenario } from "@/lib/scenarios";
 
 const VIEWS = { reality: "Reality check", "what-if": "Pay it off sooner", overview: "Overview", costs: "Costs", loan: "Loan", tax: "Tax", selling: "Selling", track: "Track", compare: "Compare" } as const;
 type View = keyof typeof VIEWS;
@@ -120,6 +120,20 @@ function Calculator() {
     };
   }, [scenarios, currentId]);
 
+  // Another tab saved: take its list, so this tab's next save doesn't undo that one.
+  useEffect(() => {
+    if (!options) return;
+    const sync = (event: StorageEvent) => {
+      if (event.key !== KEY) return;
+      const list = load(startingInputs(options));
+      if (!list.length) return;
+      setScenarios(list);
+      setCurrentId((id) => (list.some((each) => each.id === id) ? id : list[0].id));
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [options]);
+
   // After choosing a view, move to its heading. Not on the first load.
   const shown = useRef(view);
   useEffect(() => {
@@ -137,6 +151,7 @@ function Calculator() {
   const setInputs = (next: AnalysisRequest) => edit({ inputs: next });
   const open = (id: string) => {
     setCurrentId(id);
+    setAnalysis(null); // the last property's figures mustn't show under this one
     setForm((n) => n + 1);
     setOwnedYear(null);
     setTaxYear(null);
