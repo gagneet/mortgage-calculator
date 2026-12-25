@@ -32,4 +32,6 @@ python_roots = ["backend"]
 javascript_roots = ["frontend"]
 
 [report]
+# Folders semgrep reads; its rules come from [report] semgrep_config or REPOLENS_SEMGREP_CONFIG.
+semgrep_roots = ["backend", "frontend/app", "frontend/components", "frontend/lib"]
 title = "Property investment calculator code health"
