@@ -127,6 +127,10 @@ under 200 KB. A request over a limit gets a 429 or a 413.
 The page sends `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` itself (`frontend/next.config.ts`). nginx adds
 `Strict-Transport-Security`, as above: it tells browsers to use HTTPS for a year, so leave it out of a site served over plain HTTP.
 
+On macOS the same two commands run as launchd services instead: `com.gagneet.property-backend` and
+`com.gagneet.property-frontend`, each a file in `/Library/LaunchDaemons` with `UserName`, `WorkingDirectory`, `KeepAlive` and,
+for the page, `NODE_ENV=production` and node on `PATH`. `./deploy.sh` restarts whichever kind the machine has.
+
 Run `sudo systemctl enable property-backend property-frontend` once. After that, `./deploy.sh` installs, checks,
 builds and restarts both services. Run it from a terminal: the restart asks for the sudo password. The build replaces the files
 the running page serves, so if the restart fails, run `sudo systemctl restart property-backend property-frontend` straight away.

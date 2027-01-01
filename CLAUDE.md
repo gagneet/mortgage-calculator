@@ -87,8 +87,8 @@ repolens is a private tool, so GitHub CI skips its gates. `check.sh` runs them l
 
 ### Production
 
-This working directory IS production: systemd runs `property-frontend` (port 3010) and `property-backend`
-(port 8001) from it. Don't build or run `npm ci` here casually; test in a copy. `./deploy.sh` installs, checks,
+This working directory IS production: systemd, or launchd on the Mac (`com.gagneet.property-*`), runs `property-frontend`
+(port 3010) and `property-backend` (port 8001) from it. Don't build or run `npm ci` here casually; test in a copy. `./deploy.sh` installs, checks,
 builds and restarts both services (needs sudo). Service and nginx setup is in README.md.
 
 ## Architecture

@@ -10,7 +10,11 @@ backend/venv/bin/pip install -q -r backend/requirements.txt
 ./check.sh
 (cd frontend && npm run build)
 
-sudo systemctl restart property-backend property-frontend
+if [ "$(uname)" = Darwin ]; then  # launchd; the service files are in /Library/LaunchDaemons
+  for service in backend frontend; do sudo launchctl kickstart -k "system/com.gagneet.property-$service"; done
+else
+  sudo systemctl restart property-backend property-frontend
+fi
 sleep 5
 curl -fsS http://127.0.0.1:8001/health && echo
 curl -fsS -o /dev/null http://localhost:3010/
